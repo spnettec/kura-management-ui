@@ -29,6 +29,14 @@
     	height: 572px;
     }
     
+    .transaction {
+        margin-top: 12px;
+        padding: 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    .transaction button { margin: 8px 8px 0 0; }
+    .transaction label { display: block; margin-top: 8px; }
     .button {/*
     	border-style: solid;
     	border-radius: 5px;
@@ -38,7 +46,7 @@
     }
     </ui:style>
 
-    <b:Column size="MD_4">
+    <b:Column size="MD_12">
         <b:Row>
             <b:Row>
                 <b:ButtonGroup justified="false" size="SMALL">
@@ -57,6 +65,13 @@
                 </b:ButtonGroup>
             </b:Row>
         </b:Row>
+        <g:FlowPanel ui:field="transactionPanel" visible="false" styleName="{style.transaction}">
+            <g:Label ui:field="transactionStatus" />
+            <g:CheckBox ui:field="pathVerified" />
+            <b:Button ui:field="confirmTransaction" b:id="btnNetworkConfirmTransaction" />
+            <b:Button ui:field="rollbackTransaction" b:id="btnNetworkRollbackTransaction" />
+            <b:Button ui:field="queryTransaction" b:id="btnNetworkQueryTransaction" />
+        </g:FlowPanel>
         <b:Modal closable="true" dataKeyboard="true"
             ui:field="incompleteFieldsModal" b:id="incompleteFieldsModal">
             <b:ModalBody>
@@ -71,4 +86,4 @@
         </b:Modal>
         <kura:AlertDialog ui:field="alertDialog" />
     </b:Column>
-</ui:UiBinder> 
+</ui:UiBinder>

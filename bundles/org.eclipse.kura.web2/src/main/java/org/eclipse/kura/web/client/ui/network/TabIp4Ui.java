@@ -273,12 +273,12 @@ public class TabIp4Ui extends Composite implements NetworkTab {
     @Override
     public boolean isValid() {
         boolean flag = true;
-        // check and make sure if 'Enabled for WAN' then either DHCP is selected
-        // or STATIC and a gateway is set
+        // The legacy WAN provider requires a gateway. Netplan also supports
+        // static interfaces without a default route.
         if (!IPV4_STATUS_DISABLED_MESSAGE.equals(this.status.getSelectedValue())
                 && this.configure.getSelectedItemText().equalsIgnoreCase(VMSGS.netIPv4ConfigModeManual())) {
             if ((this.gateway.getValue() == null || "".equals(this.gateway.getValue().trim()))
-                    && IPV4_STATUS_WAN_MESSAGE.equals(this.status.getSelectedValue())) {
+                    && IPV4_STATUS_WAN_MESSAGE.equals(this.status.getSelectedValue()) && !isNetplan()) {
                 this.groupGateway.setValidationState(ValidationState.ERROR);
                 this.helpGateway.setText(MSGS.netIPv4InvalidAddress());
                 flag = false;
@@ -536,7 +536,8 @@ public class TabIp4Ui extends Composite implements NetworkTab {
         this.gateway.addMouseOutHandler(event -> resetHelp());
         this.gateway.addValueChangeHandler(event -> {
             setDirty(true);
-            if (!TabIp4Ui.this.gateway.getText().trim().matches(FieldType.IPV4_ADDRESS.getRegex())) {
+            String value = TabIp4Ui.this.gateway.getText().trim();
+            if (!(isNetplan() && value.isEmpty()) && !value.matches(FieldType.IPV4_ADDRESS.getRegex())) {
                 TabIp4Ui.this.groupGateway.setValidationState(ValidationState.ERROR);
                 TabIp4Ui.this.helpGateway.setText(MSGS.netIPv4InvalidAddress());
             } else {
@@ -544,6 +545,11 @@ public class TabIp4Ui extends Composite implements NetworkTab {
                 TabIp4Ui.this.helpGateway.setText("");
             }
         });
+    }
+
+    private boolean isNetplan() {
+        return this.selectedNetIfConfig != null
+                && Boolean.TRUE.equals(this.selectedNetIfConfig.get("netplan.active"));
     }
 
     private void initSubnetMaskField() {
@@ -772,6 +778,20 @@ public class TabIp4Ui extends Composite implements NetworkTab {
             this.dnsRead.setVisible(true);
         } else {
             this.dnsRead.setVisible(false);
+        }
+
+        if (this.selectedNetIfConfig != null && Boolean.TRUE.equals(this.selectedNetIfConfig.get("netplan.active"))) {
+            // The agent owns these legacy settings. This form edits only the supported IPv4 subset.
+            this.status.setEnabled(false);
+            this.priority.setEnabled(false);
+            this.renew.setEnabled(false);
+            if (!Boolean.TRUE.equals(this.selectedNetIfConfig.get("netplan.writable"))) {
+                this.configure.setEnabled(false);
+                this.ip.setEnabled(false);
+                this.subnet.setEnabled(false);
+                this.gateway.setEnabled(false);
+                this.dns.setEnabled(false);
+            }
         }
     }
 

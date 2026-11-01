@@ -268,10 +268,18 @@ public class NetworkTabsUi extends Composite {
 
         updateTabs();
         refreshAllVisibleTabs();
+        if (this.buttons != null) { this.buttons.selectionChanged(); }
     }
 
     public void updateTabs() {
         removeAllTabs();
+
+        if (this.netIfConfig != null && Boolean.TRUE.equals(this.netIfConfig.get("netplan.active"))) {
+            insertTab(this.ip4TabAnchorItem);
+            insertTab(this.advancedTabAnchorItem);
+            insertTab(this.hardwareTabAnchorItem);
+            return;
+        }
 
         insertTab(this.ip4TabAnchorItem);
         insertTab(this.ip6TabAnchorItem);
@@ -496,6 +504,10 @@ public class NetworkTabsUi extends Composite {
         }
 
         updatedNetIf.setProperties(this.netIfConfig.getProperties());
+        boolean netplan = Boolean.TRUE.equals(this.netIfConfig.get("netplan.active"));
+        if (netplan) {
+            updatedNetIf.getEnterpriseConfigProps().putAll(this.netIfConfig.getEnterpriseConfigProps());
+        }
 
         if (this.visibleTabs.contains(this.ip4TabAnchorItem)) {
             this.ip4Tab.getUpdatedNetInterface(updatedNetIf);
@@ -503,7 +515,7 @@ public class NetworkTabsUi extends Composite {
         if (this.visibleTabs.contains(this.ip6TabAnchorItem)) {
             this.ip6Tab.getUpdatedNetInterface(updatedNetIf);
         }
-        if (this.visibleTabs.contains(this.hardwareTabAnchorItem)) {
+        if (!netplan && this.visibleTabs.contains(this.hardwareTabAnchorItem)) {
             this.hardwareTab.getUpdatedNetInterface(updatedNetIf);
         }
         if (this.visibleTabs.contains(this.dhcp4NatTabAnchorItem)) {

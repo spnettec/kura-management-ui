@@ -244,7 +244,13 @@ public class TabAdvancedUi extends Composite implements NetworkTab {
         this.promisc.setEnabled(false);
 
         if (this.selectedNetIfConfig.isPresent()) {
-            refreshFieldsBasedOnInterface(this.selectedNetIfConfig.get());
+            GwtNetInterfaceConfig config = this.selectedNetIfConfig.get();
+            refreshFieldsBasedOnInterface(config);
+            if (Boolean.TRUE.equals(config.get("netplan.active"))) {
+                this.promisc.setEnabled(false);
+                this.ip6Mtu.setEnabled(false);
+                this.mtu.setEnabled(Boolean.TRUE.equals(config.get("netplan.writable")));
+            }
         }
     }
 
@@ -298,6 +304,9 @@ public class TabAdvancedUi extends Composite implements NetworkTab {
             updatedNetIf.setMtu(this.mtu.getValue());
         }
 
+        if (Boolean.TRUE.equals(updatedNetIf.get("netplan.active"))) {
+            return;
+        }
         if (this.ip6Mtu.getValue() != null) {
             updatedNetIf.setIpv6Mtu(this.ip6Mtu.getValue());
         }

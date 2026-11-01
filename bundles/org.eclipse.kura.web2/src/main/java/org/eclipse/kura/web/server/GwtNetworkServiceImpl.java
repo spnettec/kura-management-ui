@@ -34,6 +34,10 @@ import org.eclipse.kura.net.firewall.FirewallPortForwardConfigIP;
 import org.eclipse.kura.net.firewall.FirewallPortForwardConfigIP4;
 import org.eclipse.kura.net.firewall.FirewallPortForwardConfigIP6;
 import org.eclipse.kura.net.status.NetworkInterfaceType;
+import org.eclipse.kura.net.transaction.NetworkTransactionService;
+import org.eclipse.kura.net.transaction.NetworkTransactionException;
+import org.eclipse.kura.web.server.net2.configuration.NetplanNetworkSession;
+import org.eclipse.kura.web.shared.model.GwtNetworkTransaction;
 import org.eclipse.kura.web.server.net2.configuration.NetworkConfigurationServiceAdapter;
 import org.eclipse.kura.web.server.net2.status.NetworkStatusServiceAdapter;
 import org.eclipse.kura.web.server.util.GwtServerUtil;
@@ -65,6 +69,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
 
     @Override
     public List<GwtNetInterfaceConfig> findNetInterfaceConfigurations(boolean recompute) throws GwtKuraException {
+        if (netplan()) { return transactionCall((service, state) -> state.interfaces(service), false); }
         try {
             List<GwtNetInterfaceConfig> result = getConfigsAndStatuses();
 
@@ -79,6 +84,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateNetInterfaceConfigurations(GwtXSRFToken xsrfToken, GwtNetInterfaceConfig config)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (netplan()) { throw networkError("UNSUPPORTED"); }
 
         try {
             NetworkConfigurationServiceAdapter adapter = new NetworkConfigurationServiceAdapter();
@@ -87,6 +93,68 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         } catch (GwtKuraException | KuraException e) {
             throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, e);
         }
+    }
+
+    private boolean netplan() { return "netplan".equals(System.getProperty("kura.networking.provider")); }
+
+    private interface TransactionCall<T> {
+        T run(NetworkTransactionService service, NetplanNetworkSession session) throws NetworkTransactionException;
+    }
+
+    protected NetworkTransactionService networkTransactions() {
+        return ServiceLocator.getInstance().getServiceOptional(NetworkTransactionService.class).orElse(null);
+    }
+
+    private <T> T transactionCall(TransactionCall<T> call) throws GwtKuraException {
+        return transactionCall(call, true);
+    }
+
+    private <T> T transactionCall(TransactionCall<T> call, boolean requireSession) throws GwtKuraException {
+        if (!netplan()) { throw networkError("UNSUPPORTED"); }
+        NetworkTransactionService service = networkTransactions();
+        if (service == null) { throw networkError("AGENT_UNAVAILABLE"); }
+        NetplanNetworkSession state;
+        if (getThreadLocalRequest() == null) {
+            // GwtStatusService also reads this facade internally, without an RPC request on this instance.
+            if (requireSession) { throw networkError("FORBIDDEN"); }
+            state = new NetplanNetworkSession();
+        } else {
+            jakarta.servlet.http.HttpSession http = getThreadLocalRequest().getSession();
+            synchronized (http) {
+                String key = NetplanNetworkSession.class.getName();
+                state = (NetplanNetworkSession) http.getAttribute(key);
+                if (state == null) { state = new NetplanNetworkSession(); http.setAttribute(key, state); }
+            }
+        }
+        try { return call.run(service, state); }
+        catch (NetworkTransactionException e) { throw networkError(e.getCode()); }
+        catch (IllegalArgumentException | ClassCastException | NullPointerException e) { throw networkError("INVALID_ARGUMENT"); }
+    }
+
+    private static GwtKuraException networkError(String code) {
+        return new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR, null, code);
+    }
+
+    @Override public GwtNetworkTransaction findNetworkTransaction() throws GwtKuraException {
+        return netplan() ? transactionCall((service, state) -> state.current(service)) : null;
+    }
+
+    @Override public GwtNetworkTransaction prepareNetworkTransaction(GwtXSRFToken xsrfToken, String requestId,
+            GwtNetInterfaceConfig config, int confirmSeconds) throws GwtKuraException {
+        checkXSRFToken(xsrfToken);
+        return transactionCall((service, state) -> state.prepare(service, requestId, config, confirmSeconds));
+    }
+
+    @Override public GwtNetworkTransaction confirmNetworkTransaction(GwtXSRFToken xsrfToken, String id)
+            throws GwtKuraException {
+        checkXSRFToken(xsrfToken);
+        return transactionCall((service, state) -> state.action(service, id, true));
+    }
+
+    @Override public GwtNetworkTransaction rollbackNetworkTransaction(GwtXSRFToken xsrfToken, String id)
+            throws GwtKuraException {
+        checkXSRFToken(xsrfToken);
+        return transactionCall((service, state) -> state.action(service, id, false));
     }
 
     @Override

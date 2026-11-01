@@ -13,6 +13,7 @@
 package org.eclipse.kura.web.shared.service;
 
 import java.util.List;
+import org.eclipse.kura.web.shared.model.GwtNetworkTransaction;
 
 import org.eclipse.kura.web.server.Audit;
 import org.eclipse.kura.web.server.RequiredPermissions;
@@ -36,6 +37,20 @@ import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
 public interface GwtNetworkService extends RemoteService {
 
     public List<GwtNetInterfaceConfig> findNetInterfaceConfigurations(boolean recompute) throws GwtKuraException;
+
+    public GwtNetworkTransaction findNetworkTransaction() throws GwtKuraException;
+
+    @Audit(componentName = "UI Network", description = "Prepare network transaction")
+    public GwtNetworkTransaction prepareNetworkTransaction(GwtXSRFToken xsrfToken, String requestId,
+            GwtNetInterfaceConfig config, int confirmSeconds) throws GwtKuraException;
+
+    @Audit(componentName = "UI Network", description = "Confirm network transaction")
+    public GwtNetworkTransaction confirmNetworkTransaction(GwtXSRFToken xsrfToken, String transactionId)
+            throws GwtKuraException;
+
+    @Audit(componentName = "UI Network", description = "Roll back network transaction")
+    public GwtNetworkTransaction rollbackNetworkTransaction(GwtXSRFToken xsrfToken, String transactionId)
+            throws GwtKuraException;
 
     @Audit(componentName = "UI Network", description = "Update network interface configurations")
     public void updateNetInterfaceConfigurations(GwtXSRFToken xsrfToken, GwtNetInterfaceConfig config)
