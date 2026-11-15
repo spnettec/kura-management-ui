@@ -83,7 +83,7 @@ public class StatusPanelUi extends Composite {
                     || "networkStatusEthernet".equals(row.getName()) || "networkStatusWifi".equals(row.getName())
                     || "networkStatusModem".equals(row.getName()) || "networkStatus".equals(row.getName())
                     || "deviceInfo".equals(row.getName()) || "positionStatus".equals(row.getName())
-                    || "tamperDetection".equals(row.getName())) {
+                    || "tamperDetection".equals(row.getName()) || "watchdogStatus".equals(row.getName())) {
                 return "rowHeader";
             } else {
                 return " ";
@@ -139,7 +139,17 @@ public class StatusPanelUi extends Composite {
 
             @Override
             public SafeHtml getValue(GwtGroupedNVPair object) {
-                return SafeHtmlUtils.fromTrustedString(String.valueOf(object.getValue()));
+                String value = String.valueOf(object.getValue());
+                if ("watchdogStatus".equals(object.getGroup())
+                        && "watchdogSupervisionState".equals(object.getName())) {
+                    try {
+                        value = msgs.getString(value);
+                    } catch (Exception e) {
+                        // Preserve an unknown future state as text.
+                    }
+                    value = SafeHtmlUtils.htmlEscape(value);
+                }
+                return SafeHtmlUtils.fromTrustedString(value);
             }
         };
 

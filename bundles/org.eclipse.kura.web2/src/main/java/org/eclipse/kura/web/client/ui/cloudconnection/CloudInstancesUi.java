@@ -18,6 +18,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
+import org.eclipse.kura.web.shared.GwtKuraException;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
+import org.eclipse.kura.web.shared.model.GwtConfigComponent;
 import java.util.stream.Collectors;
 
 import org.eclipse.kura.web.client.messages.Messages;
@@ -72,6 +77,10 @@ public class CloudInstancesUi extends Composite {
     private final GwtCloudConnectionServiceAsync gwtCloudConnection = GWT.create(GwtCloudConnectionService.class);
 
     private final CloudConnectionsUi cloudServicesUi;
+    private final Set<String> uncertainDeletionPids = new HashSet<>();
+    private boolean creationOutcomeUnknown;
+    private String pubSubParentPid;
+    private String pubSubParentRevision;
 
     interface CloudConnectionsUiUiBinder extends UiBinder<Widget, CloudInstancesUi> {
     }
@@ -154,7 +163,10 @@ public class CloudInstancesUi extends Composite {
                 isConnection = cloudConnection.getConnectionType() == GwtCloudConnectionType.CONNECTION;
             }
 
-            this.newPubSub.setEnabled(isEndpoint);
+            GwtCloudEntry selectedEntry = getSelectedObject();
+            this.deleteConnection.setEnabled(selectedEntry != null
+                    && !this.uncertainDeletionPids.contains(selectedEntry.getPid()));
+            this.newPubSub.setEnabled(isEndpoint && !this.creationOutcomeUnknown);
             this.statusConnectDisconnect.setEnabled(isConnection);
             this.cloudServicesUi.onSelectionChange();
         });
@@ -476,60 +488,75 @@ public class CloudInstancesUi extends Composite {
     }
 
     private void createPubSub() {
-        final String kuraServicePid = this.pubSubPid.getPid();
-        final String name = this.pubSubName.getText();
-        final String desc = this.pubSubDesc.getText();
-
+        if (this.creationOutcomeUnknown || this.pubSubParentPid == null || this.pubSubParentRevision == null) { return; }
+        final String pid = this.pubSubPid.getPid(); final String name = this.pubSubName.getText();
+        final String description = this.pubSubDesc.getText(); final String factory = this.pubSubFactoriesPids.getSelectedValue();
+        final String parent = this.pubSubParentPid, revision = this.pubSubParentRevision;
         this.newPubSubModal.hide();
-
-        final GwtCloudEntry entry = getSelectedObject();
-
-        if (!(entry instanceof GwtCloudConnectionEntry)) {
-            return;
-        }
-
-        final String factoryPid = this.pubSubFactoriesPids.getSelectedValue();
-
-        this.pubSubPid.setText("");
-        this.pubSubName.setText("");
-        this.pubSubDesc.setText("");
-        RequestQueue.submit(context -> this.gwtXSRFService
-                .generateSecurityToken(context.callback(token -> this.gwtCloudConnection.createPubSubInstance(token,
-                        kuraServicePid, factoryPid, entry.getPid(), name, desc,
-                        context.callback(v -> context.defer(REFRESH_DELAY_MS, this.cloudServicesUi::refresh))))));
+        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(context.callback(token ->
+                this.gwtCloudConnection.createPubSubInstanceIfUnchanged(token, pid, factory, parent, name, description, revision,
+                        context.callback(new AsyncCallback<Void>() {
+                            @Override public void onFailure(Throwable failure) { handleCreationFailure(failure); }
+                            @Override public void onSuccess(Void result) {
+                                context.defer(REFRESH_DELAY_MS, CloudInstancesUi.this.cloudServicesUi::refresh);
+                            }
+                        })))));
     }
 
-    private void deletePubSub(final String pid) {
+    private void handleCreationFailure(Throwable failure) {
+        if (FailureHandler.isConfigurationOutcomeUnknown(failure)) {
+            this.creationOutcomeUnknown = true;
+            this.newConnection.setEnabled(false); this.newPubSub.setEnabled(false);
+            this.btnCreateComp.setEnabled(false); this.btnPubSubCreateComp.setEnabled(false);
+        }
+        FailureHandler.handleConfigurationWriteFailure(failure);
+    }
 
-        RequestQueue.submit(context -> this.gwtXSRFService
-                .generateSecurityToken(context.callback(token -> this.gwtCloudConnection.deletePubSubInstance(token,
-                        pid, context.callback(v -> context.defer(REFRESH_DELAY_MS, this.cloudServicesUi::refresh))))));
+    public void refreshActionAvailability() {
+        GwtCloudEntry selection = getSelectedObject();
+        if (selection == null) { this.deleteConnection.setEnabled(false); this.newPubSub.setEnabled(false); return; }
+        boolean connection = selection instanceof GwtCloudConnectionEntry;
+        boolean ready = connection ? !this.cloudServicesUi.getDisplayedStackRevisions(
+                ((GwtCloudConnectionEntry) selection).getCloudConnectionFactoryPid(), selection.getPid()).isEmpty()
+                : this.cloudServicesUi.getDisplayedConfiguration(selection.getPid()) != null;
+        this.deleteConnection.setEnabled(ready && !this.uncertainDeletionPids.contains(selection.getPid()));
+        this.newPubSub.setEnabled(connection && ready && !this.creationOutcomeUnknown
+                && !this.uncertainDeletionPids.contains(selection.getPid()));
+    }
+
+    private void deletePubSub(final String pid, final String revision) {
+        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(context.callback(token ->
+                this.gwtCloudConnection.deletePubSubInstanceIfUnchanged(token, pid, revision,
+                        context.callback(new AsyncCallback<Void>() {
+                            @Override public void onFailure(Throwable failure) {
+                                if (FailureHandler.isConfigurationOutcomeUnknown(failure)) {
+                                    CloudInstancesUi.this.uncertainDeletionPids.add(pid);
+                                    GwtCloudEntry current = getSelectedObject();
+                                    if (current != null && pid.equals(current.getPid())) {
+                                        CloudInstancesUi.this.deleteConnection.setEnabled(false);
+                                    }
+                                }
+                                CloudInstancesUi.this.cloudServicesUi.handleLifecycleWriteFailure(pid, failure);
+                            }
+                            @Override public void onSuccess(Void result) {
+                                context.defer(REFRESH_DELAY_MS, CloudInstancesUi.this.cloudServicesUi::refresh);
+                            }
+                        })))));
     }
 
     private void createCloudConnectionServiceFactory() {
-        final String factoryPid = this.cloudFactoriesPids.getSelectedValue();
-        final String newCloudServicePid = this.cloudConnectionPid.getPid();
-        final String name = this.cloudConnectionName.getText();
-        final String desc = this.cloudConnectionDesc.getText();
-
-        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(
-                context.callback(token -> this.gwtCloudConnection.createCloudServiceFromFactory(token, factoryPid,
-                        newCloudServicePid, name, desc, context.callback(new AsyncCallback<Void>() {
-
-                            @Override
-                            public void onFailure(Throwable caught) {
-                                FailureHandler.handle(caught,
-                                        CloudInstancesUi.this.gwtCloudConnection.getClass().getSimpleName());
-                                CloudInstancesUi.this.newConnectionModal.hide();
-                                CloudInstancesUi.this.cloudConnectionPid.setText("");
-                                CloudInstancesUi.this.cloudConnectionName.setText("");
-                                CloudInstancesUi.this.cloudConnectionDesc.setText("");
+        if (this.creationOutcomeUnknown) { return; }
+        final String factory = this.cloudFactoriesPids.getSelectedValue(), pid = this.cloudConnectionPid.getPid();
+        final String name = this.cloudConnectionName.getText(), description = this.cloudConnectionDesc.getText();
+        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(context.callback(token ->
+                this.gwtCloudConnection.createCloudServiceFromFactory(token, factory, pid, name, description,
+                        context.callback(new AsyncCallback<Void>() {
+                            @Override public void onFailure(Throwable failure) {
+                                CloudInstancesUi.this.newConnectionModal.hide(); handleCreationFailure(failure);
                             }
-
-                            @Override
-                            public void onSuccess(Void result) {
-                                context.defer(REFRESH_DELAY_MS, CloudInstancesUi.this.cloudServicesUi::refresh);
+                            @Override public void onSuccess(Void result) {
                                 CloudInstancesUi.this.newConnectionModal.hide();
+                                context.defer(REFRESH_DELAY_MS, CloudInstancesUi.this.cloudServicesUi::refresh);
                             }
                         })))));
     }
@@ -547,6 +574,15 @@ public class CloudInstancesUi extends Composite {
     }
 
     private void showNewPubSubModal(final String connectionFactoryPid) {
+        GwtCloudEntry selection = getSelectedObject();
+        if (selection == null || this.creationOutcomeUnknown) { return; }
+        if (this.cloudServicesUi.isDirty()) {
+            this.alertDialog.show(MSGS.cloudLifecycleDirty(), AlertDialog.Severity.ALERT, (ConfirmListener) null); return;
+        }
+        Map<String, String> baseline = this.cloudServicesUi.getDisplayedStackRevisions(connectionFactoryPid, selection.getPid());
+        String revision = baseline.get(selection.getPid());
+        if (revision == null) { FailureHandler.handle(new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT)); return; }
+        this.pubSubParentPid = selection.getPid(); this.pubSubParentRevision = revision;
         this.pubSubFactoriesPids.clear();
         this.pubSubPid.clear();
 
@@ -606,28 +642,47 @@ public class CloudInstancesUi extends Composite {
 
     }
 
-    private void deleteConnection(final String factoryPid, final String cloudServicePid) {
-
-        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(
-                context.callback(token -> CloudInstancesUi.this.gwtCloudConnection.deleteCloudServiceFromFactory(token,
-                        factoryPid, cloudServicePid,
-                        context.callback(result -> context.defer(REFRESH_DELAY_MS, this.cloudServicesUi::refresh))))));
-
+    private void deleteConnection(final String factoryPid, final String pid, final Map<String, String> revisions) {
+        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(context.callback(token ->
+                this.gwtCloudConnection.deleteCloudServiceFromFactoryIfUnchanged(token, factoryPid, pid, revisions,
+                        context.callback(new AsyncCallback<Void>() {
+                            @Override public void onFailure(Throwable failure) {
+                                if (FailureHandler.isConfigurationOutcomeUnknown(failure)) {
+                                    CloudInstancesUi.this.uncertainDeletionPids.addAll(revisions.keySet());
+                                    GwtCloudEntry current = getSelectedObject();
+                                    if (current != null && pid.equals(current.getPid())) {
+                                        CloudInstancesUi.this.deleteConnection.setEnabled(false);
+                                        CloudInstancesUi.this.newPubSub.setEnabled(false);
+                                    }
+                                }
+                                CloudInstancesUi.this.cloudServicesUi.handleLifecycleWriteFailure(pid, failure);
+                            }
+                            @Override public void onSuccess(Void result) {
+                                context.defer(REFRESH_DELAY_MS, CloudInstancesUi.this.cloudServicesUi::refresh);
+                            }
+                        })))));
     }
 
     private void showDeleteModal() {
+        final GwtCloudEntry selection = this.selectionModel.getSelectedObject();
+        if (selection == null || this.uncertainDeletionPids.contains(selection.getPid())) { return; }
+        if (this.cloudServicesUi.isDirty()) {
+            this.alertDialog.show(MSGS.cloudLifecycleDirty(), AlertDialog.Severity.ALERT, (ConfirmListener) null);
+            return;
+        }
+        final String pid = selection.getPid();
+        final boolean connection = selection instanceof GwtCloudConnectionEntry;
+        final String factoryPid = connection ? ((GwtCloudConnectionEntry) selection).getCloudConnectionFactoryPid() : null;
+        final Map<String, String> revisions = connection ? this.cloudServicesUi.getDisplayedStackRevisions(factoryPid, pid) : new HashMap<>();
+        final GwtConfigComponent baseline = connection ? null : this.cloudServicesUi.getDisplayedConfiguration(pid);
+        if (connection ? revisions.isEmpty() : baseline == null) {
+            FailureHandler.handle(new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT));
+            return;
+        }
+        final String revision = baseline == null ? null : baseline.getConfigurationRevision();
         this.alertDialog.show(MSGS.cloudServiceDeleteConfirmation(), () -> {
-            GwtCloudEntry selection = CloudInstancesUi.this.selectionModel.getSelectedObject();
-
-            if (selection instanceof GwtCloudConnectionEntry) {
-                final GwtCloudConnectionEntry entry = (GwtCloudConnectionEntry) selection;
-
-                final String selectedFactoryPid = entry.getCloudConnectionFactoryPid();
-                final String selectedCloudServicePid = entry.getPid();
-                deleteConnection(selectedFactoryPid, selectedCloudServicePid);
-            } else {
-                deletePubSub(selection.getPid());
-            }
+            if (connection) { deleteConnection(factoryPid, pid, revisions); }
+            else { deletePubSub(pid, revision); }
         });
     }
 

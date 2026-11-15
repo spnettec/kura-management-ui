@@ -12,6 +12,7 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.util;
 
+import org.eclipse.kura.web.shared.FileUploadErrors;
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
@@ -51,6 +52,10 @@ public class FailureHandler {
         printMessage(caught, name);
     }
 
+    public static void handleConfigurationWriteFailure(Throwable caught) {
+        handle(ConfigurationWriteFailure.normalize(caught));
+    }
+
     public static void handle(Throwable caught) {
         handle(caught, "");
     }
@@ -87,6 +92,12 @@ public class FailureHandler {
             case CONNECTION_FAILURE:
                 errorMessageBuilder.append(MSGS.connectionFailure());
                 break;
+            case CONFIGURATION_CONFLICT:
+                errorMessageBuilder.append(MSGS.configurationRevisionConflict());
+                break;
+            case CONFIGURATION_OUTCOME_UNKNOWN:
+                errorMessageBuilder.append(MSGS.configurationOutcomeUnknown());
+                break;
             case ILLEGAL_ARGUMENT:
                 errorMessageBuilder.append(MSGS.illegalArgumentError());
                 break;
@@ -102,7 +113,8 @@ public class FailureHandler {
             default:
                 errorMessageBuilder.append(MSGS.genericError());
             }
-            if (gee.getDetailMessage() != null) {
+            if (gee.getDetailMessage() != null && code != GwtKuraErrorCode.CONFIGURATION_CONFLICT
+                    && code != GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN) {
                 errorMessageBuilder.append("\n" + gee.getDetailMessage());
             }
 
@@ -124,6 +136,19 @@ public class FailureHandler {
         showErrorMessage(errorMessageBuilder.toString(), caught.getStackTrace());
     }
 
+    public static boolean handleUploadRejected(String response) {
+        if (FileUploadErrors.isUploadAlreadyInProgress(response)) {
+            showErrorMessage(MSGS.error(), MSGS.fileUploadAlreadyInProgress(), null);
+            return true;
+        }
+        long limit = FileUploadErrors.parseSizeLimitExceeded(response);
+        if (limit < 0) {
+            return false;
+        }
+        showErrorMessage(MSGS.error(), MSGS.fileUploadSizeLimitExceeded(Long.toString(limit)), null);
+        return true;
+    }
+
     public static void setBackend(final Backend backend) {
         FailureHandler.backend = backend;
     }
@@ -131,5 +156,8 @@ public class FailureHandler {
     public interface Backend {
 
         public void showFailureMessage(final String title, final String message, final StackTraceElement[] stackTrace);
+    }
+    public static boolean isConfigurationOutcomeUnknown(Throwable failure) {
+        return ConfigurationWriteFailure.isOutcomeUnknown(failure);
     }
 }

@@ -95,6 +95,57 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         }
     }
 
+    protected org.eclipse.kura.net.firewall.transaction.FirewallTransactionService firewallTransactions() {
+        return ServiceLocator.getInstance().getServiceOptional(
+                org.eclipse.kura.net.firewall.transaction.FirewallTransactionService.class).orElse(null);
+    }
+    private boolean agentFirewall() {
+        org.osgi.framework.Bundle own = org.osgi.framework.FrameworkUtil.getBundle(GwtNetworkServiceImpl.class);
+        String provider = own == null || own.getBundleContext() == null ? System.getProperty("kura.firewall.provider")
+                : own.getBundleContext().getProperty("kura.firewall.provider");
+        return "agent".equals(provider) || firewallTransactions() != null;
+    }
+    private interface FirewallCall<T> {
+        T run(org.eclipse.kura.net.firewall.transaction.FirewallTransactionService service, FirewallSession state)
+                throws org.eclipse.kura.net.firewall.transaction.FirewallTransactionException;
+    }
+    private <T> T firewallCall(FirewallCall<T> call) throws GwtKuraException {
+        if (!agentFirewall()) { throw networkError("UNSUPPORTED"); }
+        org.eclipse.kura.net.firewall.transaction.FirewallTransactionService service = firewallTransactions();
+        if (service == null) { throw networkError("AGENT_UNAVAILABLE"); }
+        if (getThreadLocalRequest() == null) { throw networkError("FORBIDDEN"); }
+        jakarta.servlet.http.HttpSession http = getThreadLocalRequest().getSession(false);
+        Object rawUser = http == null ? null : http.getAttribute(org.eclipse.kura.web.session.Attributes.AUTORIZED_USER.getValue());
+        if (!(rawUser instanceof String) || ((String) rawUser).isBlank()) { throw networkError("FORBIDDEN"); }
+        FirewallSession state;
+        synchronized (http) {
+            String key = FirewallSession.class.getName() + ":" + (String) rawUser;
+            state = (FirewallSession) http.getAttribute(key);
+            if (state == null) { state = new FirewallSession(); http.setAttribute(key, state); }
+        }
+        try { return call.run(service, state); }
+        catch (org.eclipse.kura.net.firewall.transaction.FirewallTransactionException e) { throw networkError(e.getCode()); }
+        catch (IllegalArgumentException | ClassCastException | NullPointerException e) { throw networkError("PROTOCOL_MISMATCH"); }
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtFirewallEdit findFirewallEdit(GwtXSRFToken token)
+            throws GwtKuraException {
+        checkXSRFToken(token); return agentFirewall() ? firewallCall((service, state) -> state.read(service)) : null;
+    }
+    @Override public GwtNetworkTransaction findFirewallTransaction(String requestId) throws GwtKuraException {
+        if (requestId != null && !requestId.matches("[A-Za-z0-9_.:-]{1,64}")) { throw networkError("INVALID_ARGUMENT"); }
+        return agentFirewall() ? firewallCall((service, state) -> state.current(service, requestId)) : null;
+    }
+    @Override public GwtNetworkTransaction prepareFirewallTransaction(GwtXSRFToken token, String requestId,
+            org.eclipse.kura.web.shared.model.GwtFirewallChange change) throws GwtKuraException {
+        checkXSRFToken(token); return firewallCall((service, state) -> state.prepare(service, requestId, change));
+    }
+    @Override public GwtNetworkTransaction confirmFirewallTransaction(GwtXSRFToken token, String id) throws GwtKuraException {
+        checkXSRFToken(token); return firewallCall((service, state) -> state.action(service, id, true));
+    }
+    @Override public GwtNetworkTransaction rollbackFirewallTransaction(GwtXSRFToken token, String id) throws GwtKuraException {
+        checkXSRFToken(token); return firewallCall((service, state) -> state.action(service, id, false));
+    }
+
     private boolean netplan() { return "netplan".equals(System.getProperty("kura.networking.provider")); }
 
     private interface TransactionCall<T> {
@@ -433,6 +484,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateDeviceFirewallOpenPorts(GwtXSRFToken xsrfToken, List<GwtFirewallOpenPortEntry> entries)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (agentFirewall()) { throw networkError("UNSUPPORTED"); }
 
         ConfigurationService configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
         Map<String, Object> properties = new HashMap<>();
@@ -478,6 +530,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateDeviceFirewallOpenPortsIPv6(GwtXSRFToken xsrfToken, List<GwtFirewallOpenPortEntry> entries)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (agentFirewall()) { throw networkError("UNSUPPORTED"); }
 
         ConfigurationService configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
         Map<String, Object> properties = new HashMap<>();
@@ -524,6 +577,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateDeviceFirewallPortForwards(GwtXSRFToken xsrfToken, List<GwtFirewallPortForwardEntry> entries)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (agentFirewall()) { throw networkError("UNSUPPORTED"); }
 
         ConfigurationService configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
         Map<String, Object> properties = new HashMap<>();
@@ -571,6 +625,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateDeviceFirewallPortForwardsIPv6(GwtXSRFToken xsrfToken, List<GwtFirewallPortForwardEntry> entries)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (agentFirewall()) { throw networkError("UNSUPPORTED"); }
 
         ConfigurationService configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
         Map<String, Object> properties = new HashMap<>();
@@ -619,6 +674,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateDeviceFirewallNATs(GwtXSRFToken xsrfToken, List<GwtFirewallNatEntry> entries)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (agentFirewall()) { throw networkError("UNSUPPORTED"); }
 
         ConfigurationService configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
         Map<String, Object> properties = new HashMap<>();
@@ -661,6 +717,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
     public void updateDeviceFirewallNATsIPv6(GwtXSRFToken xsrfToken, List<GwtFirewallNatEntry> entries)
             throws GwtKuraException {
         checkXSRFToken(xsrfToken);
+        if (agentFirewall()) { throw networkError("UNSUPPORTED"); }
 
         ConfigurationService configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
         Map<String, Object> properties = new HashMap<>();
@@ -728,7 +785,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         return result;
     }
 
-    private static GwtFirewallOpenPortEntry convertToGwtFirewallOpenPortEntry(
+    static GwtFirewallOpenPortEntry convertToGwtFirewallOpenPortEntry(
             FirewallOpenPortConfigIP<? extends IPAddress> firewallOpenPortConfigIP) {
         GwtFirewallOpenPortEntry entry = new GwtFirewallOpenPortEntry();
         if (firewallOpenPortConfigIP.getPortRange() != null) {
@@ -746,7 +803,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         return entry;
     }
 
-    private static GwtFirewallPortForwardEntry convertToGwtFirewallPortForwardEntry(
+    static GwtFirewallPortForwardEntry convertToGwtFirewallPortForwardEntry(
             FirewallPortForwardConfigIP<? extends IPAddress> firewallPortForwardConfigIP) {
         GwtFirewallPortForwardEntry entry = new GwtFirewallPortForwardEntry();
         entry.setInboundInterface(firewallPortForwardConfigIP.getInboundInterface());
@@ -763,7 +820,7 @@ public class GwtNetworkServiceImpl extends OsgiRemoteServiceServlet implements G
         return entry;
     }
 
-    private static GwtFirewallNatEntry convertToGwtFirewallNatEntry(FirewallNatConfig firewallNatConfig) {
+    static GwtFirewallNatEntry convertToGwtFirewallNatEntry(FirewallNatConfig firewallNatConfig) {
         GwtFirewallNatEntry entry = new GwtFirewallNatEntry();
         entry.setInInterface(firewallNatConfig.getSourceInterface());
         entry.setOutInterface(firewallNatConfig.getDestinationInterface());

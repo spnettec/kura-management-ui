@@ -127,7 +127,7 @@ public class SnapshotsTabUi extends Composite implements Tab {
             if (htmlResponse == null || htmlResponse.isEmpty()) {
                 logger.log(Level.FINER, MSGS.information() + ": " + MSGS.fileUploadSuccess());
                 Window.Location.reload();
-            } else {
+            } else if (!FailureHandler.handleUploadRejected(htmlResponse)) {
                 logger.log(Level.SEVERE, MSGS.information() + ": " + MSGS.fileUploadFailure());
                 FailureHandler.handle(new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR));
             }

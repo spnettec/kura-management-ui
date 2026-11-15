@@ -49,6 +49,9 @@ public class SettingsPanelUi extends Composite {
     interface SettingsPanelUiUiBinder extends UiBinder<Widget, SettingsPanelUi> {
     }
 
+    @UiField RemoteManagementTabUi remoteManagementPanel;
+    @UiField TabListItem remoteManagement;
+
     GwtSession session;
 
     @UiField
@@ -76,14 +79,31 @@ public class SettingsPanelUi extends Composite {
         this.settingsIntro.add(description);
 
         this.snapshots.setVisible(true);
+        this.remoteManagement.setVisible(false);
 
         this.snapshotsHandler = new Tab.RefreshHandler(this.snapshotsPanel);
         this.snapshots.addClickHandler(event -> handleEvent(event, this.snapshotsHandler));
+
+        this.remoteManagement.addClickHandler(event -> handleEvent(event, new Tab.RefreshHandler(this.remoteManagementPanel)));
 
         this.currentlySelectedTab = this.snapshots;
     }
 
     public void load() {
+        this.remoteManagement.setVisible(false);
+        org.eclipse.kura.web.shared.service.GwtSecurityTokenServiceAsync tokens = GWT.create(
+                org.eclipse.kura.web.shared.service.GwtSecurityTokenService.class);
+        org.eclipse.kura.web.shared.service.GwtRemoteManagementServiceAsync remote = GWT.create(
+                org.eclipse.kura.web.shared.service.GwtRemoteManagementService.class);
+        tokens.generateSecurityToken(new com.google.gwt.user.client.rpc.AsyncCallback<org.eclipse.kura.web.shared.model.GwtXSRFToken>() {
+            @Override public void onFailure(Throwable error) { /* Keep the optional menu hidden. */ }
+            @Override public void onSuccess(org.eclipse.kura.web.shared.model.GwtXSRFToken token) {
+                remote.isAgentInstalled(token, new com.google.gwt.user.client.rpc.AsyncCallback<Boolean>() {
+                    @Override public void onFailure(Throwable error) { /* Existing settings remain available. */ }
+                    @Override public void onSuccess(Boolean installed) { remoteManagement.setVisible(Boolean.TRUE.equals(installed)); }
+                });
+            }
+        });
         this.currentlySelectedTab = this.snapshots;
         this.snapshotsPanel.refresh();
         this.snapshots.showTab();
@@ -156,7 +176,7 @@ public class SettingsPanelUi extends Composite {
 
     // This is not very clean...
     private Tab getTab(TabListItem item) {
-        return this.snapshotsPanel;
+        return item == this.remoteManagement ? this.remoteManagementPanel : this.snapshotsPanel;
     }
 
 }

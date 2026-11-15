@@ -48,6 +48,14 @@ public class GwtConfigComponent extends KuraBaseModel implements Serializable {
         return this.get("componentId");
     }
 
+    public String getConfigurationRevision() {
+        return this.get("configurationRevision");
+    }
+
+    public void setConfigurationRevision(String revision) {
+        set("configurationRevision", revision);
+    }
+
     public String getComponentName() {
         return this.get(ConfigurationService.KURA_SERVICE_NAME);
     }

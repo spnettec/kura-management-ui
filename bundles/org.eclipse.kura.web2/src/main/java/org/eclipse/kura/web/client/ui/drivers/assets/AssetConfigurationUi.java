@@ -283,8 +283,10 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
 
                         } else {
                             EntryClassUi.hideWaitModal();
-                            logger.log(Level.SEVERE, MSGS.information() + ": " + MSGS.fileUploadFailure());
-                            FailureHandler.handle(new Exception(htmlResponse));
+                            if (!FailureHandler.handleUploadRejected(htmlResponse)) {
+                                logger.log(Level.SEVERE, MSGS.information() + ": " + MSGS.fileUploadFailure());
+                                FailureHandler.handle(new Exception(htmlResponse));
+                            }
                         }
                     });
 
@@ -413,7 +415,7 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
 
             if (!isChannelData && !isDriverField) {
                 nonChannelFields.getParameters().add(param);
-                if (param.getCardinality() == 0 || param.getCardinality() == 1 || param.getCardinality() == -1) {
+                if (!param.isMultiValued()) {
                     final FormGroup formGroup = new FormGroup();
                     renderConfigParameter(param, true, formGroup);
                 } else {

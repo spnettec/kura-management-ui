@@ -417,6 +417,12 @@ public class SecurityPanelUi extends Composite {
         }
 
         @Override
+        public void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision,
+                AsyncCallback<Void> callback) {
+            wrapped.deleteFactoryConfigurationIfUnchanged(token, pid, revision, callback);
+        }
+
+        @Override
         public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, AsyncCallback<Void> callback) {
             wrapped.deleteFactoryConfiguration(token, pid, callback);
         }
@@ -451,6 +457,12 @@ public class SecurityPanelUi extends Composite {
         public void updateConfiguration(GwtXSRFToken token, GwtConfigComponent component,
                 AsyncCallback<Void> callback) {
             wrapped.updateConfiguration(token, component, callback);
+        }
+
+        @Override
+        public void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision,
+                AsyncCallback<Void> callback) {
+            wrapped.deleteFactoryConfigurationIfUnchanged(token, pid, revision, callback);
         }
 
         @Override

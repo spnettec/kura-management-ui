@@ -12,7 +12,6 @@
  *******************************************************************************/
 package org.eclipse.kura.web.server.net2.configuration;
 
-import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +22,7 @@ import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.net.status.NetworkInterfaceType;
 import org.eclipse.kura.web.server.util.ServiceLocator;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.model.GwtNetInterfaceConfig;
 import org.slf4j.Logger;
@@ -44,14 +44,18 @@ public class NetworkConfigurationServiceAdapter {
     private final Map<String, Object> netConfServProperties;
 
     public NetworkConfigurationServiceAdapter() throws GwtKuraException, KuraException {
-        this.configurationService = ServiceLocator.getInstance().getService(ConfigurationService.class);
+        this(ServiceLocator.getInstance().getService(ConfigurationService.class));
+    }
+
+    NetworkConfigurationServiceAdapter(ConfigurationService configurationService)
+            throws GwtKuraException, KuraException {
+        this.configurationService = configurationService;
         ComponentConfiguration config = configurationService
                 .getComponentConfiguration(NETWORK_CONFIGURATION_SERVICE_PID);
-        if (config != null) {
-            this.netConfServProperties = config.getConfigurationProperties();
-        } else {
-            this.netConfServProperties = Collections.emptyMap();
+        if (config == null || config.getConfigurationProperties() == null) {
+            throw new GwtKuraException(GwtKuraErrorCode.SERVICE_NOT_ENABLED);
         }
+        this.netConfServProperties = config.getConfigurationProperties();
     }
 
     /**

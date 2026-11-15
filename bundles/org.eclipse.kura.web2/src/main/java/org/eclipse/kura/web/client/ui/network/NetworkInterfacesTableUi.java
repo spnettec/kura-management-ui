@@ -12,12 +12,10 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.network;
 
-import java.util.List;
 import java.util.Objects;
 
 import org.eclipse.kura.web.client.messages.Messages;
-import org.eclipse.kura.web.client.ui.EntryClassUi;
-import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.client.util.request.RequestQueue;
 import org.eclipse.kura.web.shared.model.GwtModemInterfaceConfig;
 import org.eclipse.kura.web.shared.model.GwtNetIfType;
 import org.eclipse.kura.web.shared.model.GwtNetInterfaceConfig;
@@ -39,7 +37,6 @@ import com.google.gwt.uibinder.client.UiField;
 import com.google.gwt.user.cellview.client.ColumnSortEvent;
 import com.google.gwt.user.cellview.client.ColumnSortEvent.ListHandler;
 import com.google.gwt.user.cellview.client.TextColumn;
-import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.Widget;
 import com.google.gwt.view.client.ListDataProvider;
@@ -168,72 +165,60 @@ public class NetworkInterfacesTableUi extends Composite {
         this.interfacesProvider.addDataDisplay(this.interfacesGrid);
         this.interfacesGrid.setSelectionModel(this.selectionModel);
 
+        ListHandler<GwtNetInterfaceConfig> columnSortHandler = new ListHandler<>(
+                this.interfacesProvider.getList());
+        columnSortHandler.setComparator(this.col1, (o1, o2) -> {
+            if (o1 == o2) {
+                return 0;
+            }
+
+            // Compare the name columns.
+            if (o1 != null) {
+                return o2 != null ? compareFromName(o1.getName(), o2.getName()) : 1;
+            }
+            return -1;
+        });
+        this.interfacesGrid.addColumnSortHandler(columnSortHandler);
+
         this.interfacesGrid.getColumnSortList().push(this.col1);
     }
 
     private void loadData(boolean recompute) {
-        EntryClassUi.showWaitModal();
         this.interfacesProvider.getList().clear();
-        this.gwtNetworkService.findNetInterfaceConfigurations(recompute,
-                new AsyncCallback<List<GwtNetInterfaceConfig>>() {
+        RequestQueue.submit(context -> this.gwtNetworkService.findNetInterfaceConfigurations(recompute,
+                context.callback(result -> {
+                    NetworkInterfacesTableUi.this.interfacesProvider.getList().addAll(result);
+                    ColumnSortEvent.fire(NetworkInterfacesTableUi.this.interfacesGrid,
+                            NetworkInterfacesTableUi.this.interfacesGrid.getColumnSortList());
+                    NetworkInterfacesTableUi.this.interfacesProvider.flush();
 
-                    @Override
-                    public void onFailure(Throwable caught) {
-                        EntryClassUi.hideWaitModal();
-                        FailureHandler.handle(caught);
-                    }
+                    if (!NetworkInterfacesTableUi.this.interfacesProvider.getList().isEmpty()) {
+                        NetworkInterfacesTableUi.this.interfacesGrid.setVisible(true);
+                        NetworkInterfacesTableUi.this.notification.setVisible(false);
 
-                    @Override
-                    public void onSuccess(List<GwtNetInterfaceConfig> result) {
-                        ListHandler<GwtNetInterfaceConfig> columnSortHandler = new ListHandler<>(
-                                NetworkInterfacesTableUi.this.interfacesProvider.getList());
-                        columnSortHandler.setComparator(NetworkInterfacesTableUi.this.col1, (o1, o2) -> {
-                            if (o1 == o2) {
-                                return 0;
-                            }
-
-                            // Compare the name columns.
-                            if (o1 != null) {
-                                return o2 != null ? compareFromName(o1.getName(), o2.getName()) : 1;
-                            }
-                            return -1;
-                        });
-                        NetworkInterfacesTableUi.this.interfacesGrid.addColumnSortHandler(columnSortHandler);
-
-                        NetworkInterfacesTableUi.this.interfacesProvider.getList().addAll(result);
-                        ColumnSortEvent.fire(NetworkInterfacesTableUi.this.interfacesGrid,
-                                NetworkInterfacesTableUi.this.interfacesGrid.getColumnSortList());
-                        NetworkInterfacesTableUi.this.interfacesProvider.flush();
-
-                        if (!NetworkInterfacesTableUi.this.interfacesProvider.getList().isEmpty()) {
-                            NetworkInterfacesTableUi.this.interfacesGrid.setVisible(true);
-                            NetworkInterfacesTableUi.this.notification.setVisible(false);
-
-                            // Check session to see if interface was already chosen
-                            // Must select based on name, as keys in SelectionModel change across RPC calls
-                            String sessionSelection = (String) NetworkInterfacesTableUi.this.session
-                                    .get(SELECTED_INTERFACE);
-                            if (sessionSelection != null) {
-                                for (GwtNetInterfaceConfig gc : NetworkInterfacesTableUi.this.interfacesProvider
-                                        .getList()) {
-                                    if (gc.getName().equals(sessionSelection)) {
-                                        NetworkInterfacesTableUi.this.selectionModel.setSelected(gc, true);
-                                        break;
-                                    }
+                        // Check session to see if interface was already chosen
+                        // Must select based on name, as keys in SelectionModel change across RPC calls
+                        String sessionSelection = (String) NetworkInterfacesTableUi.this.session
+                                .get(SELECTED_INTERFACE);
+                        if (sessionSelection != null) {
+                            for (GwtNetInterfaceConfig gc : NetworkInterfacesTableUi.this.interfacesProvider
+                                    .getList()) {
+                                if (gc.getName().equals(sessionSelection)) {
+                                    NetworkInterfacesTableUi.this.selectionModel.setSelected(gc, true);
+                                    break;
                                 }
-                            } else {
-                                NetworkInterfacesTableUi.this.selectionModel.setSelected(
-                                        NetworkInterfacesTableUi.this.interfacesProvider.getList().get(0), true);
                             }
-
                         } else {
-                            NetworkInterfacesTableUi.this.interfacesGrid.setVisible(false);
-                            NetworkInterfacesTableUi.this.notification.setVisible(true);
-                            NetworkInterfacesTableUi.this.notification.setText(MSGS.netTableNoInterfaces());
+                            NetworkInterfacesTableUi.this.selectionModel.setSelected(
+                                    NetworkInterfacesTableUi.this.interfacesProvider.getList().get(0), true);
                         }
-                        EntryClassUi.hideWaitModal();
+
+                    } else {
+                        NetworkInterfacesTableUi.this.interfacesGrid.setVisible(false);
+                        NetworkInterfacesTableUi.this.notification.setVisible(true);
+                        NetworkInterfacesTableUi.this.notification.setText(MSGS.netTableNoInterfaces());
                     }
-                });
+                })));
     }
 
     private int compareFromName(String name1, String name2) {

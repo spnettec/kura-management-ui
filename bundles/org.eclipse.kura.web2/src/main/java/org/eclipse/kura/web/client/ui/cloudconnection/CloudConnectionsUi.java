@@ -12,11 +12,15 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.cloudconnection;
 
+import java.util.Map;
+import java.util.HashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.util.EventService;
+import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.shared.model.GwtConfigComponent;
 import org.eclipse.kura.web.client.util.request.RequestQueue;
 import org.eclipse.kura.web.shared.ForwardedEventTopic;
 import org.eclipse.kura.web.shared.model.GwtCloudConnectionEntry.GwtCloudConnectionState;
@@ -102,6 +106,31 @@ public class CloudConnectionsUi extends Composite {
         })));
     }
 
+    public Map<String, String> getDisplayedStackRevisions(String factoryPid, String pid) {
+        GwtCloudEntry selected = this.cloudInstancesBinder.getSelectedObject();
+        if (selected == null || !pid.equals(selected.getPid()) || this.currentlySelectedEntry == null
+                || !pid.equals(this.currentlySelectedEntry.getPid())) { return new HashMap<>(); }
+        return this.cloudServiceConfigurationsBinder.getDisplayedStackRevisions(factoryPid, pid);
+    }
+
+    public void onConfigurationViewReady(String pid) {
+        GwtCloudEntry selected = this.cloudInstancesBinder.getSelectedObject();
+        if (selected != null && pid.equals(selected.getPid())) { this.cloudInstancesBinder.refreshActionAvailability(); }
+    }
+
+    public GwtConfigComponent getDisplayedConfiguration(String pid) {
+        GwtCloudEntry selected = this.cloudInstancesBinder.getSelectedObject();
+        if (selected == null || !pid.equals(selected.getPid()) || this.currentlySelectedEntry == null
+                || !pid.equals(this.currentlySelectedEntry.getPid())) { return null; }
+        return this.cloudServiceConfigurationsBinder.getDisplayedConfiguration(pid);
+    }
+
+    public void handleLifecycleWriteFailure(String pid, Throwable failure) {
+        if (!this.cloudServiceConfigurationsBinder.handleLifecycleWriteFailure(pid, failure)) {
+            FailureHandler.handleConfigurationWriteFailure(failure);
+        }
+    }
+
     public void setDirty(boolean dirty) {
         this.cloudServiceConfigurationsBinder.setDirty(dirty);
     }
@@ -135,6 +164,7 @@ public class CloudConnectionsUi extends Composite {
             if (selectedInstanceEntry != null) {
                 this.currentlySelectedEntry = selectedInstanceEntry;
                 this.cloudServiceConfigurationsBinder.selectEntry(selectedInstanceEntry);
+                this.cloudInstancesBinder.refreshActionAvailability();
             }
         } else {
             if (selectedInstanceEntry != this.currentlySelectedEntry) {

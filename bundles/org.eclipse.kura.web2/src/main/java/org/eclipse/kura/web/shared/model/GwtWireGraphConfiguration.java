@@ -14,6 +14,8 @@ package org.eclipse.kura.web.shared.model;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 /**
  * The Class GwtWiresConfiguration represents a POJO for all the Wires Configuration
@@ -28,6 +30,15 @@ public final class GwtWireGraphConfiguration extends GwtBaseModel implements Ser
     private List<GwtWireComponentConfiguration> wireComponentConfigurations;
     private List<GwtConfigComponent> additionalConfigurations;
     private List<GwtWireConfiguration> wires;
+    private Map<String, String> configurationRevisions = new HashMap<>();
+
+    public Map<String, String> getConfigurationRevisions() {
+        return this.configurationRevisions == null ? new HashMap<>() : new HashMap<>(this.configurationRevisions);
+    }
+
+    public void setConfigurationRevisions(Map<String, String> revisions) {
+        this.configurationRevisions = revisions == null ? new HashMap<>() : new HashMap<>(revisions);
+    }
 
     public GwtWireGraphConfiguration() {
     }

@@ -26,6 +26,12 @@
     <version>3.0.0-SNAPSHOT</version>
     <packaging>bundle</packaging>
     <dependencies>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.bouncycastle</groupId><artifactId>bcpkix-jdk18on</artifactId><scope>provided</scope></dependency>
+        <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><scope>provided</scope></dependency>
+        <dependency><groupId>org.bouncycastle</groupId><artifactId>bcutil-jdk18on</artifactId><scope>provided</scope></dependency>
+
         <!-- GWT compiler support; these are not embedded in the runtime bundle. -->
         <dependency>
             <groupId>com.google.jsinterop</groupId>

@@ -46,10 +46,14 @@
                 <b:NavTabs ui:field="navTabs">
                     <b:TabListItem dataTarget="#snapshotsPanel" text="{msgs.settingsSnapshots}"
                         ui:field="snapshots" active="true"/>
+                    <b:TabListItem dataTarget="#remoteManagementPanel" text="{msgs.remoteManagementTitle}" ui:field="remoteManagement"/>
                 </b:NavTabs>
                 <b:TabContent ui:field="tabContent">
                     <b:TabPane b:id="snapshotsPanel" active="true">
                         <settings:SnapshotsTabUi ui:field="snapshotsPanel"></settings:SnapshotsTabUi >
+                    </b:TabPane>
+                    <b:TabPane b:id="remoteManagementPanel">
+                        <settings:RemoteManagementTabUi ui:field="remoteManagementPanel"/>
                     </b:TabPane>
                 </b:TabContent>
             </b:Well>

@@ -58,6 +58,7 @@ import org.eclipse.kura.web.server.GwtSecurityServiceImpl;
 import org.eclipse.kura.web.server.GwtSecurityTokenServiceImpl;
 import org.eclipse.kura.web.server.GwtSessionServiceImpl;
 import org.eclipse.kura.web.server.GwtSnapshotServiceImpl;
+import org.eclipse.kura.web.server.GwtRemoteManagementServiceImpl;
 import org.eclipse.kura.web.server.GwtSslManagerServiceImpl;
 import org.eclipse.kura.web.server.GwtStatusServiceImpl;
 import org.eclipse.kura.web.server.GwtUserServiceImpl;
@@ -640,6 +641,8 @@ public class Console implements SelfConfiguringComponent {
                 sessionContextName);
         registerServlet("packageService", DENALI_MODULE_PATH + "/package",
                 new GwtPackageServiceImpl(this.sslManagerService::get), sessionContextName);
+        registerServlet("remoteManagementService", DENALI_MODULE_PATH + "/remoteManagement",
+                new GwtRemoteManagementServiceImpl(), sessionContextName);
         registerServlet("snapshotServiceImpl", DENALI_MODULE_PATH + "/snapshot", new GwtSnapshotServiceImpl(),
                 sessionContextName);
         registerServlet("certificateService", DENALI_MODULE_PATH + "/certificate", new GwtCertificatesServiceImpl(),

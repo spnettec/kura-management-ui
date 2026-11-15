@@ -38,6 +38,28 @@ import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
 @RemoteServiceRelativePath("assetservices")
 public interface GwtDriverAndAssetService extends RemoteService {
 
+    @Audit(componentName="UI Asset", description="Create identified driver or asset configuration")
+    void createDriverOrAssetConfigurationRecorded(GwtXSRFToken token, String operationId, String factoryPid,
+            String pid, String name, String description) throws GwtKuraException;
+
+    @Audit(componentName="UI Asset", description="Create identified typed driver or asset configuration")
+    void createDriverOrAssetConfigurationRecorded(GwtXSRFToken token, String operationId, String factoryPid,
+            String pid, GwtConfigComponent config) throws GwtKuraException;
+
+    @Audit(componentName="UI Asset", description="Delete identified unchanged driver or asset configuration")
+    void deleteDriverOrAssetConfigurationRecorded(GwtXSRFToken token, String operationId, String pid,
+            String revision) throws GwtKuraException;
+
+    org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt getDriverAssetOperationReceipt(
+            GwtXSRFToken token, String operationId) throws GwtKuraException;
+
+    org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt inspectDriverAssetOperation(
+            GwtXSRFToken token, String operationId) throws GwtKuraException;
+
+    @Audit(componentName="UI Asset", description="Seal unreserved driver or asset operation ID")
+    org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt cancelUnreservedDriverAssetOperation(
+            GwtXSRFToken token, String operationId) throws GwtKuraException;
+
     @Audit(componentName = "UI Asset", description = "Read all channels")
     public GwtChannelOperationResult readAllChannels(GwtXSRFToken xsrfToken, String assetPid) throws GwtKuraException;
 
@@ -70,4 +92,8 @@ public interface GwtDriverAndAssetService extends RemoteService {
 
     @Audit(componentName = "UI Asset", description = "Get driver channel descriptor")
     public GwtConfigComponent getChannelDescriptor(GwtXSRFToken token, final String driverPid) throws GwtKuraException;
+
+    @Audit(componentName = "UI Driver/Asset", description = "Delete unchanged configuration")
+    void deleteDriverOrAssetConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException;
 }

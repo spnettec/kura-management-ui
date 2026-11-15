@@ -41,6 +41,44 @@ import org.eclipse.kura.web.shared.service.GwtComponentService;
 
 public class GwtComponentServiceImpl extends OsgiRemoteServiceServlet implements GwtComponentService {
 
+    @Override
+    public void createFactoryComponentRecorded(GwtXSRFToken token,String operationId,String factoryPid,String pid,
+            String name,String description) throws GwtKuraException {
+        checkXSRFToken(token);
+        Map<String,Object> properties=new HashMap<>();
+        properties.put(ConfigurationService.KURA_SERVICE_NAME,name);
+        properties.put(ConfigurationService.KURA_SERVICE_DESC,description);
+        GwtComponentServiceInternal.createFactoryComponentRecorded(operationId,factoryPid,pid,properties);
+    }
+
+    @Override
+    public void deleteFactoryConfigurationRecorded(GwtXSRFToken token,String operationId,String pid,String revision)
+            throws GwtKuraException {
+        checkXSRFToken(token);
+        GwtComponentServiceInternal.deleteFactoryConfigurationRecorded(operationId,pid,revision);
+    }
+
+    @Override
+    public org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt getConfigurationOperationReceipt(
+            GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);
+        return org.eclipse.kura.web.server.util.GwtConfigurationOperations.read(operationId);
+    }
+
+    @Override
+    public org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt inspectConfigurationOperation(
+            GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);
+        return org.eclipse.kura.web.server.util.GwtConfigurationOperations.inspect(operationId);
+    }
+
+    @Override
+    public org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt cancelUnreservedConfigurationOperation(
+            GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);
+        return org.eclipse.kura.web.server.util.GwtConfigurationOperations.cancel(operationId);
+    }
+
     private static final long serialVersionUID = -4176701819112753800L;
 
     @Override
@@ -227,5 +265,11 @@ public class GwtComponentServiceImpl extends OsgiRemoteServiceServlet implements
             }
         }
         return false;
+    }
+    @Override
+    public void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException {
+        checkXSRFToken(token);
+        GwtComponentServiceInternal.deleteFactoryConfigurationIfUnchanged(pid, revision);
     }
 }

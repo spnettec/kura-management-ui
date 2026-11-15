@@ -16,12 +16,15 @@ import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_P
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -76,6 +79,7 @@ import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceReference;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.runtime.ServiceComponentRuntime;
+import org.osgi.service.component.runtime.dto.ComponentDescriptionDTO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -132,6 +136,13 @@ public final class GwtServerUtil {
 
         if (gwtType == GwtConfigParameterType.STRING) {
             objValue = strValue;
+        } else if (gwtType == GwtConfigParameterType.PASSWORD) {
+            objValue = strValue == null || strValue.isEmpty() ? null : new Password(strValue);
+        } else if (gwtType == GwtConfigParameterType.CHAR) {
+            if (strValue != null && !strValue.isEmpty()) {
+                if (strValue.length() != 1) { throw new IllegalArgumentException("Invalid character field"); }
+                objValue = Character.valueOf(strValue.charAt(0));
+            }
         } else if (strValue != null && !strValue.trim().isEmpty()) {
             final String trimmedValue = strValue.trim();
             switch (gwtType) {
@@ -173,7 +184,9 @@ public final class GwtServerUtil {
         final List<Object> values = new ArrayList<>();
         final GwtConfigParameterType type = param.getType();
 
-        List<String> trimmedValues = Stream.of(defaultValues).map(String::trim).collect(Collectors.toList());
+        List<String> trimmedValues = Stream.of(defaultValues).filter(Objects::nonNull)
+                .map(value -> type == GwtConfigParameterType.STRING || type == GwtConfigParameterType.PASSWORD
+                        || type == GwtConfigParameterType.CHAR ? value : value.trim()).collect(Collectors.toList());
 
         switch (type) {
         case BOOLEAN:
@@ -195,7 +208,8 @@ public final class GwtServerUtil {
         case CHAR:
             for (String value : trimmedValues) {
                 if (!value.isEmpty()) {
-                    values.add(new Character(value.charAt(0)));
+                    if (value.length() != 1) { throw new IllegalArgumentException("Invalid character field"); }
+                    values.add(Character.valueOf(value.charAt(0)));
                 }
             }
             return values.toArray(new Character[] {});
@@ -263,7 +277,11 @@ public final class GwtServerUtil {
     public static Object getUserDefinedObject(GwtConfigParameter param, Object currentObjValue) {
 
         final int cardinality = param.getCardinality();
-        if (cardinality == 0 || cardinality == 1 || cardinality == -1) {
+        boolean currentContainer = currentObjValue instanceof Collection<?>
+                || currentObjValue != null && currentObjValue.getClass().isArray();
+        boolean multiple = cardinality != 0 && (currentObjValue == null ? param.isMultiValued()
+                : Math.abs((long) cardinality) == 1 ? currentContainer : true);
+        if (!multiple) {
             return getUserDefinedObjectScalar(param, currentObjValue);
         } else {
             return getUserDefinedObjectArray(param, currentObjValue);
@@ -272,7 +290,8 @@ public final class GwtServerUtil {
 
     static boolean isUnsetPasswordPlaceholder(GwtConfigParameter param, Object value) {
         return value == null && param.getType() == GwtConfigParameterType.PASSWORD
-                && PASSWORD_PLACEHOLDER.equals(param.getValue());
+                && (PASSWORD_PLACEHOLDER.equals(param.getValue()) || param.getValues() != null
+                        && Arrays.stream(param.getValues()).anyMatch(PASSWORD_PLACEHOLDER::equals));
     }
 
     private static Object getUserDefinedObjectScalar(GwtConfigParameter param, Object currentObjValue) {
@@ -289,33 +308,69 @@ public final class GwtServerUtil {
     }
 
     private static Object getUserDefinedObjectArray(GwtConfigParameter param, Object currentObjValue) {
-        String[] strValues = param.getValues();
-
-        if (param.getType() == GwtConfigParameterType.PASSWORD) {
-
-            Optional<String[]> current = Optional.empty();
-
-            if (currentObjValue instanceof Password[]) {
-                current = Optional.of(Arrays.stream((Password[]) currentObjValue).map(p -> new String(p.getPassword()))
-                        .collect(Collectors.toList()).toArray(new String[] {}));
-            } else if (param.isRequired()) {
-                final String defaultValue = param.getDefault();
-
-                if (defaultValue != null && !defaultValue.trim().isEmpty()) {
-                    current = Optional.of(StringUtil.splitValues(defaultValue));
-                }
-            }
-
-            if (current.isPresent()) {
-                for (int i = 0; i < strValues.length; i++) {
-                    if (PASSWORD_PLACEHOLDER.equals(strValues[i]) && i < current.get().length) {
-                        strValues[i] = current.get()[i];
-                    }
-                }
-            }
+        if (param.getValues() != null && param.getValues().length > 256) {
+            throw new IllegalArgumentException("Configuration field size exceeded");
         }
+        String[] strValues = param.getValues() == null ? new String[0] : param.getValues().clone();
+        Object[] converted;
+        if (param.getType() == GwtConfigParameterType.PASSWORD) {
+            List<Object> current = configurationElements(currentObjValue);
+            List<Password> passwords = new ArrayList<>();
+            boolean unresolved = false;
+            for (int i = 0; i < strValues.length; i++) {
+                if (PASSWORD_PLACEHOLDER.equals(strValues[i])) {
+                    if (i < current.size() && current.get(i) instanceof Password) {
+                        char[] stored = ((Password) current.get(i)).getPassword();
+                        if (stored == null) { throw new IllegalArgumentException("Unresolved password field"); }
+                        passwords.add(new Password(stored.clone()));
+                    } else { unresolved = true; }
+                } else if (strValues[i] != null && !strValues[i].isEmpty()) {
+                    passwords.add(new Password(strValues[i]));
+                }
+            }
+            if (unresolved) {
+                if (passwords.isEmpty()) { return null; }
+                throw new IllegalArgumentException("Unresolved password field");
+            }
+            converted = passwords.toArray(new Password[0]);
+        } else if (param.getType() == GwtConfigParameterType.STRING) {
+            List<Object> current = configurationElements(currentObjValue);
+            List<String> values = new ArrayList<>();
+            for (int i = 0; i < strValues.length; i++) {
+                if (strValues[i] != null && (!strValues[i].isEmpty()
+                        || i < current.size() && "".equals(current.get(i)))) { values.add(strValues[i]); }
+            }
+            converted = values.toArray(new String[0]);
+        } else {
+            converted = getObjectValues(param, strValues);
+        }
+        if (converted.length > Math.min(256L, Math.abs((long) param.getCardinality()))) {
+            throw new IllegalArgumentException("Configuration field cardinality exceeded");
+        }
+        if (param.getCardinality() < 0) {
+            return currentObjValue == null || currentObjValue instanceof java.util.Vector<?>
+                    ? new java.util.Vector<>(Arrays.asList(converted)) : new ArrayList<>(Arrays.asList(converted));
+        }
+        if (currentObjValue != null && currentObjValue.getClass().isArray()
+                && currentObjValue.getClass().getComponentType().isPrimitive()) {
+            Object primitive = Array.newInstance(currentObjValue.getClass().getComponentType(), converted.length);
+            for (int i = 0; i < converted.length; i++) { Array.set(primitive, i, converted[i]); }
+            return primitive;
+        }
+        return converted;
+    }
 
-        return getObjectValues(param, strValues);
+    private static List<Object> configurationElements(Object value) {
+        List<Object> result = new ArrayList<>();
+        if (value instanceof Collection<?>) {
+            if (((Collection<?>) value).size() > 256) { throw new IllegalArgumentException("Configuration field size exceeded"); }
+            result.addAll((Collection<?>) value);
+        } else if (value != null && value.getClass().isArray()) {
+            int length = Array.getLength(value);
+            if (length > 256) { throw new IllegalArgumentException("Configuration field size exceeded"); }
+            for (int i = 0; i < length; i++) { result.add(Array.get(value, i)); }
+        }
+        return result;
     }
 
     /**
@@ -350,10 +405,52 @@ public final class GwtServerUtil {
         // No need to instantiate
     }
 
+    /** Returns a CM configuration PID, never an unrelated service.pid alias. */
+    public static String getFactoryPid(final ComponentDescriptionDTO component) {
+        if (component == null) {
+            return null;
+        }
+        final Set<String> pids = factoryConfigurationPids(component);
+        final Object servicePid = component.properties == null ? null : component.properties.get("service.pid");
+        if (servicePid instanceof String && pids.contains(servicePid)) {
+            return (String) servicePid;
+        }
+        if (pids.size() == 1) {
+            return pids.iterator().next();
+        }
+        return pids.contains(component.name) ? component.name : null;
+    }
+
+    private static Set<String> factoryConfigurationPids(final ComponentDescriptionDTO component) {
+        final Set<String> result = new LinkedHashSet<>();
+        if (component == null) {
+            return result;
+        }
+        final String[] declared = component.configurationPid;
+        if (declared == null || declared.length == 0) {
+            if (component.name != null && !component.name.trim().isEmpty()) {
+                result.add(component.name);
+            }
+        } else {
+            for (final String pid : declared) {
+                if (pid != null && !pid.trim().isEmpty()) {
+                    result.add(pid);
+                }
+            }
+        }
+        return result;
+    }
+
     public static Map<String, Object> fillPropertiesFromConfiguration(final GwtConfigComponent config,
             final ComponentConfiguration currentCC) {
         // Build the new properties
-        final Map<String, Object> properties = new HashMap<>(config.getProperties());
+        final Map<String, Object> properties = new HashMap<>();
+        if (config.getComponentName() != null) {
+            properties.put(ConfigurationService.KURA_SERVICE_NAME, config.getComponentName());
+        }
+        if (config.getComponentDescription() != null) {
+            properties.put(ConfigurationService.KURA_SERVICE_DESC, config.getComponentDescription());
+        }
         final ComponentConfiguration backupCC = currentCC;
         if (backupCC == null) {
             for (final GwtConfigParameter gwtConfigParam : config.getParameters()) {
@@ -367,7 +464,7 @@ public final class GwtServerUtil {
             for (final GwtConfigParameter gwtConfigParam : config.getParameters()) {
                 final Map<String, Object> currentConfigProp = currentCC.getConfigurationProperties();
                 final Object value = getUserDefinedObject(gwtConfigParam,
-                        currentConfigProp.get(gwtConfigParam.getName()));
+                        currentConfigProp.get(gwtConfigParam.getId()));
                 if (!isUnsetPasswordPlaceholder(gwtConfigParam, value)) {
                     properties.put(gwtConfigParam.getId(), value);
                 }
@@ -394,56 +491,9 @@ public final class GwtServerUtil {
             ocd = config.getLocalizedDefinition(locale);
         }
         for (AD ad : ocd.getAD()) {
-            GwtConfigParameter gwtParam = new GwtConfigParameter();
-            gwtParam.setId(ad.getId());
-            gwtParam.setName(ad.getName());
-            gwtParam.setDescription(ad.getDescription());
-            gwtParam.setType(GwtConfigParameterType.valueOf(ad.getType().name()));
-            gwtParam.setRequired(ad.isRequired());
-            gwtParam.setCardinality(ad.getCardinality());
-            gwtParam.setDefault(getDefaultValue(ad));
-            if (ad.getOption() != null && !ad.getOption().isEmpty()) {
-                Map<String, String> options = new HashMap<>();
-                for (Option option : ad.getOption()) {
-                    options.put(option.getLabel(), option.getValue());
-                }
-                gwtParam.setOptions(options);
-            }
-            gwtParam.setMin(ad.getMin());
-            gwtParam.setMax(ad.getMax());
-
-            // handle the value based on the cardinality of the attribute
-            int cardinality = ad.getCardinality();
-            Object value = null;
-            if (config.getConfigurationProperties() != null) {
-                value = config.getConfigurationProperties().get(ad.getId());
-            }
-            if (value != null) {
-                if (cardinality == 0 || cardinality == 1 || cardinality == -1) {
-                    if (gwtParam.getType().equals(GwtConfigParameterType.PASSWORD)) {
-                        gwtParam.setValue(GwtServerUtil.PASSWORD_PLACEHOLDER);
-                    } else {
-                        gwtParam.setValue(String.valueOf(value));
-                    }
-                } else {
-                    // this could be an array value
-                    if (value instanceof Object[]) {
-                        Object[] objValues = (Object[]) value;
-                        List<String> strValues = new ArrayList<>();
-                        for (Object v : objValues) {
-                            if (v != null) {
-                                if (gwtParam.getType().equals(GwtConfigParameterType.PASSWORD)) {
-                                    strValues.add(GwtServerUtil.PASSWORD_PLACEHOLDER);
-                                } else {
-                                    strValues.add(String.valueOf(v));
-                                }
-                            }
-                        }
-                        gwtParam.setValues(strValues.toArray(new String[] {}));
-                    }
-                }
-            }
-            gwtParams.add(gwtParam);
+            Object value = config.getConfigurationProperties() == null ? null
+                    : config.getConfigurationProperties().get(ad.getId());
+            gwtParams.add(toGwtConfigParameter(ad, value));
         }
         return gwtParams;
     }
@@ -463,7 +513,7 @@ public final class GwtServerUtil {
 
         final int cardinality = ad.getCardinality();
 
-        if (cardinality == 0 || cardinality == 1 || cardinality == -1) {
+        if (ad.isScalarCardinality()) {
             return values[0];
         }
 
@@ -478,6 +528,7 @@ public final class GwtServerUtil {
         gwtParam.setType(GwtConfigParameterType.valueOf(ad.getType().name()));
         gwtParam.setRequired(ad.isRequired());
         gwtParam.setCardinality(ad.getCardinality());
+        gwtParam.setMultiValued(!org.eclipse.kura.configuration.ConfigurationConstraints.isScalarValue(ad, value));
         gwtParam.setDefault(getDefaultValue(ad));
         if (ad.getOption() != null && !ad.getOption().isEmpty()) {
             Map<String, String> options = new HashMap<>();
@@ -493,16 +544,15 @@ public final class GwtServerUtil {
         int cardinality = ad.getCardinality();
 
         if (value != null) {
-            if (cardinality == 0 || cardinality == 1 || cardinality == -1) {
+            if (!gwtParam.isMultiValued()) {
                 if (gwtParam.getType().equals(GwtConfigParameterType.PASSWORD)) {
                     gwtParam.setValue(GwtServerUtil.PASSWORD_PLACEHOLDER);
                 } else {
                     gwtParam.setValue(String.valueOf(value));
                 }
             } else {
-                // this could be an array value
-                if (value instanceof Object[]) {
-                    Object[] objValues = (Object[]) value;
+                if (value instanceof Collection<?> || value.getClass().isArray()) {
+                    List<Object> objValues = configurationElements(value);
                     List<String> strValues = new ArrayList<>();
                     for (Object v : objValues) {
                         if (v != null) {
@@ -627,13 +677,29 @@ public final class GwtServerUtil {
         return new ComponentConfigurationImpl(pid, ocd, null);
     }
 
+    /** New local graph instances contain typed fields, not UI model attributes or another factory's values. */
+    public static ComponentConfiguration fromNewGwtConfigComponent(GwtConfigComponent component) {
+        Map<String, Object> properties = new HashMap<>();
+        if (component.getComponentName() != null) {
+            properties.put(ConfigurationService.KURA_SERVICE_NAME, component.getComponentName());
+        }
+        if (component.getComponentDescription() != null) {
+            properties.put(ConfigurationService.KURA_SERVICE_DESC, component.getComponentDescription());
+        }
+        for (GwtConfigParameter parameter : component.getParameters()) {
+            Object value = getUserDefinedObject(parameter, null);
+            if (!isUnsetPasswordPlaceholder(parameter, value)) { properties.put(parameter.getId(), value); }
+        }
+        if (component.getFactoryId() != null) {
+            properties.put(ConfigurationAdmin.SERVICE_FACTORYPID, component.getFactoryId());
+        }
+        return new ComponentConfigurationImpl(component.getComponentId(), null, properties);
+    }
+
     public static ComponentConfiguration fromGwtConfigComponent(GwtConfigComponent gwtCompConfig,
             ComponentConfiguration currentCC) {
         if (currentCC == null) {
-            final ComponentConfigurationImpl result = new ComponentConfigurationImpl();
-            result.setPid(gwtCompConfig.getComponentId());
-            result.setProperties(fillPropertiesFromConfiguration(gwtCompConfig, null));
-            return result;
+            return fromNewGwtConfigComponent(gwtCompConfig);
         }
 
         Map<String, Object> properties = new HashMap<>();
@@ -707,20 +773,20 @@ public final class GwtServerUtil {
     }
 
     public static boolean isFactoryOf(final String factoryPid, final Predicate<Set<String>> filter) {
-
         try {
             return ServiceLocator.applyToServiceOptionally(ServiceComponentRuntime.class,
-                    scr -> scr.getComponentDescriptionDTOs().stream().anyMatch(c -> {
-                        if (!Objects.equals(factoryPid, c.name)) {
-                            return false;
-                        }
-
-                        return providedInterfacesMatch(c.serviceInterfaces, filter);
-                    }));
+                    scr -> scr != null && isFactoryOf(scr.getComponentDescriptionDTOs(), factoryPid, filter));
         } catch (final Exception e) {
             return false;
         }
+    }
 
+    static boolean isFactoryOf(final Collection<ComponentDescriptionDTO> components, final String factoryPid,
+            final Predicate<Set<String>> filter) {
+        return factoryPid != null && components != null && components.stream()
+                .anyMatch(component -> component != null && component.serviceInterfaces != null
+                        && factoryConfigurationPids(component).contains(factoryPid)
+                        && providedInterfacesMatch(component.serviceInterfaces, filter));
     }
 
     public static boolean isFactoryOfAnyService(final String factoryPid, final Class<?>... interfaces) {
@@ -807,9 +873,9 @@ public final class GwtServerUtil {
     }
 
     public static boolean providesService(final String kuraServicePid, final Predicate<Set<String>> filter) {
+        if (kuraServicePid == null) { return false; }
         final BundleContext context = FrameworkUtil.getBundle(GwtServerUtil.class).getBundleContext();
-
-        final String pidFilter = "(kura.service.pid=" + kuraServicePid + ")";
+        final String pidFilter = configurationPidFilter(kuraServicePid);
 
         try {
             final ServiceReference<?>[] refs = context.getAllServiceReferences(null, pidFilter);
@@ -819,6 +885,7 @@ public final class GwtServerUtil {
             }
 
             for (final ServiceReference<?> ref : refs) {
+                if (!kuraServicePid.equals(ref.getProperty(KURA_SERVICE_PID))) { continue; }
                 final Object rawProvidedInterfaces = ref.getProperty("objectClass");
 
                 final Set<String> providedInterfaces;
@@ -841,6 +908,19 @@ public final class GwtServerUtil {
         } catch (InvalidSyntaxException e) {
             return false;
         }
+    }
+
+    /** Match a literal Kura PID, never a client-supplied LDAP expression. */
+    static String configurationPidFilter(String pid) {
+        StringBuilder escaped = new StringBuilder();
+        for (int i = 0; i < pid.length(); i++) {
+            char character = pid.charAt(i);
+            if (character == '\\' || character == '*' || character == '(' || character == ')') {
+                escaped.append('\\');
+            }
+            escaped.append(character);
+        }
+        return "(" + KURA_SERVICE_PID + "=" + escaped + ")";
     }
 
     private static ServiceReference<Marshaller>[] getXmlMarshallers() {

@@ -38,6 +38,7 @@
             </g:HTMLPanel>
         </b:Row>
         
+        <b:Row><firewall:FirewallTransactions ui:field="transactions"/></b:Row>
         <b:Row>
             <b:Well size="SMALL">
                 <b:NavTabs>
@@ -53,6 +54,7 @@
                         ui:field="portForwardingIPv6"/>
                     <b:TabListItem dataTarget="#ipForwardingIPv6Panel" text="{msgs.firewallNatIPv6}"
                         ui:field="ipForwardingIPv6" />
+                    <b:TabListItem dataTarget="#policiesPanel" ui:field="policies"/>
                 </b:NavTabs>
                 <b:TabContent>
                     <b:TabPane b:id="openPortsPanel" active="true">
@@ -73,6 +75,7 @@
                     <b:TabPane b:id="ipForwardingIPv6Panel">
                         <firewall:NatIPv6TabUi ui:field="ipForwardingIPv6Panel"></firewall:NatIPv6TabUi>
                     </b:TabPane>
+                    <b:TabPane b:id="policiesPanel"><firewall:FirewallPoliciesTabUi ui:field="policiesPanel"/></b:TabPane>
                 </b:TabContent>
             </b:Well>
         </b:Row>

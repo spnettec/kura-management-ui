@@ -12,6 +12,9 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.firewall;
 
+import org.eclipse.kura.web.shared.model.GwtFirewallEdit;
+import org.eclipse.kura.web.shared.model.GwtFirewallChange;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -165,6 +168,16 @@ public class OpenPortsIPv6TabUi extends Composite implements Tab, ButtonBar.List
     @UiField
     CellTable<GwtFirewallOpenPortEntry> openPortsGrid = new CellTable<>();
 
+    private FirewallDraft firewallDraft;
+    public void setTransactions(FirewallTransactions transactions) {
+        this.firewallDraft = transactions.draft();
+        this.firewallDraft.observe(() -> {
+            this.buttonBar.setTransactionMode(this.firewallDraft.usesTransactions());
+            this.buttonBar.setWriteAllowed(this.firewallDraft.canWrite());
+        });
+        this.buttonBar.setWriteAllowed(false);
+    }
+
     public OpenPortsIPv6TabUi() {
         initWidget(uiBinder.createAndBindUi(this));
         this.selectionModel.addSelectionChangeHandler(event -> OpenPortsIPv6TabUi.this.buttonBar
@@ -189,8 +202,20 @@ public class OpenPortsIPv6TabUi extends Composite implements Tab, ButtonBar.List
     //
     // Public methods
     //
-    @Override
-    public void refresh() {
+    @Override public void refresh() {
+        if (this.firewallDraft == null) { refreshLegacy(); return; }
+        EntryClassUi.showWaitModal();
+        this.firewallDraft.read(new AsyncCallback<GwtFirewallEdit>() {
+            @Override public void onFailure(Throwable failure) { EntryClassUi.hideWaitModal(); FailureHandler.handle(failure); }
+            @Override public void onSuccess(GwtFirewallEdit value) {
+                if (value == null) { refreshLegacy(); return; }
+                clear();
+                openPortsDataProvider.getList().addAll(value.getOpen6());
+                setDirty(false); refreshTable(); setVisibility(); EntryClassUi.hideWaitModal();
+            }
+        });
+    }
+    private void refreshLegacy() {
         EntryClassUi.showWaitModal();
         clear();
         this.notification.setVisible(false);
@@ -372,6 +397,12 @@ public class OpenPortsIPv6TabUi extends Composite implements Tab, ButtonBar.List
 
     @Override
     public void onApply() {
+        if (this.firewallDraft != null && this.firewallDraft.usesTransactions()) {
+            GwtFirewallChange change = new GwtFirewallChange();
+            change.setCategory("open6"); change.setOpen(new ArrayList<>(this.openPortsDataProvider.getList()));
+            this.firewallDraft.prepare(change, () -> { setDirty(false); this.buttonBar.setApplyResetButtonsDirty(false); });
+            return;
+        }
         List<GwtFirewallOpenPortEntry> intermediateList = OpenPortsIPv6TabUi.this.openPortsDataProvider.getList();
         final List<GwtFirewallOpenPortEntry> updatedOpenPortConf = new ArrayList<>();
         for (GwtFirewallOpenPortEntry entry : intermediateList) {
@@ -449,6 +480,7 @@ public class OpenPortsIPv6TabUi extends Composite implements Tab, ButtonBar.List
         replaceModalHideHandler(evt -> {
             if (OpenPortsIPv6TabUi.this.editOpenPortEntry != null) {
                 GwtFirewallOpenPortEntry oldEntry = OpenPortsIPv6TabUi.this.selectionModel.getSelectedObject();
+                OpenPortsIPv6TabUi.this.editOpenPortEntry.setAgentRuleKey(oldEntry.getAgentRuleKey());
                 OpenPortsIPv6TabUi.this.openPortsDataProvider.getList().remove(oldEntry);
                 refreshTable();
                 if (!duplicateEntry(OpenPortsIPv6TabUi.this.editOpenPortEntry)) {

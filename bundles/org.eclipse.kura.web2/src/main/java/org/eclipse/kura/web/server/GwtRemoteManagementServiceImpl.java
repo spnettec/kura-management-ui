@@ -1,0 +1,154 @@
+/* Copyright (c) 2026 YOFC. SPDX-License-Identifier: EPL-2.0 */
+package org.eclipse.kura.web.server;
+
+import java.nio.file.Path;
+import org.eclipse.kura.web.server.remote.RemoteIdentityStore;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
+import org.eclipse.kura.web.shared.GwtKuraException;
+import org.eclipse.kura.web.shared.model.GwtRemoteIdentity;
+import org.eclipse.kura.web.shared.model.GwtXSRFToken;
+import org.eclipse.kura.web.shared.service.GwtRemoteManagementService;
+
+/** Agent services are looked up only for requested status/control, never at startup or for key generation. */
+public class GwtRemoteManagementServiceImpl extends OsgiRemoteServiceServlet implements GwtRemoteManagementService {
+    private static final long serialVersionUID = 1L;
+    protected boolean agentInstalled() { return org.eclipse.kura.web.server.remote.AgentInstallation.isInstalled(); }
+    protected RemoteIdentityStore identityStore() {
+        String data=System.getProperty("kura.data");
+        if (data==null || data.isBlank()) { throw new IllegalStateException(); }
+        return new RemoteIdentityStore(Path.of(data,"management-enrollment"));
+    }
+    protected org.eclipse.kura.management.RemoteManagementService remoteService() throws Exception {
+        return org.eclipse.kura.web.server.util.ServiceLocator.getInstance().getService(org.eclipse.kura.management.RemoteManagementService.class);
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteStatus getRemoteStatus(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token); requireInstallation();
+        try { return project(remoteService().getStatus()); }
+        catch (Exception error) { throw mapped(error); }
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteStatus setRemoteEnabled(GwtXSRFToken token, String revision, boolean enabled) throws GwtKuraException {
+        checkXSRFToken(token); requireInstallation();
+        if (revision == null || !revision.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
+        try { return project(remoteService().setEnabled(revision,enabled)); }
+        catch (Exception error) { throw mapped(error); }
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteEnrollment getEnrollmentStatus(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        try { return enrollmentView(remoteService().getEnrollmentStatus()); }
+        catch(Exception error) { throw mapped(error); }
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteEnrollment bindIdentity(GwtXSRFToken token,String revision,
+            String requestId,String stageSha256) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        if(!canonicalUuid(revision) || !canonicalUuid(requestId) || stageSha256==null || !stageSha256.matches("[0-9a-f]{64}")) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
+        String operator=enrollmentOperator();
+        try {
+            GwtRemoteIdentity staged=identityStore().staged(requestId,stageSha256);
+            var result=enrollmentView(remoteService().bindIdentity(revision,requestId,stageSha256,operator));
+            if(!result.isBound() || result.isLegacyIdentity() || result.isRecoveryRequired()
+                    || !requestId.equals(result.getAcceptedRequestId()) || !stageSha256.equals(result.getAcceptedStageSha256())
+                    || !staged.getClientCertificateSha256().equals(result.getClientCertificateSha256())) {
+                throw new org.eclipse.kura.management.RemoteManagementService.Failure(org.eclipse.kura.management.RemoteManagementService.Reason.UNKNOWN);
+            }
+            return result;
+        } catch(Exception error) { throw mapped(error); }
+    }
+    protected String enrollmentOperator() throws GwtKuraException {
+        var request=getThreadLocalRequest();var session=request==null ? null : request.getSession(false);
+        Object raw=session==null ? null : session.getAttribute(org.eclipse.kura.web.session.Attributes.AUTORIZED_USER.getValue());
+        if(!(raw instanceof String)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
+        String user=(String)raw;
+        if(user.isBlank() || user.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>128 || user.chars().anyMatch(Character::isISOControl)) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS);
+        }
+        return user;
+    }
+    private static boolean canonicalUuid(String value) {
+        return value!=null && value.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+    private static org.eclipse.kura.web.shared.model.GwtRemoteEnrollment enrollmentView(java.util.Map<String,String> values) {
+        var result=new org.eclipse.kura.web.shared.model.GwtRemoteEnrollment();
+        for(String key:java.util.List.of("bound","legacyIdentity","recoveryRequired","canEnroll")) {
+            if(!"true".equals(values.get(key)) && !"false".equals(values.get(key))) {throw new IllegalArgumentException();}
+            result.set(key,Boolean.valueOf(values.get(key)));
+        }
+        int fields=0;
+        for(String key:java.util.List.of("acceptedRequestId","acceptedStageSha256","clientCertificateSha256")) {
+            if(values.containsKey(key)) {
+                String value=values.get(key);
+                if(key.equals("acceptedRequestId") ? !canonicalUuid(value) : value==null || !value.matches("[0-9a-f]{64}")) {throw new IllegalArgumentException();}
+                result.set(key,value);fields++;
+            }
+        }
+        if(fields!=0 && fields!=3 || result.canEnroll() && (result.isBound() || result.isLegacyIdentity() || result.isRecoveryRequired())
+                || result.isBound() && !result.isLegacyIdentity() && !result.isRecoveryRequired() && fields!=3
+                || !result.isBound() && !result.isRecoveryRequired() && fields!=0) {throw new IllegalArgumentException();}
+        return result;
+    }
+    private void requireInstallation() throws GwtKuraException {
+        if (!agentInstalled()) { throw new GwtKuraException(GwtKuraErrorCode.SERVICE_NOT_ENABLED); }
+    }
+    private static org.eclipse.kura.web.shared.model.GwtRemoteStatus project(java.util.Map<String,String> values) {
+        org.eclipse.kura.web.shared.model.GwtRemoteStatus result = new org.eclipse.kura.web.shared.model.GwtRemoteStatus();
+        for (String key : java.util.List.of("enabled","bound","canControl","recoveryRequired")) {
+            if (!"true".equals(values.get(key)) && !"false".equals(values.get(key))) { throw new IllegalArgumentException(); }
+            result.set(key,Boolean.valueOf(values.get(key)));
+        }
+        for (String key : java.util.List.of("revision","connectionState","endpoint","gatewayId","bindingGeneration")) {
+            if (values.containsKey(key)) { result.set(key,values.get(key)); }
+        }
+        result.set("activeRequests",Integer.valueOf(values.get("activeRequests")));
+        return result;
+    }
+    private static GwtKuraException mapped(Exception error) {
+        GwtKuraErrorCode code = GwtKuraErrorCode.CONNECTION_FAILURE;
+        if (error instanceof org.eclipse.kura.management.RemoteManagementService.Failure) {
+            var reason = ((org.eclipse.kura.management.RemoteManagementService.Failure)error).getReason();
+            switch(reason) {
+                case INVALID_ARGUMENT: code=GwtKuraErrorCode.ILLEGAL_ARGUMENT; break;
+                case FORBIDDEN: code=GwtKuraErrorCode.ILLEGAL_ACCESS; break;
+                case UNSUPPORTED: code=GwtKuraErrorCode.OPERATION_NOT_SUPPORTED; break;
+                default: break;
+            }
+        }
+        return new GwtKuraException(code);
+    }
+    @Override
+    public boolean isAgentInstalled(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);
+        return agentInstalled();
+    }
+    @Override public java.util.List<GwtRemoteIdentity> listIdentityRequests(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        // GWT has a serializer for ArrayList, not JDK immutable collection implementations.
+        try { return new java.util.ArrayList<>(identityStore().list()); }
+        catch (Exception error) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+    }
+    @Override public GwtRemoteIdentity stageCertificates(GwtXSRFToken token,String requestId,String endpoint,
+            String clientChain,String issuerCa,String consoleCa) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        try { return identityStore().stageCertificates(requestId,endpoint,clientChain,issuerCa,consoleCa); }
+        catch (IllegalArgumentException | java.security.GeneralSecurityException error) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        } catch (Exception error) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+    }
+    @Override
+    public GwtRemoteIdentity prepareIdentity(GwtXSRFToken token, String requestId, String gatewayId) throws GwtKuraException {
+        checkXSRFToken(token);
+        if (!agentInstalled()) {
+            throw new GwtKuraException(GwtKuraErrorCode.SERVICE_NOT_ENABLED);
+        }
+        try {
+            return identityStore().prepare(requestId, gatewayId);
+        } catch (IllegalArgumentException e) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        } catch (Exception e) {
+            // Do not serialize private paths, crypto provider exceptions or request contents.
+            throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR);
+        }
+    }
+}

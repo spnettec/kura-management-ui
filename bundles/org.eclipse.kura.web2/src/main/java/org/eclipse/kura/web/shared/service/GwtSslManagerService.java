@@ -36,4 +36,8 @@ public interface GwtSslManagerService extends GwtRestrictedComponentService {
 
     @Audit(componentName = "UI SslManagerService", description = "Remove configuration")
     public void deleteFactoryConfiguration(GwtXSRFToken token, String pid) throws GwtKuraException;
+
+    @Audit(componentName = "UI Security", description = "Delete unchanged factory configuration")
+    void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException;
 }

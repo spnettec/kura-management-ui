@@ -18,6 +18,7 @@ import java.util.Set;
 
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.AlertDialog.ConfirmListener;
+import org.eclipse.kura.web.client.util.FailureHandler;
 import org.eclipse.kura.web.client.util.PidTextBox;
 import org.eclipse.kura.web.client.util.request.RequestQueue;
 import org.eclipse.kura.web.shared.model.GwtComponentInstanceInfo;
@@ -241,6 +242,12 @@ public class RestrictedComponentServiceUi extends Composite implements Tab {
                         servicesUi.setBackend(new ServicesUi.Backend() {
 
                             @Override
+                            public void readComponentConfiguration(GwtXSRFToken token, String pid,
+                                    AsyncCallback<GwtConfigComponent> callback) {
+                                RestrictedComponentServiceUi.this.backend.getConfiguration(token, pid, callback);
+                            }
+
+                            @Override
                             public void updateComponentConfiguration(GwtXSRFToken token, GwtConfigComponent component,
                                     AsyncCallback<Void> callback) {
                                 RestrictedComponentServiceUi.this.backend.updateConfiguration(token, component,
@@ -249,10 +256,10 @@ public class RestrictedComponentServiceUi extends Composite implements Tab {
                             }
 
                             @Override
-                            public void deleteFactoryConfiguration(GwtXSRFToken token, String pid,
+                            public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, String revision,
                                     AsyncCallback<Void> callback) {
-                                RestrictedComponentServiceUi.this.backend.deleteFactoryConfiguration(token, pid,
-                                        callback);
+                                RestrictedComponentServiceUi.this.backend.deleteFactoryConfigurationIfUnchanged(token, pid,
+                                        revision, callback);
                             }
                         });
 
@@ -260,6 +267,11 @@ public class RestrictedComponentServiceUi extends Composite implements Tab {
 
                         this.mgmtPanel.add(servicesUi);
                         this.configurationArea.setVisible(true);
+                        servicesUi.onWriteAvailabilityChanged(writable -> {
+                            if (getConfigurationUi().filter(ui -> ui == servicesUi).isPresent()) {
+                                this.deleteButton.setEnabled(writable && !servicesUi.isDirty());
+                            }
+                        });
                     })))));
         }
 
@@ -283,21 +295,44 @@ public class RestrictedComponentServiceUi extends Composite implements Tab {
         this.deleteButton.addClickHandler(event -> {
             final GwtComponentInstanceInfo info = this.selectionModel.getSelectedObject();
 
-            if (info == null) {
+            final Optional<GwtConfigComponent> baseline = getConfigurationUi()
+                    .filter(ui -> ui.isConfigurationWritable() && !ui.isDirty())
+                    .map(ServicesUi::getDisplayedConfiguration);
+            if (info == null || !baseline.isPresent()
+                    || !info.getPid().equals(baseline.get().getComponentId())) {
                 return;
             }
 
             this.confirmDialog.show(MSGS.deleteWarning(), ok -> {
                 if (ok) {
-                    deleteService(info.getPid());
+                    deleteService(baseline.get());
                 }
             });
         });
     }
 
-    private void deleteService(final String pid) {
+    private void deleteService(final GwtConfigComponent baseline) {
         RequestQueue.submit(c -> this.gwtSecurityTokenService.generateSecurityToken(c.callback(
-                token -> this.backend.deleteFactoryConfiguration(token, pid, c.callback(ok -> this.refresh())))));
+                token -> this.backend.deleteFactoryConfigurationIfUnchanged(token, baseline.getComponentId(),
+                        baseline.getConfigurationRevision(), c.callback(new AsyncCallback<Void>() {
+                            @Override
+                            public void onFailure(Throwable error) {
+                                Optional<ServicesUi> target = getConfigurationUi().filter(ui -> baseline.getComponentId()
+                                        .equals(ui.getDisplayedConfiguration().getComponentId()));
+                                if (target.isPresent()) {
+                                    target.get().handleConfigurationWriteFailure(error);
+                                } else {
+                                    FailureHandler.handleConfigurationWriteFailure(error);
+                                }
+                                if (FailureHandler.isConfigurationOutcomeUnknown(error)) {
+                                    deleteButton.setEnabled(false);
+                                }
+                            }
+                            @Override
+                            public void onSuccess(Void result) {
+                                refresh();
+                            }
+                        })))));
     }
 
     private Optional<ServicesUi> getConfigurationUi() {

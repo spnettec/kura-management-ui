@@ -15,12 +15,21 @@ package org.eclipse.kura.web.client.ui.cloudconnection;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.shared.model.GwtCloudStackConfiguration;
+import org.eclipse.kura.web.client.util.ConfigurationBaseline;
+import org.eclipse.kura.web.client.util.ConfigurationSave;
 
 import org.eclipse.kura.web.client.util.request.RequestQueue;
 import org.eclipse.kura.web.shared.FilterUtil;
 import org.eclipse.kura.web.shared.model.GwtCloudConnectionEntry;
 import org.eclipse.kura.web.shared.model.GwtCloudEntry;
 import org.eclipse.kura.web.shared.model.GwtConfigComponent;
+import org.eclipse.kura.web.shared.model.GwtXSRFToken;
+import com.google.gwt.user.client.rpc.AsyncCallback;
 import org.eclipse.kura.web.shared.service.GwtCloudConnectionService;
 import org.eclipse.kura.web.shared.service.GwtCloudConnectionServiceAsync;
 import org.eclipse.kura.web.shared.service.GwtComponentService;
@@ -47,6 +56,9 @@ public class CloudConnectionConfigurationsUi extends Composite {
     private final GwtCloudConnectionServiceAsync gwtCloudService = GWT.create(GwtCloudConnectionService.class);
     private final GwtComponentServiceAsync gwtComponentService = GWT.create(GwtComponentService.class);
     private TabListItem currentlySelectedTab;
+    private int selectionGeneration;
+    private String displayedEntryPid;
+    private GwtCloudStackConfiguration displayedStack;
 
     interface CloudServiceConfigurationsUiUiBinder extends UiBinder<Widget, CloudConnectionConfigurationsUi> {
     }
@@ -111,14 +123,18 @@ public class CloudConnectionConfigurationsUi extends Composite {
     }
 
     public void selectEntry(GwtCloudEntry selection) {
+        final int generation = ++this.selectionGeneration;
+        this.displayedEntryPid = selection.getPid();
+        this.displayedStack = null;
+        this.currentlySelectedTab = null;
         this.connectionNavtabs.clear();
         this.connectionTabContent.clear();
 
         if (selection instanceof GwtCloudConnectionEntry) {
             getCloudStackConfigurations(((GwtCloudConnectionEntry) selection).getCloudConnectionFactoryPid(),
-                    selection.getPid());
+                    selection.getPid(), generation);
         } else {
-            getPubSubConfiguration(selection.getPid());
+            getPubSubConfiguration(selection.getPid(), generation);
         }
     }
 
@@ -130,37 +146,127 @@ public class CloudConnectionConfigurationsUi extends Composite {
         this.currentlySelectedTab = tabListItem;
     }
 
-    private void getPubSubConfiguration(final String pid) {
+    private void getPubSubConfiguration(final String pid, final int generation) {
         RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(context
                 .callback(token -> this.gwtCloudService.getPubSubConfiguration(token, pid, context.callback(conf -> {
+                    if (generation != this.selectionGeneration) { return; }
                     this.connectionNavtabs.clear();
                     renderTabs(conf, true);
+                    this.cloudServicesUi.onConfigurationViewReady(pid);
                 })))));
     }
 
-    private void getCloudStackConfigurations(final String factoryPid, final String cloudServicePid) {
-        RequestQueue.submit(context -> this.gwtCloudService.findStackPidsByFactory(factoryPid, cloudServicePid,
-                context.callback(pidsResult -> {
-                    if (pidsResult.isEmpty()) {
-                        return;
+    private void getCloudStackConfigurations(final String factoryPid, final String cloudServicePid,
+            final int generation) {
+        RequestQueue.submit(context -> this.gwtCloudService.getCloudStackForEditing(factoryPid, cloudServicePid,
+                context.callback(stack -> {
+                    if (generation != this.selectionGeneration) { return; }
+                    if (stack == null || !cloudServicePid.equals(stack.getRootPid())
+                            || !factoryPid.equals(stack.getFactoryPid())) { return; }
+                    this.displayedStack = stack;
+                    ArrayList<GwtConfigComponent> sorted = new ArrayList<>(stack.getConfigurations());
+                    sorted.sort(Comparator.comparing(this::getSimplifiedComponentName));
+                    this.connectionNavtabs.clear();
+                    boolean first = true;
+                    for (GwtConfigComponent configuration : sorted) {
+                        renderTabs(configuration, first); first = false;
                     }
-
-                    this.gwtXSRFService.generateSecurityToken(
-                            context.callback(token -> this.gwtComponentService.findComponentConfigurations(token,
-                                    FilterUtil.getPidFilter(pidsResult.iterator()), context.callback(result -> {
-                                        final ArrayList<GwtConfigComponent> sorted = new ArrayList<>(result);
-                                        sorted.sort(Comparator.comparing(this::getSimplifiedComponentName));
-                                        this.connectionNavtabs.clear();
-                                        boolean isFirstEntry = true;
-                                        for (GwtConfigComponent pair : sorted) {
-                                            if (pidsResult.contains(pair.getComponentId())) {
-                                                renderTabs(pair, isFirstEntry);
-                                                isFirstEntry = false;
-                                            }
-                                        }
-                                    }))));
+                    this.cloudServicesUi.onConfigurationViewReady(cloudServicePid);
                 })));
+    }
 
+    public Map<String, String> getDisplayedStackRevisions(String factoryPid, String pid) {
+        if (isDirty() || this.displayedStack == null || !pid.equals(this.displayedEntryPid)
+                || !pid.equals(this.displayedStack.getRootPid()) || !factoryPid.equals(this.displayedStack.getFactoryPid())) {
+            return new HashMap<>();
+        }
+        List<GwtConfigComponent> views = new ArrayList<>();
+        for (int i = 0; i < this.connectionTabContent.getWidgetCount(); i++) {
+            TabPane pane = (TabPane) this.connectionTabContent.getWidget(i);
+            for (int j = 0; j < pane.getWidgetCount(); j++) {
+                CloudConnectionConfigurationUi editor = (CloudConnectionConfigurationUi) pane.getWidget(j);
+                if (!editor.isConfigurationWritable()) { return new HashMap<>(); }
+                views.add(editor.getDisplayedConfiguration());
+            }
+        }
+        Map<String, String> revisions = this.displayedStack.getRevisions();
+        return ConfigurationBaseline.matchesRevisions(revisions, views) ? revisions : new HashMap<>();
+    }
+
+    public GwtConfigComponent getDisplayedConfiguration(String pid) {
+        if (!java.util.Objects.equals(pid, this.displayedEntryPid) || isDirty()) { return null; }
+        List<GwtConfigComponent> views = new ArrayList<>();
+        for (int i = 0; i < this.connectionTabContent.getWidgetCount(); i++) {
+            TabPane pane = (TabPane) this.connectionTabContent.getWidget(i);
+            for (int j = 0; j < pane.getWidgetCount(); j++) {
+                CloudConnectionConfigurationUi editor = (CloudConnectionConfigurationUi) pane.getWidget(j);
+                if (!editor.isConfigurationWritable()) { return null; }
+                views.add(editor.getDisplayedConfiguration());
+            }
+        }
+        return ConfigurationBaseline.select(pid, views);
+    }
+
+    public boolean handleLifecycleWriteFailure(String pid, Throwable failure) {
+        boolean wholeStack = pid.equals(this.displayedEntryPid) && this.displayedStack != null;
+        for (int i = 0; i < this.connectionTabContent.getWidgetCount(); i++) {
+            TabPane pane = (TabPane) this.connectionTabContent.getWidget(i);
+            for (int j = 0; j < pane.getWidgetCount(); j++) {
+                CloudConnectionConfigurationUi editor = (CloudConnectionConfigurationUi) pane.getWidget(j);
+                if (wholeStack) {
+                    if (FailureHandler.isConfigurationOutcomeUnknown(failure)) { editor.sealConfigurationWrites(); }
+                } else if (pid.equals(editor.getDisplayedConfiguration().getComponentId())) {
+                    editor.handleConfigurationWriteFailure(failure);
+                    return true;
+                }
+            }
+        }
+        if (wholeStack) { FailureHandler.handleConfigurationWriteFailure(failure); return true; }
+        return false;
+    }
+
+    private boolean hasOtherEditsOrUnavailableView(String savedPid) {
+        for (int i = 0; i < this.connectionTabContent.getWidgetCount(); i++) {
+            TabPane pane = (TabPane) this.connectionTabContent.getWidget(i);
+            for (int j = 0; j < pane.getWidgetCount(); j++) {
+                CloudConnectionConfigurationUi editor = (CloudConnectionConfigurationUi) pane.getWidget(j);
+                if (!savedPid.equals(editor.getDisplayedConfiguration().getComponentId())
+                        && (editor.isDirty() || !editor.isConfigurationWritable())) { return true; }
+            }
+        }
+        return false;
+    }
+
+    private void readSavedConfiguration(GwtXSRFToken token, String pid, GwtCloudStackConfiguration originalStack,
+            int generation, AsyncCallback<GwtConfigComponent> callback) {
+        if (originalStack == null) {
+            this.gwtCloudService.getPubSubConfiguration(token, pid, callback); return;
+        }
+        if (generation == this.selectionGeneration) { this.displayedStack = null; }
+        this.gwtCloudService.getCloudStackForEditing(originalStack.getFactoryPid(), originalStack.getRootPid(),
+                new AsyncCallback<GwtCloudStackConfiguration>() {
+                    @Override public void onFailure(Throwable failure) { callback.onFailure(failure); }
+                    @Override public void onSuccess(GwtCloudStackConfiguration fresh) {
+                          if (!ConfigurationSave.isReadPending(callback)) { return; }
+                        if (fresh == null || !originalStack.getRootPid().equals(fresh.getRootPid())
+                                || !originalStack.getFactoryPid().equals(fresh.getFactoryPid())
+                                || !ConfigurationBaseline.matchesRevisions(fresh.getRevisions(), fresh.getConfigurations())) {
+                            callback.onFailure(new IllegalStateException("Paired cloud stack unavailable")); return;
+                        }
+                        GwtConfigComponent paired = ConfigurationBaseline.select(pid, fresh.getConfigurations());
+                        if (paired == null) { callback.onFailure(new IllegalStateException("Saved member is no longer in the stack")); return; }
+                        if (generation == selectionGeneration && !hasOtherEditsOrUnavailableView(pid)) {
+                            displayedStack = fresh;
+                            connectionNavtabs.clear(); connectionTabContent.clear();
+                            ArrayList<GwtConfigComponent> sorted = new ArrayList<>(fresh.getConfigurations());
+                            sorted.sort(Comparator.comparing(CloudConnectionConfigurationsUi.this::getSimplifiedComponentName));
+                            for (GwtConfigComponent view : sorted) { renderTabs(view, pid.equals(view.getComponentId())); }
+                        }
+                        // If another tab has edits, preserve its values/original token and keep lifecycle unavailable.
+                        // A callback from an older selection may complete only its detached editor, never the current page.
+                        callback.onSuccess(paired);
+                    }
+                });
     }
 
     private void renderTabs(GwtConfigComponent config, boolean isFirstEntry) {
@@ -175,9 +281,19 @@ public class CloudConnectionConfigurationsUi extends Composite {
 
         TabPane tabPane = new TabPane();
         tabPane.setId(simplifiedComponentName);
-        CloudConnectionConfigurationUi serviceConfigurationBinder = new CloudConnectionConfigurationUi(config);
+        final int generation = this.selectionGeneration;
+        final String entryPid = this.displayedEntryPid;
+        final GwtCloudStackConfiguration originalStack = this.displayedStack;
+        CloudConnectionConfigurationUi serviceConfigurationBinder = new CloudConnectionConfigurationUi(config,
+                (token, pid, callback) -> readSavedConfiguration(token, pid, originalStack, generation, callback));
+        serviceConfigurationBinder.onApply(result -> {
+            if (generation == this.selectionGeneration) { this.cloudServicesUi.onConfigurationViewReady(entryPid); }
+        });
         tabPane.add(serviceConfigurationBinder);
         this.connectionTabContent.add(tabPane);
+        serviceConfigurationBinder.onWriteAvailabilityChanged(writable -> {
+            if (generation == this.selectionGeneration) { this.cloudServicesUi.onConfigurationViewReady(entryPid); }
+        });
 
         if (isFirstEntry) {
             this.currentlySelectedTab = item;

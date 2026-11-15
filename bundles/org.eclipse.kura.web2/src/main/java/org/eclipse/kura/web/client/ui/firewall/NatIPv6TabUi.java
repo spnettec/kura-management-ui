@@ -12,6 +12,9 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.firewall;
 
+import org.eclipse.kura.web.shared.model.GwtFirewallEdit;
+import org.eclipse.kura.web.shared.model.GwtFirewallChange;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -156,6 +159,16 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
 
     private HandlerRegistration modalHideHandlerRegistration;
 
+    private FirewallDraft firewallDraft;
+    public void setTransactions(FirewallTransactions transactions) {
+        this.firewallDraft = transactions.draft();
+        this.firewallDraft.observe(() -> {
+            this.buttonBar.setTransactionMode(this.firewallDraft.usesTransactions());
+            this.buttonBar.setWriteAllowed(this.firewallDraft.canWrite());
+        });
+        this.buttonBar.setWriteAllowed(false);
+    }
+
     public NatIPv6TabUi() {
         initWidget(uiBinder.createAndBindUi(this));
         this.selectionModel.addSelectionChangeHandler(event -> NatIPv6TabUi.this.buttonBar
@@ -180,8 +193,21 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
     //
     // Public methods
     //
-    @Override
-    public void refresh() {
+    @Override public void refresh() {
+        if (this.firewallDraft == null) { refreshLegacy(); return; }
+        EntryClassUi.showWaitModal();
+        this.firewallDraft.read(new AsyncCallback<GwtFirewallEdit>() {
+            @Override public void onFailure(Throwable failure) { EntryClassUi.hideWaitModal(); FailureHandler.handle(failure); }
+            @Override public void onSuccess(GwtFirewallEdit value) {
+                if (value == null) { refreshLegacy(); return; }
+                clear();
+                configureAgentProtocols();
+                natDataProvider.getList().addAll(value.getNat6());
+                setDirty(false); refreshTable(); setVisibility(); EntryClassUi.hideWaitModal();
+            }
+        });
+    }
+    private void refreshLegacy() {
         EntryClassUi.showWaitModal();
         clear();
         this.gwtXSRFService.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
@@ -346,6 +372,12 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
 
     @Override
     public void onApply() {
+        if (this.firewallDraft != null && this.firewallDraft.usesTransactions()) {
+            GwtFirewallChange change = new GwtFirewallChange();
+            change.setCategory("nat6"); change.setNat(new ArrayList<>(this.natDataProvider.getList()));
+            this.firewallDraft.prepare(change, () -> { setDirty(false); this.buttonBar.setApplyResetButtonsDirty(false); });
+            return;
+        }
         List<GwtFirewallNatEntry> intermediateList = NatIPv6TabUi.this.natDataProvider.getList();
         final List<GwtFirewallNatEntry> updatedNatConf = new ArrayList<>();
         for (GwtFirewallNatEntry entry : intermediateList) {
@@ -423,6 +455,7 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
         replaceModalHideHandler(evt -> {
             if (NatIPv6TabUi.this.editNatEntry != null) {
                 GwtFirewallNatEntry oldEntry = NatIPv6TabUi.this.selectionModel.getSelectedObject();
+                NatIPv6TabUi.this.editNatEntry.setAgentRuleKey(oldEntry.getAgentRuleKey());
                 NatIPv6TabUi.this.natDataProvider.getList().remove(oldEntry);
                 refreshTable();
                 if (!duplicateEntry(NatIPv6TabUi.this.editNatEntry)) {
@@ -477,19 +510,19 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
             GwtFirewallNatEntry natEntry = new GwtFirewallNatEntry();
             natEntry.setInInterface(NatIPv6TabUi.this.input.getText());
             natEntry.setOutInterface(NatIPv6TabUi.this.output.getText());
-            natEntry.setProtocol(NatIPv6TabUi.this.protocol.getSelectedItemText());
+            natEntry.setProtocol(NatIPv6TabUi.this.protocol.getValue(NatIPv6TabUi.this.protocol.getSelectedIndex()));
 
             if (NatIPv6TabUi.this.source.getText() != null && !"".equals(NatIPv6TabUi.this.source.getText().trim())) {
                 natEntry.setSourceNetwork(NatIPv6TabUi.this.source.getText());
             } else {
-                natEntry.setSourceNetwork(ZERO_ADDRESS_CIDR);
+                natEntry.setSourceNetwork(NatIPv6TabUi.this.firewallDraft != null && NatIPv6TabUi.this.firewallDraft.usesTransactions() ? null : ZERO_ADDRESS_CIDR);
             }
 
             if (NatIPv6TabUi.this.destination.getText() != null
                     && !"".equals(NatIPv6TabUi.this.destination.getText().trim())) {
                 natEntry.setDestinationNetwork(NatIPv6TabUi.this.destination.getText());
             } else {
-                natEntry.setDestinationNetwork(ZERO_ADDRESS_CIDR);
+                natEntry.setDestinationNetwork(NatIPv6TabUi.this.firewallDraft != null && NatIPv6TabUi.this.firewallDraft.usesTransactions() ? null : ZERO_ADDRESS_CIDR);
             }
 
             natEntry.setMasquerade(NatIPv6TabUi.this.enable.getSelectedItemText());
@@ -648,6 +681,12 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
         };
     }
 
+    private void configureAgentProtocols() {
+        this.protocol.clear(); this.protocol.addItem(MSGS.firewallUnspecifiedProtocol(), "");
+        for (String value : new String[] {"all", "tcp", "udp", "ipv6-icmp", "gre", "esp", "ah", "sctp"}) { this.protocol.addItem(value, value); }
+        for (int i = 0; i <= 255; i++) { this.protocol.addItem(String.valueOf(i), String.valueOf(i)); }
+    }
+
     private void setModalFieldsValues(final GwtFirewallNatEntry existingEntry) {
         // populate existing values
         if (existingEntry != null) {
@@ -656,7 +695,7 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
             this.source.setText(existingEntry.getSourceNetwork());
             this.destination.setText(existingEntry.getDestinationNetwork());
             for (int i = 0; i < this.protocol.getItemCount(); i++) {
-                if (existingEntry.getProtocol().equals(this.protocol.getItemText(i))) {
+                if (java.util.Objects.equals(existingEntry.getProtocol() == null ? "" : existingEntry.getProtocol(), this.protocol.getValue(i))) {
                     this.protocol.setSelectedIndex(i);
                     break;
                 }
@@ -674,7 +713,7 @@ public class NatIPv6TabUi extends Composite implements Tab, ButtonBar.Listener {
             this.source.setText("");
             this.destination.setText("");
 
-            this.protocol.setSelectedIndex(0);
+            this.protocol.setSelectedIndex(this.firewallDraft != null && this.firewallDraft.usesTransactions() ? 2 : 0);
             this.enable.setSelectedIndex(0);
         }
     }

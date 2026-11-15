@@ -270,6 +270,12 @@ public class NetworkConfigurationServiceProperties {
         this.properties.put(String.format(NET_INTERFACE_CONFIG_DHCP_SERVER_ENABLED, ifname), isDhcpServerEnabled);
     }
 
+    public boolean hasDhcpServer4Range(String ifname) {
+        return java.util.stream.Stream.of(NET_INTERFACE_CONFIG_DHCP_SERVER_RANGE_START, NET_INTERFACE_CONFIG_DHCP_SERVER_RANGE_END)
+                .map(key -> this.properties.get(String.format(key, ifname)))
+                .anyMatch(value -> value instanceof String && !((String) value).isEmpty());
+    }
+
     public String getDhcpServer4RangeStart(String ifname) {
         return (String) this.properties
                 .getOrDefault(String.format(NET_INTERFACE_CONFIG_DHCP_SERVER_RANGE_START, ifname), "172.16.0.100");

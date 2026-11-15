@@ -36,6 +36,24 @@ import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
 @RequiredPermissions(KuraPermission.ADMIN)
 public interface GwtComponentService extends RemoteService {
 
+    @Audit(componentName="UI Component", description="Create identified factory component")
+    void createFactoryComponentRecorded(GwtXSRFToken token,String operationId,String factoryPid,String pid,
+            String name,String description) throws GwtKuraException;
+
+    @Audit(componentName="UI Component", description="Delete identified unchanged factory component")
+    void deleteFactoryConfigurationRecorded(GwtXSRFToken token,String operationId,String pid,String revision)
+            throws GwtKuraException;
+
+    org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt getConfigurationOperationReceipt(
+            GwtXSRFToken token,String operationId) throws GwtKuraException;
+
+    org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt inspectConfigurationOperation(
+            GwtXSRFToken token,String operationId) throws GwtKuraException;
+
+    @Audit(componentName="UI Component", description="Seal unreserved configuration operation ID")
+    org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt cancelUnreservedConfigurationOperation(
+            GwtXSRFToken token,String operationId) throws GwtKuraException;
+
     /**
      * Return the list of PIDs of all the components that
      * are tracked by the configuration service.
@@ -182,6 +200,10 @@ public interface GwtComponentService extends RemoteService {
 
     @Audit(componentName = "UI Component", description = "Delete factory configuration")
     public void deleteFactoryConfiguration(GwtXSRFToken xsrfToken, String pid, boolean takeSnapshot)
+            throws GwtKuraException;
+
+    @Audit(componentName = "UI Component", description = "Delete unchanged factory configuration")
+    void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
             throws GwtKuraException;
 
     public List<String> findFactoryComponents(GwtXSRFToken xsrfToken) throws GwtKuraException;

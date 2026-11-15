@@ -42,6 +42,7 @@ import org.eclipse.kura.web.client.ui.status.StatusPanelUi;
 import org.eclipse.kura.web.client.ui.users.UsersPanelUi;
 import org.eclipse.kura.web.client.ui.wires.WiresPanelUi;
 import org.eclipse.kura.web.client.util.EventService;
+import org.eclipse.kura.web.client.util.ConfigurationBaseline;
 import org.eclipse.kura.web.client.util.FailureHandler;
 import org.eclipse.kura.web.client.util.FilterBuilder;
 import org.eclipse.kura.web.client.util.PidTextBox;
@@ -362,6 +363,7 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
     }
 
     public void setSelectedAnchorListItem(AnchorListItem selected) {
+        ++this.serviceReadGeneration;
         if (this.selectedAnchorListItem != null) {
             this.selectedAnchorListItem.removeStyleName(SELECTED_ANCHOR_LIST_ITEM_STYLE_NAME);
         }
@@ -763,8 +765,44 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
                 token -> gwtSessionService.getPasswordStrenghtRequirements(token, c.callback(consumer::accept)))));
     }
 
+    private int serviceReadGeneration;
+
+    private void readSelectedService(String pid, AnchorListItem item) {
+        final int generation = ++this.serviceReadGeneration;
+        showWaitModal();
+        RequestQueue.submit(context -> gwtXSRFService.generateSecurityToken(
+                context.callback(new AsyncCallback<GwtXSRFToken>() {
+                    @Override public void onFailure(Throwable failure) {
+                        hideWaitModal();
+                        FailureHandler.handle(failure);
+                    }
+                    @Override public void onSuccess(GwtXSRFToken token) {
+                        gwtComponentService.findFilteredComponentConfiguration(token, pid,
+                                context.callback(new AsyncCallback<List<GwtConfigComponent>>() {
+                                    @Override public void onFailure(Throwable failure) {
+                                        hideWaitModal();
+                                        FailureHandler.handle(failure);
+                                    }
+                                    @Override public void onSuccess(List<GwtConfigComponent> views) {
+                                        hideWaitModal();
+                                        if (generation != serviceReadGeneration) { return; }
+                                        GwtConfigComponent current = ConfigurationBaseline.selectDisplay(pid, views);
+                                        if (current == null) {
+                                            FailureHandler.handle(new IllegalStateException("Paired configuration unavailable"));
+                                            return;
+                                        }
+                                        setSelected(current);
+                                        setSelectedAnchorListItem(item);
+                                        render(current);
+                                    }
+                                }));
+                    }
+                })));
+    }
+
     public void fetchAvailableServices() {
-        if (!this.userData.checkPermission(KuraPermission.ADMIN)) {
+        if (!this.userData.checkPermission(KuraPermission.ADMIN)
+                || org.eclipse.kura.web.client.util.ConfigurationOperationsUi.hasPending()) {
             return;
         }
 
@@ -776,11 +814,19 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
                         if (!configComponent.isWireComponent()) {
                             final ServicesAnchorListItem item = new ServicesAnchorListItem(configComponent);
                             item.addClickHandler(e -> confirmIfUiDirty(() -> {
+                                  readSelectedService(configComponent.getComponentId(), item);
+                            }));
+                            EntryClassUi.this.servicesMenu.add(item);
+                            if (EntryClassUi.this.selected != null && EntryClassUi.this.servicesUi != null
+                                    && EntryClassUi.this.servicesUi.getParent() == EntryClassUi.this.contentPanelBody
+                                    && !EntryClassUi.this.servicesUi.isDirty()
+                                    && configComponent.getComponentId().equals(EntryClassUi.this.selected.getComponentId())) {
+                                // Refresh the displayed baseline after a successful save or
+                                // explicit service reload, without replacing unsaved edits.
                                 setSelected(configComponent);
                                 setSelectedAnchorListItem(item);
                                 render(configComponent);
-                            }));
-                            EntryClassUi.this.servicesMenu.add(item);
+                            }
                         }
                     }
                     filterAvailableServices(EntryClassUi.this.textSearch.getValue());
@@ -965,23 +1011,28 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
                 return;
             }
 
-            RequestQueue.submit(context -> EntryClassUi.gwtXSRFService.generateSecurityToken(context.callback(token -> {
-
+            final String requestedPid=pid==null||pid.trim().isEmpty()
+                    ?factoryPid+"-Component-"+System.currentTimeMillis():pid;
+            org.eclipse.kura.web.client.util.ConfigurationOperationsUi.begin("CREATE",requestedPid,factoryPid,operation->{
                 EntryClassUi.this.newFactoryComponentModal.hide();
-                EntryClassUi.gwtComponentService.createFactoryComponent(token, factoryPid, pid, name, desc,
-                        context.callback(new AsyncCallback<Void>() {
-
-                            @Override
-                            public void onFailure(Throwable ex) {
-                                FailureHandler.showErrorMessage(MSGS.errorCreatingFactoryComponent());
+                RequestQueue.submit(context->EntryClassUi.gwtXSRFService.generateSecurityToken(context.callback(
+                        new AsyncCallback<GwtXSRFToken>() {
+                            @Override public void onFailure(Throwable error) {
+                                org.eclipse.kura.web.client.util.ConfigurationOperationsUi.originalFailed(operation.id());
                             }
-
-                            @Override
-                            public void onSuccess(Void result) {
-                                context.defer(2000, () -> fetchAvailableServices());
+                            @Override public void onSuccess(GwtXSRFToken token) {
+                                EntryClassUi.gwtComponentService.createFactoryComponentRecorded(token,operation.id(),factoryPid,
+                                        requestedPid,name,desc,context.callback(new AsyncCallback<Void>() {
+                                            @Override public void onFailure(Throwable error) {
+                                                org.eclipse.kura.web.client.util.ConfigurationOperationsUi.originalFailed(operation.id());
+                                            }
+                                            @Override public void onSuccess(Void result) {
+                                                org.eclipse.kura.web.client.util.ConfigurationOperationsUi.originalSucceeded(operation.id());
+                                            }
+                                        }));
                             }
-                        }));
-            })));
+                        })));
+            });
         });
     }
 
@@ -1183,6 +1234,9 @@ public class EntryClassUi extends Composite implements ServicesUi.Listener {
             return;
         }
 
+        // Retained references also belong to dedicated permission domains (for example WIRES_ADMIN).
+        // Restoring the local gate grants no RPC permission; each domain endpoint still checks authorization.
+        org.eclipse.kura.web.client.util.ConfigurationOperationsUi.init();
         if (this.userData.checkPermission(KuraPermission.ADMIN)) {
             fetchAvailableServices();
         }

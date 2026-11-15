@@ -39,16 +39,25 @@ public class FormData extends JavaScriptObject {
     public final native void submit(String relativePath, AsyncCallback<Void> callback)
     /*-{
         var request = new XMLHttpRequest()
+        var completed = false
         request.open("POST", relativePath, true)
         request.onload = function(event) {
+            if (completed) return;
+            completed = true;
             if (request.status == 200) {
               callback.@com.google.gwt.user.client.rpc.AsyncCallback::onSuccess(Ljava/lang/Object;)(null)
             } else {
-              var exception = @java.lang.Exception::new(Ljava/lang/String;)("Upload failed, status: " + request.status)
+              var exception = @org.eclipse.kura.web.client.util.UploadFailedException::new(ILjava/lang/String;)(request.status, request.responseText)
               callback.@com.google.gwt.user.client.rpc.AsyncCallback::onFailure(Ljava/lang/Throwable;)(exception)
             }
         }
     
+        request.onerror = function(event) {
+            if (completed) return;
+            completed = true;
+            var exception = @org.eclipse.kura.web.client.util.UploadFailedException::new(ILjava/lang/String;)(request.status, request.responseText)
+            callback.@com.google.gwt.user.client.rpc.AsyncCallback::onFailure(Ljava/lang/Throwable;)(exception)
+        }
         request.send(this)
     }-*/;
 }

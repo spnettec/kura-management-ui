@@ -196,7 +196,7 @@ public class ThreatManagerTabUi extends AbstractServicesUi implements Tab {
     protected void renderForm() {
         this.fields.clear();
         for (GwtConfigParameter param : this.configurableComponent.getParameters()) {
-            if (param.getCardinality() == 0 || param.getCardinality() == 1 || param.getCardinality() == -1) {
+            if (!param.isMultiValued()) {
                 FormGroup formGroup = new FormGroup();
                 renderConfigParameter(param, true, formGroup);
             } else {

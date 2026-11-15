@@ -16,6 +16,8 @@ import java.util.List;
 
 import org.eclipse.kura.web.client.ui.EntryClassUi;
 import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.shared.GwtKuraException;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.model.GwtConfigComponent;
 import org.eclipse.kura.web.shared.model.GwtWireComposerStaticInfo;
 import org.eclipse.kura.web.shared.model.GwtWireGraph;
@@ -30,6 +32,7 @@ import org.eclipse.kura.web.shared.service.GwtWireGraphServiceAsync;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.user.client.rpc.AsyncCallback;
+import com.google.gwt.user.client.Timer;
 
 public final class WiresRPC {
 
@@ -101,6 +104,16 @@ public final class WiresRPC {
     }
 
     public static void loadWireGraph(final Callback<GwtWireGraph> callback) {
+        loadWireGraph(callback, 0);
+    }
+
+    public static void reloadWireGraphAfterSubmission(final Callback<GwtWireGraph> callback) {
+        // Only the read is repeated while successful submissions await DS callbacks.
+        // A failed or unknown write never reaches this path.
+        loadWireGraph(callback, 10);
+    }
+
+    private static void loadWireGraph(final Callback<GwtWireGraph> callback, final int remainingReads) {
         EntryClassUi.showWaitModal();
         gwtXSRFService.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
 
@@ -116,6 +129,13 @@ public final class WiresRPC {
 
                     @Override
                     public void onFailure(Throwable ex) {
+                        if (remainingReads > 0 && ex instanceof GwtKuraException
+                                && ((GwtKuraException) ex).getCode() == GwtKuraErrorCode.CONFIGURATION_CONFLICT) {
+                            new Timer() {
+                                @Override public void run() { loadWireGraph(callback, remainingReads - 1); }
+                            }.schedule(200);
+                            return;
+                        }
                         EntryClassUi.hideWaitModal();
                         FailureHandler.handle(ex);
                     }
