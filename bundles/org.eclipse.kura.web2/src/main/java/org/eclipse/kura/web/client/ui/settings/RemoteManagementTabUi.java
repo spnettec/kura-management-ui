@@ -4,6 +4,7 @@ package org.eclipse.kura.web.client.ui.settings;
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.Tab;
 import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.client.util.PublicPemFiles;
 import org.eclipse.kura.web.shared.model.GwtRemoteIdentity;
 import org.eclipse.kura.web.shared.model.GwtRemoteStatus;
 import org.eclipse.kura.web.shared.model.GwtRemoteEnrollment;
@@ -24,6 +25,7 @@ import com.google.gwt.user.client.ui.TextArea;
 import com.google.gwt.user.client.ui.TextBox;
 import com.google.gwt.user.client.ui.VerticalPanel;
 import com.google.gwt.user.client.ui.ListBox;
+import com.google.gwt.user.client.ui.FileUpload;
 import java.util.List;
 import java.util.ArrayList;
 
@@ -33,6 +35,10 @@ public class RemoteManagementTabUi extends Composite implements Tab {
     private final GwtSecurityTokenServiceAsync tokens = GWT.create(GwtSecurityTokenService.class);
     private final TextBox gateway = new TextBox();
     private final TextArea csr = new TextArea();
+    private final Button downloadCsr = new Button();
+    private final List<FileUpload> certificateFiles = new ArrayList<>();
+    private int publicFileEpoch;
+    private boolean publicFileReading;
     private final Label fingerprint = new Label();
     private final Button prepare = new Button();
     private final Label remoteState = new Label();
@@ -62,6 +68,8 @@ public class RemoteManagementTabUi extends Composite implements Tab {
     private final CheckBox confirmEnrollment=new CheckBox();
     private boolean enrollmentBusy, enrollmentReadRequired, enrollmentStatusReadRequired;
     private int enrollmentEpoch;
+    private RemoteIdentityRenewalUi renewal;
+    private boolean renewalLocked;
 
     public RemoteManagementTabUi() {
         VerticalPanel panel = new VerticalPanel(); panel.setWidth("100%"); panel.setSpacing(8);
@@ -89,6 +97,12 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         this.prepare.setText(MSGS.remoteManagementGenerate()); this.prepare.addClickHandler(e -> prepare()); panel.add(this.prepare);
         this.csr.setReadOnly(true); this.csr.setVisibleLines(10); this.csr.setWidth("100%");
         this.csr.getElement().setAttribute("aria-label", MSGS.remoteManagementCsr()); panel.add(this.csr);
+        this.downloadCsr.setText(MSGS.remoteManagementDownloadCsr());
+        this.downloadCsr.addClickHandler(e -> {
+            if (!PublicPemFiles.downloadCsr(this.csr.getText(), this.preparedRequest)) {
+                this.fingerprint.setText(MSGS.remoteManagementPublicFileFailed());
+            }
+        });panel.add(this.downloadCsr);
         panel.add(this.fingerprint);
         panel.add(new Label(MSGS.remoteManagementEndpoint()));this.endpoint.setMaxLength(512);
         this.endpoint.getElement().setAttribute("aria-label",MSGS.remoteManagementEndpoint());panel.add(this.endpoint);
@@ -96,6 +110,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         certificateField(panel,this.issuerCa,MSGS.remoteManagementIssuerCa());
         certificateField(panel,this.consoleCa,MSGS.remoteManagementConsoleCa());
         Paragraph certificateHelp=new Paragraph();certificateHelp.setText(MSGS.remoteManagementCertificateHelp());panel.add(certificateHelp);
+        Paragraph fileHelp=new Paragraph();fileHelp.setText(MSGS.remoteManagementPublicFileHelp());panel.add(fileHelp);
         this.endpoint.addKeyUpHandler(e -> certificateDraftChanged());this.endpoint.addValueChangeHandler(e -> certificateDraftChanged());
         this.stage.setText(MSGS.remoteManagementStageCertificates());this.stage.setEnabled(false);
         this.stage.addClickHandler(e -> stageCertificates());panel.add(this.stage);panel.add(this.certificateSummary);
@@ -105,8 +120,12 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         this.confirmEnrollment.addValueChangeHandler(e -> updateBind());panel.add(this.confirmEnrollment);
         this.bind.setText(MSGS.remoteManagementBindIdentity());this.bind.setEnabled(false);
         this.bind.addClickHandler(e -> bindIdentity());panel.add(this.bind);
+        this.renewal=new RemoteIdentityRenewalUi(this.service,this.tokens,()->this.stagedIdentity,
+                ()->!this.certificateBusy && !this.enrollmentBusy && !this.certificateDraftChanged,()->renewalLockChanged());
+        panel.add(this.renewal);
         Paragraph pending = new Paragraph(); pending.setText(MSGS.remoteManagementPending()); panel.add(pending);
         initWidget(panel);
+        updateStage();
     }
 
     private void prepare() {
@@ -139,10 +158,40 @@ public class RemoteManagementTabUi extends Composite implements Tab {
     private void failed(Throwable e) { certificateBusy(false);FailureHandler.handle(e); }
     private void certificateField(VerticalPanel panel,TextArea field,String label) {
         panel.add(new Label(label));field.setVisibleLines(5);field.setWidth("100%");
+        FileUpload file=new FileUpload();file.setWidth("100%");
+        file.getElement().setAttribute("aria-label",MSGS.remoteManagementChoosePublicFile(label));
+        file.getElement().setAttribute("accept",".pem,.crt,.cer,application/x-pem-file,application/pkix-cert");
+        file.addChangeHandler(e -> readCertificateFile(file,field));
+        this.certificateFiles.add(file);panel.add(file);
         field.getElement().setAttribute("aria-label",label);field.getElement().setAttribute("maxlength","65536");
         field.addKeyUpHandler(e -> certificateDraftChanged());field.addValueChangeHandler(e -> certificateDraftChanged());panel.add(field);
     }
+    private void readCertificateFile(FileUpload file,TextArea field) {
+        if(this.certificateBusy || this.preparedRequest==null) { return; }
+        final String selected=this.preparedRequest;
+        final int epoch=++this.publicFileEpoch;this.requestsEpoch++;
+        this.publicFileReading=true;this.confirmEnrollment.setValue(false);certificateBusy(true);
+        PublicPemFiles.readCertificate(file,new PublicPemFiles.Result() {
+            private boolean current() { return epoch==publicFileEpoch && selected.equals(preparedRequest); }
+            @Override public void loaded(String text) {
+                if(!current()) { return; }
+                publicFileReading=false;field.setText(text);
+                if(stagedIdentity==null) { certificateSummary.setText(""); }
+                certificateDraftChanged();certificateBusy(false);
+            }
+            @Override public void failed() {
+                if(!current()) { return; }
+                publicFileReading=false;certificateSummary.setText(MSGS.remoteManagementPublicFileFailed());certificateBusy(false);
+            }
+        });
+    }
+    private void cancelPublicFileRead() {
+        this.publicFileEpoch++;
+        if(this.publicFileReading) { this.publicFileReading=false;certificateBusy(false); }
+        for(FileUpload file:this.certificateFiles) { file.getElement().setPropertyString("value",""); }
+    }
     private void certificateDraftChanged() {
+        if(this.renewal!=null) {this.renewal.identityChanged();}
         this.certificateDraftChanged=this.stagedIdentity==null || !this.endpoint.getText().trim().equals(this.stagedIdentity.getEndpoint())
                 || !this.clientChain.getText().trim().isEmpty() || !this.issuerCa.getText().trim().isEmpty() || !this.consoleCa.getText().trim().isEmpty();
         if(this.stagedIdentity!=null) {this.certificateSummary.setText(this.certificateDraftChanged ? MSGS.remoteManagementCertificateDraft() : stageSummary(this.stagedIdentity));}
@@ -152,6 +201,8 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         return MSGS.remoteManagementCertificatesStaged()+" · "+view.getEndpoint()+" · "+view.getClientCertificateSha256()+" · "+view.getNotAfter();
     }
     private void clearIdentity() {
+        if(this.renewal!=null) {this.renewal.identityChanged();}
+        cancelPublicFileRead();
         this.requestsEpoch++;this.readRequests.setEnabled(true);
         this.stagedIdentity=null;this.confirmEnrollment.setValue(false);this.certificateDraftChanged=false;
         this.endpoint.setText("");this.clientChain.setText("");this.issuerCa.setText("");this.consoleCa.setText("");
@@ -159,12 +210,15 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         this.fingerprint.setText("");this.certificateSummary.setText("");this.requests.setSelectedIndex(0);updateStage();
     }
     private void showIdentity(GwtRemoteIdentity view) {
+        if(this.renewal!=null) {this.renewal.identityChanged();}
+        cancelPublicFileRead();
         this.stagedIdentity="CERTIFICATES_STAGED".equals(view.getStageState()) ? view : null;
         this.confirmEnrollment.setValue(false);this.certificateDraftChanged=false;
         this.clientChain.setText("");this.issuerCa.setText("");this.consoleCa.setText("");this.endpoint.setText("");
         this.requestId=view.getRequestId();this.requestGateway=view.getGatewayId();
-        this.preparedRequest=view.getCsrPem()!=null && !"RECOVERY_REQUIRED".equals(view.getStageState()) ? view.getRequestId() : null;
-        this.gateway.setText(view.getGatewayId()==null ? "" : view.getGatewayId());this.csr.setText(view.getCsrPem()==null ? "" : view.getCsrPem());
+        boolean publicCsr=PublicPemFiles.isPublicCsr(view.getCsrPem());
+        this.preparedRequest=publicCsr && !"RECOVERY_REQUIRED".equals(view.getStageState()) ? view.getRequestId() : null;
+        this.gateway.setText(view.getGatewayId()==null ? "" : view.getGatewayId());this.csr.setText(publicCsr ? view.getCsrPem() : "");
         if(view.getEndpoint()!=null) { this.endpoint.setText(view.getEndpoint()); }
         this.fingerprint.setText(view.getPublicKeySha256()==null ? "" : MSGS.remoteManagementFingerprint()+": "+view.getPublicKeySha256());
         this.certificateSummary.setText("RECOVERY_REQUIRED".equals(view.getStageState()) ? MSGS.remoteManagementRequestRecovery()
@@ -172,14 +226,24 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         updateStage();
     }
     private void updateStage() {
-        this.stage.setEnabled(!this.certificateBusy && this.preparedRequest!=null && !this.endpoint.getText().trim().isEmpty()
+        this.downloadCsr.setEnabled(!this.certificateBusy && !this.renewalLocked && this.preparedRequest!=null);
+        for(FileUpload file:this.certificateFiles) { file.setEnabled(!this.certificateBusy && !this.renewalLocked && this.preparedRequest!=null); }
+        this.stage.setEnabled(!this.certificateBusy && !this.renewalLocked && this.preparedRequest!=null && !this.endpoint.getText().trim().isEmpty()
                 && !this.clientChain.getText().trim().isEmpty() && !this.issuerCa.getText().trim().isEmpty() && !this.consoleCa.getText().trim().isEmpty());
         updateBind();
+        if(this.renewal!=null) { this.renewal.updateAvailability(); }
     }
     private void certificateBusy(boolean value) {
-        this.certificateBusy=value;this.prepare.setEnabled(!value);this.gateway.setEnabled(!value);
-        this.requests.setEnabled(!value);this.readRequests.setEnabled(!value);this.newRequest.setEnabled(!value);
-        this.endpoint.setEnabled(!value);this.clientChain.setEnabled(!value);this.issuerCa.setEnabled(!value);this.consoleCa.setEnabled(!value);updateStage();
+        this.certificateBusy=value;boolean available=!value && !this.renewalLocked;
+        this.prepare.setEnabled(available);this.gateway.setEnabled(available);
+        this.requests.setEnabled(available);this.readRequests.setEnabled(available);this.newRequest.setEnabled(available);
+        this.endpoint.setEnabled(available);this.clientChain.setEnabled(available);this.issuerCa.setEnabled(available);this.consoleCa.setEnabled(available);updateStage();
+    }
+    private void renewalLockChanged() {
+        boolean wasLocked=this.renewalLocked;this.renewalLocked=this.renewal!=null && this.renewal.blocksControls();
+        if(this.renewalLocked) {this.confirmRemote.setValue(false);this.confirmRemote.setEnabled(false);}
+        certificateBusy(this.certificateBusy);updateSwitch();
+        if(wasLocked && !this.renewalLocked && !this.enrollmentBusy) {loadRemote(false);}
     }
     private void loadRequests() {
         if (this.certificateBusy) { return; }
@@ -190,7 +254,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
                 service.listIdentityRequests(token,new AsyncCallback<List<GwtRemoteIdentity>>() {
                     @Override public void onFailure(Throwable error) { if(epoch==requestsEpoch) { readRequests.setEnabled(true);FailureHandler.handle(error); } }
                     @Override public void onSuccess(List<GwtRemoteIdentity> values) {
-                        if(epoch!=requestsEpoch || certificateBusy) { return; }
+                          if(epoch!=requestsEpoch || certificateBusy || renewalLocked) { return; }
                         identities=values;requests.clear();requests.addItem(MSGS.remoteManagementSelectRequest());int selected=0;
                         for(int i=0;i<values.size();i++) {
                             GwtRemoteIdentity v=values.get(i);requests.addItem((v.getGatewayId()==null ? MSGS.remoteManagementRequestRecovery() : v.getGatewayId())+" · "+v.getRequestId().substring(0,8));
@@ -219,7 +283,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         });
     }
     private void updateBind() {
-        boolean available=!this.enrollmentBusy && !this.certificateBusy && !this.enrollmentReadRequired && !this.enrollmentStatusReadRequired
+        boolean available=!this.enrollmentBusy && !this.certificateBusy && !this.renewalLocked && !this.enrollmentReadRequired && !this.enrollmentStatusReadRequired
                 && this.enrollment!=null && this.enrollment.canEnroll() && !this.enrollment.isRecoveryRequired()
                 && this.current!=null && !this.current.isBound() && !this.current.isRecoveryRequired() && this.current.getActiveRequests()==0
                 && !this.certificateDraftChanged && this.stagedIdentity!=null && this.stagedIdentity.getCertificateStageSha256()!=null
@@ -291,13 +355,14 @@ public class RemoteManagementTabUi extends Composite implements Tab {
     @Override public void refresh() {
         if(this.enrollmentBusy) {return;}
         loadRemote(false);loadRequests();loadEnrollment(false);
+        if(this.renewal!=null) {this.renewal.refresh();}
     }
     private void changeRemote() {
         if (this.current == null || !Boolean.TRUE.equals(this.confirmRemote.getValue()) || !this.switchRemote.isEnabled()) { return; }
         loadRemote(true);
     }
     private void updateSwitch() {
-        this.switchRemote.setEnabled(!this.enrollmentBusy && !this.enrollmentReadRequired && !this.enrollmentStatusReadRequired && this.current != null && this.current.canControl() && !this.current.isRecoveryRequired()
+        this.switchRemote.setEnabled(!this.enrollmentBusy && !this.renewalLocked && !this.enrollmentReadRequired && !this.enrollmentStatusReadRequired && this.current != null && this.current.canControl() && !this.current.isRecoveryRequired()
                 && this.current.getActiveRequests() == 0 && (this.current.isEnabled() || this.current.isBound())
                 && Boolean.TRUE.equals(this.confirmRemote.getValue()));
         updateBind();
@@ -315,7 +380,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
                     @Override public void onFailure(Throwable error) { remoteFailure(error,mutation); }
                     @Override public void onSuccess(GwtRemoteStatus status) {
                         current=status;if(explicit) {enrollmentStatusReadRequired=false;}
-                        readState.setEnabled(true);confirmRemote.setEnabled(status.canControl() && !status.isRecoveryRequired());
+                        readState.setEnabled(true);confirmRemote.setEnabled(!renewalLocked && status.canControl() && !status.isRecoveryRequired());
                         switchRemote.setText(status.isEnabled() ? MSGS.remoteManagementDisable() : MSGS.remoteManagementEnable());
                         String text=stateText(status.getConnectionState());
                         if (status.getEndpoint()!=null) { text += " · " + status.getEndpoint() + " · " + status.getGatewayId(); }

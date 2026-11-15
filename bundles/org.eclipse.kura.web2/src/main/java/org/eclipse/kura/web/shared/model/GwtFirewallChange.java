@@ -21,6 +21,12 @@ public final class GwtFirewallChange implements Serializable {
     public List<GwtFirewallNatEntry> getNat() { return this.nat; }
     public void setNat(List<GwtFirewallNatEntry> value) { this.nat = value; }
     private String input4;
+    private String outputPolicy4;
+    private String outputPolicy6;
+    public String getOutputPolicy4() { return this.outputPolicy4; }
+    public void setOutputPolicy4(String value) { this.outputPolicy4 = value; }
+    public String getOutputPolicy6() { return this.outputPolicy6; }
+    public void setOutputPolicy6(String value) { this.outputPolicy6 = value; }
     public String getInput4() { return this.input4; }
     public void setInput4(String value) { this.input4 = value; }
     private String forwardPolicy4;

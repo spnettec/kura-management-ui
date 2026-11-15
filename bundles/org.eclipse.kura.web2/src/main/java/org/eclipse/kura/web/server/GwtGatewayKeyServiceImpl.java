@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: EPL-2.0 */
+package org.eclipse.kura.web.server;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
+import com.google.gson.JsonObject;
+import org.eclipse.kura.system.SystemService;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyClient;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyJournal;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyProtocol;
+import org.eclipse.kura.web.server.util.ServiceLocator;
+import org.eclipse.kura.web.session.Attributes;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
+import org.eclipse.kura.web.shared.GwtKuraException;
+import org.eclipse.kura.web.shared.KuraPermission;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
+import org.eclipse.kura.web.shared.model.GwtXSRFToken;
+import org.eclipse.kura.web.shared.service.GwtGatewayKeyService;
+import org.eclipse.kura.web.shared.util.GatewayKeyInputs;
+
+/** Admin-only local key operations. No agent, center, current-key inference, or retry dependency. */
+public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implements GwtGatewayKeyService {
+    private static final long serialVersionUID = 1L;
+
+    protected void requireAdmin() {
+        requirePermissions(getThreadLocalRequest(), RequiredPermissions.Mode.ALL, new String[] {KuraPermission.ADMIN});
+    }
+    private void authorize(GwtXSRFToken token) throws GwtKuraException { checkXSRFToken(token); requireAdmin(); }
+    protected GwtGatewayKeyResult call(JsonObject request) throws Exception { return new GatewayKeyClient().call(request); }
+    protected GatewayKeyJournal journal() throws Exception {
+        String directory = ServiceLocator.getInstance().getService(SystemService.class).getKuraDataDirectory();
+        if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
+        return new GatewayKeyJournal(Path.of(directory).toRealPath().resolve("gateway-key-operations"));
+    }
+    protected String operator() throws GwtKuraException {
+        var request = getThreadLocalRequest(); var session = request == null ? null : request.getSession(false);
+        Object value = session == null ? null : session.getAttribute(Attributes.AUTORIZED_USER.getValue());
+        if (!(value instanceof String)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
+        String user = (String) value;
+        if (user.isBlank() || user.getBytes(StandardCharsets.UTF_8).length > 128 || user.chars().anyMatch(Character::isISOControl)) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS);
+        }
+        return user;
+    }
+
+    @Override public GwtGatewayKeyResult getStatus(GwtXSRFToken token) throws GwtKuraException {
+        authorize(token); return read(GatewayKeyProtocol.request("status"));
+    }
+    @Override public GwtGatewayKeyResult inspectBackup(GwtXSRFToken token, String backup, String passphrase) throws GwtKuraException {
+        authorize(token); JsonObject request = GatewayKeyProtocol.request("backup-inspect");
+        request.add("backup", backup(backup)); password(passphrase); request.addProperty("passphrase", passphrase);
+        return read(request);
+    }
+    @Override public GwtGatewayKeyResult createBackup(GwtXSRFToken token, String operationId, String passphrase) throws GwtKuraException {
+        authorize(token); id(operationId); password(passphrase); String user = operator();
+        JsonObject request = GatewayKeyProtocol.request("backup-create"); request.addProperty("operationId", operationId);
+        request.addProperty("passphrase", passphrase);
+        return submit(request, operationId, "backup-create", user, null, null);
+    }
+    @Override public GwtGatewayKeyResult restoreBackup(GwtXSRFToken token, String operationId, String backup, String passphrase,
+            String expectedKeySha256) throws GwtKuraException {
+        authorize(token); id(operationId); password(passphrase);
+        if (!GatewayKeyInputs.digest(expectedKeySha256)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+        JsonObject encrypted = backup(backup); String user = operator();
+        JsonObject request = GatewayKeyProtocol.request("restore"); request.addProperty("operationId", operationId);
+        request.addProperty("passphrase", passphrase); request.addProperty("expectedKeySha256", expectedKeySha256); request.add("backup", encrypted);
+        String backupHash;
+        try { backupHash = GatewayKeyJournal.hash(encrypted.toString().getBytes(StandardCharsets.UTF_8)); }
+        catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+        return submit(request, operationId, "restore", user, backupHash, expectedKeySha256);
+    }
+    @Override public GwtGatewayKeyResult getOperation(GwtXSRFToken token, String operationId) throws GwtKuraException {
+        authorize(token); id(operationId);
+        try { return journal().original(operationId, this::original); }
+        catch (Exception failure) { return GatewayKeyJournal.unknown(operationId, null); }
+    }
+    @Override public List<GwtGatewayKeyResult> listOperations(GwtXSRFToken token) throws GwtKuraException {
+        authorize(token);
+        try { return journal().list(); }
+        catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
+    }
+    private GwtGatewayKeyResult submit(JsonObject request, String id, String action, String user, String backupHash, String expectedHash) {
+        try { return journal().submit(id, action, user, backupHash, expectedHash, () -> call(request), this::original); }
+        catch (Exception failure) { return GatewayKeyJournal.unknown(id, action); }
+        finally { request.remove("passphrase"); }
+    }
+    private GwtGatewayKeyResult original(String id) throws Exception {
+        JsonObject request = GatewayKeyProtocol.request("operation-read"); request.addProperty("operationId", id); return call(request);
+    }
+    private GwtGatewayKeyResult read(JsonObject request) {
+        try { return call(request); }
+        catch (Exception failure) {
+            GwtGatewayKeyResult result = new GwtGatewayKeyResult(); result.action = request.get("action").getAsString();
+            result.state = "REJECTED"; result.resultSource = "SERVER_READ"; result.error = "UNAVAILABLE"; return result;
+        } finally { request.remove("passphrase"); }
+    }
+    private static JsonObject backup(String raw) throws GwtKuraException {
+        try { return GatewayKeyProtocol.backup(raw); }
+        catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+    }
+    private static void id(String value) throws GwtKuraException {
+        if (!GatewayKeyInputs.id(value)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+    }
+    private static void password(String value) throws GwtKuraException {
+        if (!GatewayKeyInputs.password(value)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+    }
+}

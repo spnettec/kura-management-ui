@@ -87,6 +87,8 @@ public class SecurityPanelUi extends Composite {
     @UiField
     RestrictedComponentServiceUi keystorePanel;
     @UiField
+    GatewayKeyTabUi gatewayKeyPanel;
+    @UiField
     TabPane httpServicePanel;
     @UiField
     TabPane consolePanel;
@@ -107,6 +109,8 @@ public class SecurityPanelUi extends Composite {
     TabListItem ssl;
     @UiField
     TabListItem keystore;
+    @UiField
+    TabListItem gatewayKey;
     @UiField
     TabListItem httpService;
     @UiField
@@ -155,6 +159,8 @@ public class SecurityPanelUi extends Composite {
 
             this.keystore.setVisible(true);
             this.keystorePanel.setBackend(new KeystoreWrapper());
+            this.gatewayKey.setVisible(true);
+            this.gatewayKeyPanel.enableForAdmin();
 
             this.httpService.setVisible(true);
             this.console.setVisible(true);
@@ -166,6 +172,7 @@ public class SecurityPanelUi extends Composite {
             this.certificateList.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.certificateListPanel)));
             this.ssl.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.sslPanel)));
             this.keystore.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.keystorePanel)));
+            this.gatewayKey.addClickHandler(addDirtyCheck(e -> this.gatewayKeyPanel.refresh()));
             this.httpService.addClickHandler(
                     addDirtyCheck(e -> this.loadServiceConfig("org.eclipse.kura.http.server.manager.HttpService", //
                             httpServicePanel, //
@@ -228,6 +235,8 @@ public class SecurityPanelUi extends Composite {
             this.certificateListPanel.refresh();
         } else if (this.tamperDetection.isActive()) {
             this.tamperDetectionPanel.refresh();
+        } else if (this.gatewayKey.isActive()) {
+            this.gatewayKeyPanel.refresh();
         }
     }
 

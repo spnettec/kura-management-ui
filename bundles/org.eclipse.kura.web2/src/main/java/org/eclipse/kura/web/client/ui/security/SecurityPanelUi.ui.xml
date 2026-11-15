@@ -52,6 +52,8 @@
                         ui:field="ssl" visible="false"/>
                      <b:TabListItem dataTarget="#keystorePanel" text="{msgs.settingsKeyStoreConfig}"
                         ui:field="keystore" visible="false"/>
+                    <b:TabListItem dataTarget="#gatewayKeyPanel" text="{msgs.gatewayKeyTitle}"
+                        ui:field="gatewayKey" visible="false"/>
                     <b:TabListItem dataTarget="#httpServicePanel" text="{msgs.settingsSecurityHttpService}"
                         ui:field="httpService" visible="false"/>
                     <b:TabListItem dataTarget="#consolePanel" text="{msgs.settingsSecurityWebConsole}"
@@ -92,6 +94,9 @@
                         />
                     </b:TabPane>
                     <b:TabPane b:id="httpServicePanel" ui:field="httpServicePanel">
+                    </b:TabPane>
+                    <b:TabPane b:id="gatewayKeyPanel">
+                        <security:GatewayKeyTabUi ui:field="gatewayKeyPanel"/>
                     </b:TabPane>
                     <b:TabPane b:id="consolePanel" ui:field="consolePanel">
                     </b:TabPane>

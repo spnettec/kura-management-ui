@@ -153,4 +153,22 @@ class FirewallSessionTest {
         GwtFirewallChange tooBig=edit(base);tooBig.setOpen(Collections.nCopies(257,base.getOpen4().get(0)));
         assertEquals("REJECTED",session.prepare(service,"large",tooBig).getState());verify(service,never()).prepareFirewallChange(anyString(),anyMap());
     }
+    @SuppressWarnings("unchecked") private void exactCandidate() {
+        Map<String,Object> candidate=(Map<String,Object>)view.get("candidate");candidate.put("schemaVersion",4);
+        ((Map<String,Object>)candidate.get("ipv4")).put("outputPolicy","drop");((Map<String,Object>)candidate.get("ipv6")).put("outputPolicy","accept");
+    }
+    @Test void v4RuleEditsRetainBothOutputPoliciesAndOriginalSchema() throws Exception {
+        exactCandidate();GwtFirewallEdit base=session.read(service);assertEquals("drop",base.getOutputPolicy4());assertEquals("accept",base.getOutputPolicy6());
+        session.prepare(service,"v4-rule",edit(base));verify(service).prepareFirewallChange(eq("v4-rule"),argThat(c->{Map<?,?> value=(Map<?,?>)c.get("candidate");return value.get("schemaVersion").equals(4)&&((Map<?,?>)value.get("ipv4")).get("outputPolicy").equals("drop")&&((Map<?,?>)value.get("ipv6")).get("outputPolicy").equals("accept");}));
+    }
+    @Test void v4PolicyEditsRequireExplicitOutputsAndCannotDowngradeTheConfirmedSchema() throws Exception {
+        exactCandidate();GwtFirewallEdit base=session.read(service);GwtFirewallChange change=new GwtFirewallChange();change.setEditId(base.getEditId());change.setCategory("policies");change.setInput4("accept");change.setForwardPolicy4("drop");change.setInput6("drop");change.setForwardPolicy6("drop");
+        assertEquals("REJECTED",session.prepare(service,"missing-output",change).getState());verify(service,never()).prepareFirewallChange(anyString(),anyMap());
+        change.setOutputPolicy4("accept");change.setOutputPolicy6("drop");session.prepare(service,"exact-policies",change);verify(service).prepareFirewallChange(eq("exact-policies"),argThat(c->{Map<?,?> value=(Map<?,?>)c.get("candidate");return value.get("schemaVersion").equals(4)&&((Map<?,?>)value.get("ipv4")).get("outputPolicy").equals("accept")&&((Map<?,?>)value.get("ipv6")).get("outputPolicy").equals("drop");}));
+    }
+    @Test void legacyPolicyDraftCannotAcquireAnOutputPolicyThroughTheNewDto() throws Exception {
+        GwtFirewallEdit base=session.read(service);assertNull(base.getOutputPolicy4());GwtFirewallChange change=new GwtFirewallChange();change.setEditId(base.getEditId());change.setCategory("policies");change.setInput4("accept");change.setForwardPolicy4("drop");change.setInput6("drop");change.setForwardPolicy6("drop");change.setOutputPolicy4("drop");
+        assertEquals("REJECTED",session.prepare(service,"legacy-output",change).getState());verify(service,never()).prepareFirewallChange(anyString(),anyMap());
+    }
+
 }

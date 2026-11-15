@@ -89,10 +89,12 @@ public final class FirewallSession implements Serializable {
         if (v6) {
             result.setOpen6(open); result.setForward6(forward); result.setNat6(nat);
             result.setInput6((String) policy.get("inputPolicy")); result.setForwardPolicy6((String) policy.get("forwardPolicy"));
+            result.setOutputPolicy6((String) policy.get("outputPolicy"));
             result.setIcmp6(Boolean.TRUE.equals(policy.get("allowIcmp")));
         } else {
             result.setOpen4(open); result.setForward4(forward); result.setNat4(nat);
             result.setInput4((String) policy.get("inputPolicy")); result.setForwardPolicy4((String) policy.get("forwardPolicy"));
+            result.setOutputPolicy4((String) policy.get("outputPolicy"));
             result.setIcmp4(Boolean.TRUE.equals(policy.get("allowIcmp")));
         }
     }
@@ -198,11 +200,14 @@ public final class FirewallSession implements Serializable {
         boolean policy = "policies".equals(category); boolean v6 = category.endsWith("6");
         if (policy) {
             if (edited.getOpen() != null || edited.getForward() != null || edited.getNat() != null) { throw error("INVALID_ARGUMENT"); }
-            candidate.put("ipv4", policy(edited.getInput4(), edited.getForwardPolicy4(), edited.isIcmp4()));
-            candidate.put("ipv6", policy(edited.getInput6(), edited.getForwardPolicy6(), edited.isIcmp6()));
+            String version = String.valueOf(candidate.get("schemaVersion"));
+            if (!Set.of("3", "4").contains(version)) { throw error("INVALID_ARGUMENT"); }
+            candidate.put("ipv4", policy(edited.getInput4(), edited.getForwardPolicy4(), edited.getOutputPolicy4(), edited.isIcmp4(), "4".equals(version)));
+            candidate.put("ipv6", policy(edited.getInput6(), edited.getForwardPolicy6(), edited.getOutputPolicy6(), edited.isIcmp6(), "4".equals(version)));
         } else {
             if (edited.getInput4() != null || edited.getForwardPolicy4() != null || edited.getInput6() != null
-                    || edited.getForwardPolicy6() != null || edited.isIcmp4() || edited.isIcmp6()) { throw error("INVALID_ARGUMENT"); }
+                    || edited.getForwardPolicy6() != null || edited.getOutputPolicy4() != null || edited.getOutputPolicy6() != null
+                    || edited.isIcmp4() || edited.isIcmp6()) { throw error("INVALID_ARGUMENT"); }
             String key = category.startsWith("open") ? "input" : category.startsWith("forward") ? "portForward" : "nat";
             List<Map<String, Object>> replacement = new ArrayList<>(); List<String> keys = new ArrayList<>();
             if ("input".equals(key)) {
@@ -256,9 +261,12 @@ public final class FirewallSession implements Serializable {
         if (!inserted) { result.addAll(fresh); }
         return result;
     }
-    private static Map<String, Object> policy(String input, String forward, boolean icmp) throws FirewallTransactionException {
+    private static Map<String, Object> policy(String input, String forward, String output, boolean icmp, boolean exact) throws FirewallTransactionException {
         if (!Set.of("accept", "drop").contains(input) || !Set.of("accept", "drop").contains(forward)) { throw error("INVALID_ARGUMENT"); }
-        return new LinkedHashMap<>(Map.of("inputPolicy", input, "forwardPolicy", forward, "allowIcmp", icmp));
+        if (exact ? output == null || !Set.of("accept", "drop").contains(output) : output != null) { throw error("INVALID_ARGUMENT"); }
+        Map<String, Object> result = new LinkedHashMap<>(Map.of("inputPolicy", input, "forwardPolicy", forward, "allowIcmp", icmp));
+        if (exact) { result.put("outputPolicy", output); }
+        return result;
     }
     private static Map<String, Object> open(GwtFirewallOpenPortEntry entry, boolean v6) {
         Map<String, Object> row = row(v6); row.put("protocol", entry.getProtocol()); row.put("ports", ports(entry.getPortRange()));

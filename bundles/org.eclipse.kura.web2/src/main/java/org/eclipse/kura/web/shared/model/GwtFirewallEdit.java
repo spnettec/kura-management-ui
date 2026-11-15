@@ -21,6 +21,8 @@ public final class GwtFirewallEdit implements Serializable {
     private String forwardPolicy4;
     private String input6;
     private String forwardPolicy6;
+    private String outputPolicy4;
+    private String outputPolicy6;
     private boolean icmp4;
     private boolean icmp6;
     public String getEditId() { return this.editId; }
@@ -54,6 +56,10 @@ public final class GwtFirewallEdit implements Serializable {
     public String getForwardPolicy6() { return this.forwardPolicy6; }
     public void setForwardPolicy6(String value) { this.forwardPolicy6 = value; }
     public boolean isIcmp4() { return this.icmp4; }
+    public String getOutputPolicy4() { return this.outputPolicy4; }
+    public void setOutputPolicy4(String value) { this.outputPolicy4 = value; }
+    public String getOutputPolicy6() { return this.outputPolicy6; }
+    public void setOutputPolicy6(String value) { this.outputPolicy6 = value; }
     public void setIcmp4(boolean value) { this.icmp4 = value; }
     public boolean isIcmp6() { return this.icmp6; }
     public void setIcmp6(boolean value) { this.icmp6 = value; }

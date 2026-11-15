@@ -17,6 +17,13 @@ public interface GwtRemoteManagementService extends RemoteService {
     @Audit(componentName = "UI Remote Management", description = "Set remote management channel enabled state")
     org.eclipse.kura.web.shared.model.GwtRemoteStatus setRemoteEnabled(GwtXSRFToken token, String expectedRevision, boolean enabled) throws GwtKuraException;
     org.eclipse.kura.web.shared.model.GwtRemoteEnrollment getEnrollmentStatus(GwtXSRFToken token) throws GwtKuraException;
+    org.eclipse.kura.web.shared.model.GwtRemoteRenewal getIdentityRenewalStatus(GwtXSRFToken token,String operationId) throws GwtKuraException;
+    java.util.List<org.eclipse.kura.web.shared.model.GwtRemoteRenewal> listIdentityRenewals(GwtXSRFToken token) throws GwtKuraException;
+    org.eclipse.kura.web.shared.model.GwtRemoteRenewal reviewIdentityRenewal(GwtXSRFToken token,String requestId,
+            String stageSha256,String publicCenterReceipt) throws GwtKuraException;
+    @Audit(componentName = "UI Remote Management", description = "Confirm one local agent identity renewal with original operation ID")
+    org.eclipse.kura.web.shared.model.GwtRemoteRenewal renewIdentity(GwtXSRFToken token,String operationId,String expectedRevision,
+            String previousReceiptSha256,String requestId,String stageSha256,String publicCenterReceipt) throws GwtKuraException;
     @Audit(componentName = "UI Remote Management", description = "Submit first local agent identity enrollment")
     org.eclipse.kura.web.shared.model.GwtRemoteEnrollment bindIdentity(GwtXSRFToken token,String expectedRevision,
             String requestId,String expectedStageSha256) throws GwtKuraException;

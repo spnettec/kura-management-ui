@@ -21,6 +21,43 @@ public class GwtRemoteManagementServiceImpl extends OsgiRemoteServiceServlet imp
     protected org.eclipse.kura.management.RemoteManagementService remoteService() throws Exception {
         return org.eclipse.kura.web.server.util.ServiceLocator.getInstance().getService(org.eclipse.kura.management.RemoteManagementService.class);
     }
+    protected org.eclipse.kura.web.server.remote.RemoteRenewalJournal renewalJournal() {
+        String data=System.getProperty("kura.data");if(data==null || data.isBlank()) { throw new IllegalStateException(); }
+        return new org.eclipse.kura.web.server.remote.RemoteRenewalJournal(Path.of(data,"management-renewals"));
+    }
+    private org.eclipse.kura.web.server.remote.RemoteRenewalService renewals() throws GwtKuraException {
+        String operator=enrollmentOperator();
+        return new org.eclipse.kura.web.server.remote.RemoteRenewalService(identityStore(),renewalJournal(),()->remoteService(),operator);
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteRenewal getIdentityRenewalStatus(GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);if(operationId==null) { requireInstallation(); }
+        try { return renewalView(renewals().status(operationId)); }catch(Exception error) { throw mapped(error); }
+    }
+    @Override public java.util.List<org.eclipse.kura.web.shared.model.GwtRemoteRenewal> listIdentityRenewals(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);
+        try {
+            java.util.List<org.eclipse.kura.web.shared.model.GwtRemoteRenewal> result=new java.util.ArrayList<>();
+            for(var row:renewals().list()) { result.add(renewalView(row)); }return result;
+        }catch(Exception error) { throw mapped(error); }
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteRenewal reviewIdentityRenewal(GwtXSRFToken token,String requestId,
+            String stageSha256,String receipt) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        try { return renewalView(renewals().review(requestId,stageSha256,receipt)); }catch(Exception error) { throw mapped(error); }
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtRemoteRenewal renewIdentity(GwtXSRFToken token,String operationId,String revision,
+            String previousReceipt,String requestId,String stageSha256,String receipt) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        try { return renewalView(renewals().submit(operationId,revision,previousReceipt,requestId,stageSha256,receipt)); }catch(Exception error) { throw mapped(error); }
+    }
+    private static org.eclipse.kura.web.shared.model.GwtRemoteRenewal renewalView(java.util.Map<String,String> fields) {
+        var view=new org.eclipse.kura.web.shared.model.GwtRemoteRenewal();
+        for(var entry:fields.entrySet()) {
+            if(java.util.Set.of("canRenew","recoveryRequired","legacyIdentity","remoteEnabled").contains(entry.getKey())) { view.set(entry.getKey(),Boolean.valueOf(entry.getValue())); }
+            else { view.set(entry.getKey(),entry.getValue()); }
+        }
+        return view;
+    }
     @Override public org.eclipse.kura.web.shared.model.GwtRemoteStatus getRemoteStatus(GwtXSRFToken token) throws GwtKuraException {
         checkXSRFToken(token); requireInstallation();
         try { return project(remoteService().getStatus()); }

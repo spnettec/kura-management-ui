@@ -382,6 +382,7 @@ public class LoginUi extends Composite {
                         public void onSuccess(final GwtPasswordAuthenticationResult result) {
                             if (!result.isPasswordUpdateRequired()) {
                                 callback.onSuccess(result.redirectPath());
+                                  return;
                             }
 
                             changePassword(ok -> callback.onSuccess(result.redirectPath()), e -> {
