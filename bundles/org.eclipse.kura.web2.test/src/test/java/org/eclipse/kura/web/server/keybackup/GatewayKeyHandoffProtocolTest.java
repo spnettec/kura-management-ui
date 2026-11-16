@@ -56,6 +56,16 @@ class GatewayKeyHandoffProtocolTest {
         JsonObject request = intent(); request.addProperty("path", "/tmp/caller-controlled");
         assertThrows(Exception.class, () -> GatewayKeyHandoffProtocol.validate(request));
     }
+    @Test void revokedAndInterruptedRevocationsAreBoundMetadataWithNoOpenMutationWindow() throws Exception {
+        JsonObject intent = intent(), request = GatewayKeyHandoffProtocol.read(intent.get("handoffId").getAsString(),false);
+        for (String state : new String[]{"GRANT_REVOKED","GRANT_REVOKING"}) {
+            JsonObject value=grant(intent,false);value.addProperty("state",state);value.addProperty("mutationWindowOpen",false);
+            var result=GatewayKeyHandoffProtocol.project(request,bytes(value));GatewayKeyHandoffProtocol.binding(intent,result);
+            assertEquals(state,result.state);assertFalse(result.mutationWindowOpen);assertNull(result.token);
+            value.addProperty("mutationWindowOpen",true);
+            assertThrows(Exception.class,()->GatewayKeyHandoffProtocol.project(request,bytes(value)));
+        }
+    }
     @Test void originalAbsenceAndRootErrorsRemainUnknownAndCannotExposeRootDetails() throws Exception {
         JsonObject intent = intent(); String id = intent.get("handoffId").getAsString();
         String absent = "{\"schema\":1,\"state\":\"NOT_RECORDED\",\"handoffId\":\"" + id + "\",\"scope\":\"ORIGINAL_AUTHORIZATION_ONLY\"}";

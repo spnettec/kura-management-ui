@@ -177,6 +177,41 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),false);
     await context.close(); cases.push('Chinese labels and mobile native form layout');
   }
+  async function issued(page){await prepare(page);const raw=await downloaded(page);await upload(page,raw);await verified(page);await page.getByRole('button',{name:'Review publication readiness',exact:true}).click();await expect(page.getByRole('button',{name:'Issue fixed handoff credential',exact:true})).toBeEnabled();await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Issue fixed handoff credential',exact:true}).click();await expect(page.getByRole('button',{name:'Read my original handoff credential',exact:true})).toBeEnabled();}
+  const reissueName='Prepare reissuance of revoked unused authorization';
+  for(const scenario of ['reissue','storage-failure','changed-disposition','missing-original']){
+    const {context,page}=await open();await issued(page);const original=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE);
+    const mode=value=>page.evaluate(value=>fetch('/fixture/mode',{method:'POST',body:value}),value);
+    const query=async()=>{await page.getByRole('button',{name:'Query my original workflow',exact:true}).click();};
+    const reissue=page.getByRole('button',{name:reissueName,exact:true});
+    await mode('expired');await query();await expect(reissue).toHaveCount(0);
+    await mode('revoking');await query();await expect(reissue).toHaveCount(0);
+    if(scenario==='missing-original'){
+      await mode('erase-grant');await query();await expect(page.getByRole('status')).toContainText('original outcome is uncertain');await expect(reissue).toHaveCount(0);
+    }else{
+      await mode('revoke');await query();await expect(reissue).toBeEnabled();await expect(page.getByRole('status')).toContainText('permanently revoked');
+      if(scenario==='storage-failure')await page.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException('fixture quota','QuotaExceededError');};});
+      if(scenario==='changed-disposition')await mode('expired');
+      await reissue.focus();await page.keyboard.press('Enter');
+      if(scenario==='reissue'){
+        await expect(page.getByRole('status')).toContainText('Fresh handoff and operation IDs are ready');
+        const next=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE);
+        for(const key of ['preparationId','verificationId'])assert.equal(next[key],original[key]);
+        for(const key of ['handoffId','publicationId','startOperationId'])assert.notEqual(next[key],original[key]);
+        assert.equal(next.closedAttempts[0].step,'revokedHandoff');for(const key of ['preparationId','verificationId','handoffId','publicationId','startOperationId'])assert.equal(next.closedAttempts[0][key],original[key]);
+        assert.equal(next.verificationSent,true);assert.equal(next.issuanceSent,false);await expect(page.getByRole('checkbox')).not.toBeChecked();
+        await expect(page.getByRole('button',{name:'Review publication readiness',exact:true})).toBeFocused();assert.equal((await metrics(page)).writes,2);assert.equal((await metrics(page)).issued,1);
+        await page.getByRole('button',{name:'Review publication readiness',exact:true}).click();await expect(page.getByRole('button',{name:'Issue fixed handoff credential',exact:true})).toBeEnabled();
+        await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Issue fixed handoff credential',exact:true}).click();await expect(page.getByRole('button',{name:'Read my original handoff credential',exact:true})).toBeEnabled();
+        assert.equal((await metrics(page)).writes,2);assert.equal((await metrics(page)).issued,2);
+      }else{
+        await expect(page.getByRole('status')).toContainText(scenario==='storage-failure'?'workflow record changed or cannot be saved':'original outcome is uncertain');
+        assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE),original);
+      }
+    }
+    assert.equal((await metrics(page)).writes,2);if(scenario!=='reissue')assert.equal((await metrics(page)).issued,1);
+    await context.close();cases.push(scenario+': only positive unused revocation permits fresh handoff IDs; preparation/verification and original history retained, no automatic issuer');
+  }
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({tests:cases.length,cases,productionWidget:true,actualGwtRpc:true,actualHttps:true,rootReplies:'synthetic',humanMainSessionAcceptance:false}));
 } finally {

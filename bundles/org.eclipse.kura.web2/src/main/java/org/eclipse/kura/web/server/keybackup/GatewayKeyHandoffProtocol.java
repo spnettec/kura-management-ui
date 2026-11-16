@@ -70,7 +70,7 @@ public final class GatewayKeyHandoffProtocol {
             // Missing authority is not permission to send the original create again.
             result.originalNotRecorded=true; return result;
         }
-        if (!"GRANT_RECORDED".equals(state)) { throw invalid(); }
+        if (!Set.of("GRANT_RECORDED", "GRANT_REVOKING", "GRANT_REVOKED").contains(state)) { throw invalid(); }
         boolean withToken = !"generation-handoff-read".equals(text(request, "action"));
         if (withToken) {
             GatewayKeyProtocol.keys(value, "schema", "state", "scope", "handoffId", "operator", "preparationId", "verificationId",
@@ -94,12 +94,13 @@ public final class GatewayKeyHandoffProtocol {
         result.issuedAt = number(value, "issuedAt"); result.expiresAt = number(value, "expiresAt");
         if (result.expiresAt < result.issuedAt || result.expiresAt - result.issuedAt != 900 || bool(value, "startupAuthorized")) { throw invalid(); }
         result.mutationWindowOpen = bool(value, "mutationWindowOpen"); result.state = state;
+        if (!"GRANT_RECORDED".equals(state) && result.mutationWindowOpen) { throw invalid(); }
         if ("generation-handoff-create".equals(text(request, "action"))) { binding(request, result); }
         return result;
     }
 
     static void binding(JsonObject intent, GwtGatewayKeyHandoff result) {
-        if (!"GRANT_RECORDED".equals(result.state)) { return; }
+        if (!Set.of("GRANT_RECORDED", "GRANT_REVOKING", "GRANT_REVOKED").contains(result.state)) { return; }
         if (!text(intent, "handoffId").equals(result.handoffId) || !text(intent, "operator").equals(result.operator)
                 || !text(intent, "preparationId").equals(result.preparationId) || !text(intent, "verificationId").equals(result.verificationId)
                 || !text(intent, "publicationId").equals(result.publicationId) || !text(intent, "startOperationId").equals(result.startOperationId)

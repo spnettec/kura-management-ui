@@ -53,15 +53,20 @@ public final class GatewayKeyHandoffJournal {
             List<JsonObject> prior = intents();
             if (prior.size() >= LIMIT) { throw new IOException("CAPACITY"); }
             for (JsonObject previous : prior) {
-                if (text(previous, "preparationId").equals(text(intent, "preparationId"))
-                        || Set.of(text(previous, "publicationId"), text(previous, "startOperationId")).stream()
-                            .anyMatch(value -> value.equals(text(intent, "publicationId")) || value.equals(text(intent, "startOperationId")))) {
+                  if (Set.of(text(previous,"handoffId"), text(previous,"preparationId"), text(previous,"verificationId"),
+                          text(previous,"publicationId"), text(previous,"startOperationId")).stream().anyMatch(value ->
+                              value.equals(text(intent,"handoffId")) || value.equals(text(intent,"publicationId")) || value.equals(text(intent,"startOperationId")))) {
                     throw new IOException("HANDOFF_EXISTS");
                 }
-            }
-            for (JsonObject previous : prior) {
                 GwtGatewayKeyHandoff current = original(previous,false,caller);
-                if (!"GRANT_RECORDED".equals(current.state) || !"ROOT_ORIGINAL".equals(current.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+                  if (!Set.of("GRANT_RECORDED","GRANT_REVOKED").contains(current.state)
+                          || !"ROOT_ORIGINAL".equals(current.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+                  if (text(previous,"preparationId").equals(text(intent,"preparationId"))) {
+                      if (!"GRANT_REVOKED".equals(current.state)) { throw new IOException("HANDOFF_EXISTS"); }
+                      for (String field: new String[]{"verificationId","operator","expectedRingSha256","expectedCohortSha256"}) {
+                          if (!text(previous,field).equals(text(intent,field))) { throw new IOException("CONFLICT"); }
+                      }
+                  }
             }
             byte[] bytes = intent.toString().getBytes(StandardCharsets.UTF_8);
             try (FileChannel file = FileChannel.open(path, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS),
@@ -103,7 +108,8 @@ public final class GatewayKeyHandoffJournal {
         locked(() -> {
             for (JsonObject intent : intents()) {
                 GwtGatewayKeyHandoff result = original(intent,false,caller);
-                if (!"GRANT_RECORDED".equals(result.state) || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+                  if (!Set.of("GRANT_RECORDED","GRANT_REVOKED").contains(result.state)
+                          || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
             }
             return null;
         });

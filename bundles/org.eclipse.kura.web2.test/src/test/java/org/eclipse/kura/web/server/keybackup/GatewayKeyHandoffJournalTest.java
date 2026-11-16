@@ -81,7 +81,7 @@ class GatewayKeyHandoffJournalTest {
         JsonObject next = GatewayKeyHandoffProtocolTest.intent(); next.add("publicationId", intent.get("startOperationId"));
         assertThrows(Exception.class, () -> journal.submit(next, caller));
         assertThrows(Exception.class, () -> journal.token(intent.get("handoffId").getAsString(), "another-admin", caller));
-        assertEquals(1, caller.creates.get()); assertEquals(0, caller.reads.get()); assertEquals(before, files(root()));
+        assertEquals(1, caller.creates.get()); assertEquals(1, caller.reads.get()); assertEquals(before, files(root()));
     }
     @Test void corruptUnsafeOrForeignOriginalNeverBecomesAValidAuthorization() throws Exception {
         var intent = GatewayKeyHandoffProtocolTest.intent(); Root caller = new Root(intent); var journal = new GatewayKeyHandoffJournal(root());
@@ -112,5 +112,22 @@ class GatewayKeyHandoffJournalTest {
         var before = files(root());
         assertThrows(IOException.class,() -> journal.submit(GatewayKeyHandoffProtocolTest.intent(),caller));
         assertEquals(1,caller.creates.get()); assertEquals(before,files(root()));
+    }
+    @Test void onlyPositiveUnusedRevocationAllowsReissueAndRetainsEveryOriginalIntent() throws Exception {
+        JsonObject first=GatewayKeyHandoffProtocolTest.intent();Root original=new Root(first);
+        var journal=new GatewayKeyHandoffJournal(root());journal.submit(first,original);var before=files(root());
+        JsonObject next=first.deepCopy();
+        for(String key:new String[]{"handoffId","publicationId","startOperationId"})next.addProperty(key,GatewayKeyHandoffProtocolTest.id());
+        Root replacement=new Root(next);
+        GatewayKeyHandoffJournal.Caller revoked=request->{
+            if("generation-handoff-create".equals(request.get("action").getAsString()))return replacement.call(request);
+            JsonObject value=GatewayKeyHandoffProtocolTest.grant(first,false);value.addProperty("state","GRANT_REVOKED");value.addProperty("mutationWindowOpen",false);
+            return GatewayKeyHandoffProtocol.project(request,GatewayKeyHandoffProtocolTest.bytes(value));
+        };
+        assertThrows(IOException.class,()->journal.submit(next,original));assertEquals(1,original.creates.get());
+        assertEquals("GRANT_RECORDED",journal.submit(next,revoked).state);assertEquals(1,replacement.creates.get());
+        for(var item:before.entrySet())assertEquals(item.getValue(),files(root()).get(item.getKey()));
+        assertEquals(first.get("preparationId"),next.get("preparationId"));assertEquals(first.get("verificationId"),next.get("verificationId"));
+        assertEquals(2,journal.list().size());
     }
 }

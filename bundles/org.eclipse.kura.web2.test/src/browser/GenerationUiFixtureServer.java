@@ -29,6 +29,7 @@ public final class GenerationUiFixtureServer {
         final Path directory;
         final GatewayKeyGenerationJournalTest.Root root = new GatewayKeyGenerationJournalTest.Root();
         JsonObject handoff; int issued; boolean losePrepare, erasePrepare, blocked;
+        final Map<String,JsonObject> handoffs=new HashMap<>();final Map<String,String> dispositions=new HashMap<>();
         String blockingId;
         Fixture() throws Exception { directory = state.resolve(session); Files.createDirectory(directory); }
         @Override public void checkXSRFToken(GwtXSRFToken token) throws GwtKuraException {
@@ -71,12 +72,16 @@ public final class GenerationUiFixtureServer {
         }
         @Override protected synchronized GwtGatewayKeyHandoff call(JsonObject request) throws Exception {
             GatewayKeyHandoffProtocol.validate(request);
-            if (handoff==null && !request.get("action").getAsString().equals("generation-handoff-create")) {
+            String identity=request.get("handoffId").getAsString();
+            if (!handoffs.containsKey(identity) && !request.get("action").getAsString().equals("generation-handoff-create")) {
                 JsonObject v=new JsonObject();v.addProperty("schema",1);v.addProperty("handoffId",request.get("handoffId").getAsString());
                 v.addProperty("state","NOT_RECORDED");v.addProperty("scope","ORIGINAL_AUTHORIZATION_ONLY");return GatewayKeyHandoffProtocol.project(request,bytes(v));
             }
-            if (request.get("action").getAsString().equals("generation-handoff-create")) { issued++; handoff = request.deepCopy(); }
-            return GatewayKeyHandoffProtocolTest.reply(handoff, request);
+            if (request.get("action").getAsString().equals("generation-handoff-create")) { issued++; handoff = request.deepCopy();handoffs.put(identity,handoff); }
+            JsonObject value=GatewayKeyHandoffProtocolTest.grant(handoffs.get(identity),!"generation-handoff-read".equals(request.get("action").getAsString()));
+            String disposition=dispositions.get(identity);
+            if(disposition!=null){value.addProperty("state",disposition.equals("expired")?"GRANT_RECORDED":disposition);value.addProperty("mutationWindowOpen",false);}
+            return GatewayKeyHandoffProtocol.project(request,GatewayKeyHandoffProtocolTest.bytes(value));
         }
     }
     public static void main(String[] args) throws Exception {
@@ -107,6 +112,13 @@ public final class GenerationUiFixtureServer {
                 String mode = new String(exchange.getRequestBody().readNBytes(128), StandardCharsets.UTF_8);
                 fixture.losePrepare = mode.contains("lose"); fixture.erasePrepare = mode.contains("erase");
                 if (mode.equals("block") || mode.equals("unblock")) { fixture.block(mode.equals("block")); }
+                if(fixture.handoff!=null){
+                    String id=fixture.handoff.get("handoffId").getAsString();
+                    if(mode.equals("revoke"))fixture.dispositions.put(id,"GRANT_REVOKED");
+                    if(mode.equals("revoking"))fixture.dispositions.put(id,"GRANT_REVOKING");
+                    if(mode.equals("expired"))fixture.dispositions.put(id,"expired");
+                    if(mode.equals("erase-grant"))fixture.handoffs.remove(id);
+                }
                 respond(exchange, 200, "text/plain", new byte[0]); return;
             }
             if (exchange.getRequestMethod().equals("POST") && (path.endsWith("/gatewayKeyHandoff") || path.endsWith("/xsrf"))) {
