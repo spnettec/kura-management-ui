@@ -34,9 +34,8 @@ class GatewayKeyRootTransportTest {
             assertEquals(Files.getOwner(directory), GatewayKeyRootTransport.peerUser(peer));
         }, 3000); }
         @Override public void close() throws Exception {
-            server.close(); worker.shutdownNow();
             try { result.get(4, TimeUnit.SECONDS); }
-            finally { Files.deleteIfExists(socket); Files.delete(directory); }
+            finally { server.close(); worker.shutdownNow(); Files.deleteIfExists(socket); Files.delete(directory); }
         }
     }
     private static void request(SocketChannel peer) throws Exception {
@@ -57,10 +56,12 @@ class GatewayKeyRootTransportTest {
         }
     }
     @Test void peerRejectionSendsNoFrameAndRemainsBeforeDispatch() throws Exception {
+        for (int attempt=0;attempt<24;attempt++) {
         try (Fixture fixture = new Fixture(peer -> assertEquals(-1, Channels.newInputStream(peer).read()))) {
             GatewayKeyRootTransport client = new GatewayKeyRootTransport(fixture.socket, () -> {}, peer -> { throw new IOException("private peer detail"); }, 3000);
             var failure = assertThrows(GatewayKeyClient.BeforeDispatch.class, () -> client.exchange(REQUEST));
             assertEquals("UNAVAILABLE", failure.getReason()); assertFalse(failure.toString().contains("private"));
+        }
         }
     }
     @Test void malformedFramesEofAndTrailingBytesAreUnknownWithExactlyOneDispatch() throws Exception {
