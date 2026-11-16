@@ -35,6 +35,9 @@ public final class GenerationUiFixtureServer {
             if (token == null || !session.equals(token.getToken())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
         }
         @Override protected Path dataDirectory() { return directory; }
+        @Override protected <T> T withSenderNamespace(Path directory, JsonObject request, Callable<T> action) throws Exception {
+            return GatewayKeySenderNamespaceTest.rooted(directory,request,action);
+        }
         @Override protected void requireAdmin() { }
         @Override protected boolean isSecureChannel() { return true; }
         @Override protected String operator() { return USER; }

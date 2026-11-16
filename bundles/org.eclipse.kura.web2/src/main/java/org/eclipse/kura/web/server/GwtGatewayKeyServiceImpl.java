@@ -35,6 +35,9 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
     }
     protected boolean isSecureChannel() { return getThreadLocalRequest() != null && getThreadLocalRequest().isSecure(); }
     protected GwtGatewayKeyResult call(JsonObject request) throws Exception { return new GatewayKeyClient().call(request); }
+    protected <T> T withSenderNamespace(Path directory, JsonObject request, java.util.concurrent.Callable<T> action) throws Exception {
+        return new org.eclipse.kura.web.server.keybackup.GatewayKeySenderNamespace(directory).call(request, action);
+    }
     protected Path dataDirectory() throws Exception {
         String directory = ServiceLocator.getInstance().getService(SystemService.class).getKuraDataDirectory();
         if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
@@ -42,8 +45,9 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
     }
     protected GatewayKeyJournal journal(Path directory) throws Exception { return new GatewayKeyJournal(directory.resolve("gateway-key-operations")); }
     protected GatewayKeyWorkflowAdmission admission(Path directory) throws Exception {
-        return new GatewayKeyWorkflowAdmission(directory,this::original,
-                request -> new GatewayKeyGenerationClient().call(request),request -> new GatewayKeyHandoffClient().call(request));
+        return new GatewayKeyWorkflowAdmission(directory,id -> original(directory,id),
+                request -> withSenderNamespace(directory,request,() -> new GatewayKeyGenerationClient().call(request)),
+                request -> withSenderNamespace(directory,request,() -> new GatewayKeyHandoffClient().call(request)));
     }
     protected String operator() throws GwtKuraException {
         var request = getThreadLocalRequest(); var session = request == null ? null : request.getSession(false);
@@ -87,7 +91,7 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         try {
             Path directory=dataDirectory();
             GatewayKeyWorkflowAdmission.NotDispatched receipt=admission(directory).originalReceipt(GatewayKeyWorkflowAdmission.Kind.LEGACY,operationId,null);
-            return receipt==null?journal(directory).original(operationId,this::original):receipt.legacyResult();
+              return receipt==null?journal(directory).original(operationId,id -> original(directory,id)):receipt.legacyResult();
         }
         catch (Exception failure) { return GatewayKeyJournal.unknown(operationId, null); }
     }
@@ -103,13 +107,15 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
     private GwtGatewayKeyResult submit(JsonObject request, String id, String action, String user, String backupHash, String expectedHash) {
         try {
             Path directory=dataDirectory(); return admission(directory).submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,request,user,
-                () -> journal(directory).submit(id, action, user, backupHash, expectedHash, () -> call(request), this::original));
+                  () -> journal(directory).submit(id, action, user, backupHash, expectedHash,
+                          () -> withSenderNamespace(directory, request, () -> call(request)), identity -> original(directory,identity)));
         } catch (GatewayKeyWorkflowAdmission.NotDispatched denied) { return denied.legacyResult(); }
         catch (Exception failure) { return GatewayKeyJournal.unknown(id, action); }
         finally { request.remove("passphrase"); request.remove("backup"); }
     }
-    private GwtGatewayKeyResult original(String id) throws Exception {
-        JsonObject request = GatewayKeyProtocol.request("operation-read"); request.addProperty("operationId", id); return call(request);
+    private GwtGatewayKeyResult original(Path directory,String id) throws Exception {
+        JsonObject request = GatewayKeyProtocol.request("operation-read"); request.addProperty("operationId", id);
+        return withSenderNamespace(directory,request,() -> call(request));
     }
     private GwtGatewayKeyResult read(JsonObject request) {
         try { return call(request); }

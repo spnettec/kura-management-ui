@@ -26,7 +26,7 @@ public final class GatewayKeyClient {
     public GwtGatewayKeyResult call(JsonObject request) throws Exception {
         try { GatewayKeyProtocol.validateRequest(request); }
         catch (Exception failure) { throw new BeforeDispatch("INVALID_ARGUMENT"); }
-        byte[] bytes=request.toString().getBytes(StandardCharsets.UTF_8), response=null;
+        byte[] bytes=GatewayKeySenderNamespace.encode(request), response=null;
         try {
             response=this.exchange.call(bytes);
             if (response==null || response.length==0 || response.length>GatewayKeyProtocol.MAX_FRAME) { throw new IOException(); }

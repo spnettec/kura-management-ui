@@ -9,7 +9,7 @@ import org.eclipse.kura.web.shared.model.GwtGatewayKeyGeneration;
 public final class GatewayKeyGenerationClient {
     public GwtGatewayKeyGeneration call(JsonObject request) throws Exception {
         GatewayKeyGenerationProtocol.validate(request);
-        byte[] bytes = request.toString().getBytes(StandardCharsets.UTF_8), response = null;
+        byte[] bytes = GatewayKeySenderNamespace.encode(request), response = null;
         try { response = new GatewayKeyRootTransport().exchange(bytes); return GatewayKeyGenerationProtocol.project(request, response); }
         finally { Arrays.fill(bytes, (byte) 0); if (response != null) { Arrays.fill(response, (byte) 0); } }
     }
