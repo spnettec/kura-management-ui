@@ -126,6 +126,13 @@ class GatewayKeyNoDispatchJournalTest {
         assertThrows(GatewayKeyWorkflowAdmission.NotDispatched.class,()->gate.submit(GatewayKeyWorkflowAdmission.Kind.GENERATION,id(GatewayKeyWorkflowAdmission.Kind.GENERATION,request),request,"admin",()->null));
         assertEquals(2,probes.get());
     }
+    @Test void anOriginalUuidAlreadyOwnedByAnotherSenderCannotGetANoDispatchReceipt() throws Exception {
+        JsonObject request=GatewayKeyGenerationProtocolTest.prepare();String id=id(GatewayKeyWorkflowAdmission.Kind.GENERATION,request);
+        new GatewayKeyJournal(temporary.resolve("gateway-key-operations")).submit(id,"backup-create","other-admin",null,null,()->{throw new IOException();},GatewayKeyJournalTest::absent);
+        var failure=assertThrows(IOException.class,()->admission().submit(GatewayKeyWorkflowAdmission.Kind.GENERATION,id,request,"admin",()->null));
+        assertFalse(failure instanceof GatewayKeyWorkflowAdmission.NotDispatched);
+        assertFalse(Files.exists(temporary.resolve("gateway-key-not-dispatched")));
+    }
     /** Isolated Linux runner; only synthetic replies and temporary metadata, never native key operations. */
     public static void main(String[] args) throws Exception {
         int count=0;

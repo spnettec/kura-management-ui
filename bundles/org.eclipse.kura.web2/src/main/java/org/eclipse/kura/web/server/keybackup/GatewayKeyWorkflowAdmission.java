@@ -89,6 +89,7 @@ public final class GatewayKeyWorkflowAdmission {
                     if (metadata==null) { throw blocked; }
                     // The callback has not run and the new local tombstone will forbid every late copy.
                     // Also refuse to conceal a Root UUID that predates this sender's inventory.
+                    requireNoOwningIntent(id);
                     requireMissingOriginal(kind,id);
                     throw receipts.record(kind,id,metadata);
                 }
@@ -113,9 +114,23 @@ public final class GatewayKeyWorkflowAdmission {
         NotDispatched receipt=new GatewayKeyNoDispatchJournal(this.data.toRealPath()).read(id);
         if (receipt==null) { return null; }
         // Never let a denial receipt conceal a dispatched or damaged owning intent, even of another kind.
-        for (Kind candidate:Kind.values()) { if (Files.exists(intent(candidate,id),LinkOption.NOFOLLOW_LINKS)) { throw new IOException("UNSAFE_JOURNAL"); } }
+        requireNoOwningIntent(id);
         if (receipt.kind!=kind || (operator!=null && !operator.equals(receipt.text("operator")))) { throw new IOException("CONFLICT"); }
         return receipt;
+    }
+    private void requireNoOwningIntent(String id) throws IOException {
+        for (Kind candidate:Kind.values()) {
+            Path slot=intent(candidate,id), directory=slot.getParent();
+            try {
+                PosixFileAttributes a=Files.readAttributes(directory,PosixFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+                if (!a.isDirectory() || !a.owner().equals(Files.getOwner(this.data,LinkOption.NOFOLLOW_LINKS))
+                        || !a.permissions().equals(PosixFilePermissions.fromString("rwx------"))) { throw new IOException("UNSAFE_JOURNAL"); }
+            } catch (java.nio.file.NoSuchFileException missing) { continue; }
+            try { Files.readAttributes(slot,PosixFileAttributes.class,LinkOption.NOFOLLOW_LINKS); }
+            catch (java.nio.file.NoSuchFileException missing) { continue; }
+            // Access errors propagate instead of being treated as Files.exists == false.
+            throw new IOException("UNSAFE_JOURNAL");
+        }
     }
     private <T> T locked(Callable<T> action) throws Exception {
         Path canonical = this.data.toRealPath();
