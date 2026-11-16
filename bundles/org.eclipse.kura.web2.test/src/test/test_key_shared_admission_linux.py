@@ -91,7 +91,7 @@ with socket.socket(fileno=int(sys.argv[8])) as server:
             try:response,descriptor=service.serve_request(manager,request,pid,uid,65534,65533,None);assert descriptor is None
             except service.Failure as error:response=dict(schema=1,error=error.reason)
             service.send_frame(connection,response)
-records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE','NOT_ADMITTED','NOT_ADMITTED','NOT_ADMITTED']
+records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE','NOT_ADMITTED','NOT_ADMITTED','NOT_ADMITTED','NOT_ADMITTED']
 assert not list(manager.operations.iterdir()) and not (manager.state/'startups').exists() and dispatches==['restore']
 print(json.dumps(dict(rootStatus=root_status,peers=peers,rootPrivateReadsRefused=denied,actions=actions,admissionStates=[dict(source=v['source'],state=v['state']) for v in records],nativeHandlerModelCalls=1,nativeKeyOperations=0,systemdMainAndNativeHandler='modeled')),flush=True)
 '''
@@ -109,6 +109,17 @@ try:sender.submit('restore',first,value,lambda:callbacks.append('unexpected'))
 except r.protocol.Failure:pass
 assert callbacks==[] and not list(journal.operations.iterdir())
 print('RECOVERY_BLOCKED',flush=True);assert sys.stdin.readline().strip()=='FORWARD'
+# New receiver-only metadata check: native authority/decryption are still explicit models.
+abandoned=str(uuid.uuid4());abandoned_request=request(abandoned)
+def before_private_intent():raise OSError('modeled interruption before private key intent')
+try:sender.submit('restore',abandoned,abandoned_request,before_private_intent)
+except OSError:pass
+assert sender.view('restore',abandoned)['phase']=='RESERVED' and not list(journal.operations.iterdir())
+closed=sender.close('restore',abandoned);assert closed['phase']=='NOT_ADMITTED' and closed['closed']
+assert sender.load('restore',abandoned)[2] and not list(journal.operations.iterdir())
+try:sender.submit('restore',abandoned,abandoned_request,lambda:callbacks.append('late-closed'))
+except r.protocol.Failure:pass
+assert callbacks==[]
 identity=str(uuid.uuid4());value=request(identity)
 def forward():
     callbacks.append('forward');journal.admit(dict(schema=1,operationId=identity,expectedKeySha256='1'*64,backupSha256='2'*64))
@@ -145,6 +156,7 @@ try:
         child.stdin.close();child.stdin=None;child.wait(timeout=5);assert child.returncode==0,child.stderr.read()
     stop.touch();out,error=process.communicate(timeout=5);assert process.returncode==0,(out,error);result=json.loads(out)
     result.update(actualInstalledMainAcceptance=False,remoteUnknownRedispatched=False,
+        receiverOriginalReservedReadAndClosedReceipt=True,receiverControllerBackupAuthorizationInThisNativeRun=False,
         testedNativeSourceSha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (native/'kura_key_service.py',native/'kura_key_service_lifecycle.py',native/'kura_key_recovery.py')},
         testedInputClassSha256={str(p.relative_to(classes)):hashlib.sha256(p.read_bytes()).hexdigest() for p in classes.rglob('*.class') if any(n in p.name for n in ('GatewayKeySenderAdmission','GatewayKeySenderNamespace','GatewayKeyRootTransport','GatewayKeyClient','GatewayKeyWorkflowAdmission','GatewayKeyNoDispatchJournal','GwtGatewayKeyAdmission'))})
     print(json.dumps(result))
