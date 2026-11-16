@@ -40,9 +40,9 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
         return Path.of(directory).toRealPath();
     }
-    protected GatewayKeyJournal journal() throws Exception { return new GatewayKeyJournal(dataDirectory().resolve("gateway-key-operations")); }
-    protected GatewayKeyWorkflowAdmission admission() throws Exception {
-        return new GatewayKeyWorkflowAdmission(dataDirectory(),this::original,
+    protected GatewayKeyJournal journal(Path directory) throws Exception { return new GatewayKeyJournal(directory.resolve("gateway-key-operations")); }
+    protected GatewayKeyWorkflowAdmission admission(Path directory) throws Exception {
+        return new GatewayKeyWorkflowAdmission(directory,this::original,
                 request -> new GatewayKeyGenerationClient().call(request),request -> new GatewayKeyHandoffClient().call(request));
     }
     protected String operator() throws GwtKuraException {
@@ -84,19 +84,29 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
     }
     @Override public GwtGatewayKeyResult getOperation(GwtXSRFToken token, String operationId) throws GwtKuraException {
         authorize(token); id(operationId);
-        try { return journal().original(operationId, this::original); }
+        try {
+            Path directory=dataDirectory();
+            GatewayKeyWorkflowAdmission.NotDispatched receipt=admission(directory).originalReceipt(GatewayKeyWorkflowAdmission.Kind.LEGACY,operationId,null);
+            return receipt==null?journal(directory).original(operationId,this::original):receipt.legacyResult();
+        }
         catch (Exception failure) { return GatewayKeyJournal.unknown(operationId, null); }
     }
     @Override public List<GwtGatewayKeyResult> listOperations(GwtXSRFToken token) throws GwtKuraException {
         authorize(token);
-        try { return journal().list(); }
+        try {
+            Path directory=dataDirectory(); List<GwtGatewayKeyResult> rows=new java.util.ArrayList<>(journal(directory).list());
+            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.LEGACY,null)) { rows.add(receipt.legacyResult()); }
+            return rows;
+        }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
     }
     private GwtGatewayKeyResult submit(JsonObject request, String id, String action, String user, String backupHash, String expectedHash) {
-        try { return admission().submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,
-                () -> journal().submit(id, action, user, backupHash, expectedHash, () -> call(request), this::original)); }
+        try {
+            Path directory=dataDirectory(); return admission(directory).submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,request,user,
+                () -> journal(directory).submit(id, action, user, backupHash, expectedHash, () -> call(request), this::original));
+        } catch (GatewayKeyWorkflowAdmission.NotDispatched denied) { return denied.legacyResult(); }
         catch (Exception failure) { return GatewayKeyJournal.unknown(id, action); }
-        finally { request.remove("passphrase"); }
+        finally { request.remove("passphrase"); request.remove("backup"); }
     }
     private GwtGatewayKeyResult original(String id) throws Exception {
         JsonObject request = GatewayKeyProtocol.request("operation-read"); request.addProperty("operationId", id); return call(request);

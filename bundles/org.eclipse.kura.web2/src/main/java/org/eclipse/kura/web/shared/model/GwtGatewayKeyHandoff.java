@@ -8,6 +8,8 @@ import java.io.Serializable;
  * Never persist it in the UI, logs, URLs or the sender journal.
  */
 public class GwtGatewayKeyHandoff implements Serializable {
+    /** Exact missing-original reply only; absence by itself never authorizes a write. */
+    public boolean originalNotRecorded;
     private static final long serialVersionUID = 1L;
     public String state;
     public String scope;

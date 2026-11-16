@@ -102,8 +102,58 @@ try {
     await page.getByRole('button', {name:'Query my original workflow',exact:true}).click();
     await expect(page.getByRole('status')).toContainText(mode.includes('erase') ? 'original outcome is uncertain' : 'Prepared only');
     await expect(page.getByRole('button', {name:'Prepare new key set',exact:true})).toBeDisabled();
+    await expect(page.getByRole('button', {name:'Create a new request for the unsent step',exact:true})).toHaveCount(0);
     assert.equal((await metrics(page)).writes,1); assert.equal(await page.evaluate(key => localStorage.getItem(key),STORAGE),before);
     await context.close(); cases.push(mode.includes('erase') ? 'missing Root original after response loss stays query-only across reload' : 'lost response recovers only the original prepared result across reload');
+  }
+  for (const step of ['preparationId','verificationId','handoffId']) {
+    const {context,page}=await open(); let raw;
+    const mode=async value=>page.evaluate(value=>fetch('/fixture/mode',{method:'POST',body:value}),value);
+    const replace=page.getByRole('button',{name:'Create a new request for the unsent step',exact:true});
+    if(step==='preparationId') { await mode('block'); await prepare(page); }
+    else {
+      await prepare(page); raw=await downloaded(page); await upload(page,raw);
+      if(step==='verificationId') { await mode('block'); await page.getByRole('button',{name:'Verify uploaded backup',exact:true}).click(); }
+      else {
+        await verified(page); await page.getByRole('button',{name:'Review publication readiness',exact:true}).click();
+        await expect(page.getByRole('button',{name:'Issue fixed handoff credential',exact:true})).toBeEnabled();
+        await page.getByRole('checkbox').check(); await mode('block'); await page.getByRole('button',{name:'Issue fixed handoff credential',exact:true}).click();
+      }
+    }
+    await expect(page.getByRole('status')).toContainText('original step was not sent'); await expect(replace).toBeEnabled();
+    const original=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE), before=await metrics(page);
+    await page.reload();await page.getByRole('button',{name:'Query my original workflow',exact:true}).click();await expect(replace).toBeEnabled();
+    await expect(replace).toHaveAttribute('type','button');
+    const help=await replace.getAttribute('aria-describedby'); await expect(page.locator(`[id="${help}"]`)).toContainText('will not be sent until you submit');
+    await replace.focus(); await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText('A new request is ready'); await expect(replace).toHaveCount(0);
+    const next=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE);
+    assert.notEqual(next[step],original[step]);assert.equal(next.closedAttempts.length,1); assert.equal(next.closedAttempts[0].step,step);
+    for(const name of ['preparationId','verificationId','handoffId','publicationId','startOperationId']) { assert.equal(next.closedAttempts[0][name],original[name]); }
+    assert.equal((await metrics(page)).writes,before.writes);assert.equal((await metrics(page)).issued,before.issued);
+    assert.ok(!JSON.stringify(next).includes(PASS)&&!JSON.stringify(next).includes('encrypted')&&!JSON.stringify(next).includes('KURA-HANDOFF-1'));
+    if(step==='preparationId') { await expect(page.getByRole('button',{name:'Read current key fingerprints',exact:true})).toBeFocused(); }
+    else if(step==='verificationId') { await expect(page.locator('input[type=file]')).toBeFocused(); assert.equal(next.preparationId,original.preparationId); }
+    else { await expect(page.getByRole('button',{name:'Review publication readiness',exact:true})).toBeFocused();assert.equal(next.publicationId,original.publicationId);assert.equal(next.startOperationId,original.startOperationId); }
+    await mode('unblock');
+    if(step==='preparationId') { await prepare(page); await downloaded(page); }
+    else if(step==='verificationId') { await upload(page,raw);await verified(page); }
+    else {
+      await page.getByRole('button',{name:'Review publication readiness',exact:true}).click();await expect(page.getByRole('button',{name:'Issue fixed handoff credential',exact:true})).toBeEnabled();
+      await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Issue fixed handoff credential',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Read my original handoff credential',exact:true})).toBeEnabled();
+    }
+    assert.equal((await metrics(page)).writes,before.writes+(step==='handoffId'?0:1));assert.equal((await metrics(page)).issued,before.issued+(step==='handoffId'?1:0));
+    await context.close();cases.push(`${step}: original no-dispatch receipt across reload, explicit new intent, original ID history and keyboard focus; no automatic writer`);
+  }
+  {
+    const {context,page}=await open();await page.evaluate(()=>fetch('/fixture/mode',{method:'POST',body:'block'}));await prepare(page);
+    const replace=page.getByRole('button',{name:'Create a new request for the unsent step',exact:true});await expect(replace).toBeEnabled();
+    const before=await page.evaluate(key=>localStorage.getItem(key),STORAGE);
+    await page.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException('fixture quota','QuotaExceededError');};});
+    await replace.click();await expect(page.getByRole('status')).toContainText('workflow record changed or cannot be saved');
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),STORAGE),before);assert.equal((await metrics(page)).writes,0);assert.equal((await metrics(page)).issued,0);
+    await context.close();cases.push('storage failure while replacing an unsent step preserves its original identifiers and never writes');
   }
   {
     const {context,page} = await open(); await source(page); await passwords(page);

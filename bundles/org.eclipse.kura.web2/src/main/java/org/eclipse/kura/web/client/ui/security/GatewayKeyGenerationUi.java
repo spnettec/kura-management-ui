@@ -29,13 +29,13 @@ public final class GatewayKeyGenerationUi extends Composite {
             prepare = button(M.gatewayGenerationPrepare()), download = button(M.gatewayKeyDownload()),
             verify = button(M.gatewayGenerationVerify()), planButton = button(M.gatewayGenerationPlan()),
             issue = button(M.gatewayGenerationIssue()), credential = button(M.gatewayGenerationCredential()),
-            copy = button(M.gatewayGenerationCopy()), forget = button(M.gatewayGenerationForget());
+            copy = button(M.gatewayGenerationCopy()), forget = button(M.gatewayGenerationForget()), replace = button(M.gatewayGenerationReplaceUnsent());
     private final PasswordTextBox password = new PasswordTextBox(), confirmation = new PasswordTextBox(), uploadPassword = new PasswordTextBox(), bearer = new PasswordTextBox();
     private final FileUpload upload = new FileUpload();
     private final CheckBox consent = new CheckBox(M.gatewayGenerationConsent());
-    private final Label status = new Label(), sourceText = new Label();
+    private final Label status = new Label(), sourceText = new Label(), replaceHelp = new Label(M.gatewayGenerationUnsentHelp());
     private final Anchor handoffLink = new Anchor(M.gatewayGenerationOpen());
-    private final HTMLPanel progress = new HTMLPanel("progress", ""), details = new HTMLPanel("dl", "");
+    private final HTMLPanel progress = new HTMLPanel("progress", ""), details = new HTMLPanel("dl", ""), closedHistory = new HTMLPanel("ol", "");
     private GwtGatewayKeyGeneration source, prepared, verified, plan;
     private GwtGatewayKeyHandoff grant;
     private JSONObject workflow;
@@ -65,14 +65,16 @@ public final class GatewayKeyGenerationUi extends Composite {
         bearer.setReadOnly(true); bearer.getElement().removeAttribute("required"); bearer.getElement().removeAttribute("minlength");
         panel.add(copy); panel.add(forget); panel.add(new Label(M.gatewayGenerationOpenHelp())); panel.add(handoffLink); panel.add(query);
         handoffLink.setTarget("_blank"); handoffLink.getElement().setAttribute("rel", "noopener noreferrer"); handoffLink.setVisible(false);
-        panel.add(progress); panel.add(status);
-        HTMLPanel disclosure = new HTMLPanel("details", ""); disclosure.add(text("summary", M.gatewayGenerationIds())); disclosure.add(details); panel.add(disclosure);
+        panel.add(progress); panel.add(status); panel.add(replaceHelp); panel.add(replace);
+        String helpId=HTMLPanel.createUniqueId(); replaceHelp.getElement().setId(helpId); replace.getElement().setAttribute("aria-describedby",helpId);
+        HTMLPanel disclosure = new HTMLPanel("details", ""); disclosure.add(text("summary", M.gatewayGenerationIds())); disclosure.add(details); disclosure.add(closedHistory); panel.add(disclosure);
         status.getElement().setAttribute("role", "status"); status.getElement().setAttribute("aria-atomic", "true");
         progress.getElement().setAttribute("aria-label", M.gatewayKeyHandoffLoading());
         details.getElement().getStyle().setProperty("overflowWrap", "anywhere"); sourceText.getElement().getStyle().setProperty("overflowWrap", "anywhere");
         prepare.getElement().setAttribute("type", "submit"); verify.getElement().setAttribute("type", "submit"); issue.getElement().setAttribute("type", "submit");
         sourceButton.addClickHandler(event -> readSource()); query.addClickHandler(event -> query()); planButton.addClickHandler(event -> readPlan());
         credential.addClickHandler(event -> credential()); copy.addClickHandler(event -> copy()); forget.addClickHandler(event -> clearSecrets());
+        replace.addClickHandler(event -> replaceUnsent());
         download.addClickHandler(event -> { if (prepared != null && prepared.backupJson != null && !EncryptedGatewayKeyFiles.download(prepared.backupJson, prepared.operationId)) { status.setText(M.gatewayGenerationUnavailable()); } });
         upload.addChangeHandler(event -> upload()); initWidget(panel); render();
     }
@@ -109,19 +111,53 @@ public final class GatewayKeyGenerationUi extends Composite {
                 && id("startOperationId").equals(value.startOperationId) && prepared.ringSha256.equals(value.ringSha256)
                 && GatewayKeyInputs.digest(value.cohortSha256);
     }
+    private static boolean notDispatched(String state,String source,String error) {
+        return "NOT_DISPATCHED".equals(state) && "SERVER_NO_DISPATCH".equals(source) && "ADMISSION_BLOCKED".equals(error);
+    }
+    private boolean unsent(GwtGatewayKeyGeneration value,String step,String action) {
+        if (workflow==null || value==null || !id(step).equals(value.operationId) || !action.equals(value.action)
+                || !notDispatched(value.state,value.resultSource,value.error)) { return false; }
+        if ("preparationId".equals(step)) { return id("preparationId").equals(value.operationId)
+                && text(workflow,"sourceKeySha256").equals(value.sourceKeySha256)
+                && java.util.Objects.equals(workflow.get("sourceRingSha256").isNull()!=null?null:text(workflow,"sourceRingSha256"),value.sourceRingSha256); }
+        return prepared() && id("preparationId").equals(value.preparationId) && prepared.ringSha256.equals(value.ringSha256) && prepared.backupSha256.equals(value.backupSha256);
+    }
+    private String unsentStep() {
+        if (workflow==null) { return null; }
+        if (sent("issuanceSent")) {
+            return verified() && grant!=null && notDispatched(grant.state,grant.resultSource,grant.error)
+                    && "ORIGINAL_AUTHORIZATION_ONLY".equals(grant.scope) && !grant.startupAuthorized && grant.token==null
+                    && id("handoffId").equals(grant.handoffId) && id("preparationId").equals(grant.preparationId)
+                    && id("verificationId").equals(grant.verificationId) && id("publicationId").equals(grant.publicationId)
+                    && id("startOperationId").equals(grant.startOperationId) && prepared.ringSha256.equals(grant.ringSha256)
+                    && GatewayKeyInputs.digest(grant.cohortSha256)?"handoffId":null;
+        }
+        if (sent("verificationSent")) { return unsent(verified,"verificationId","generation-backup-verify")?"verificationId":null; }
+        return sent("preparationSent") && unsent(prepared,"preparationId","generation-prepare")?"preparationId":null;
+    }
+    private String generationMessage(String success) { return unsentStep()!=null?M.gatewayGenerationUnsent():success; }
     private void render() {
         boolean ready = ready(), writable = ready && !fault && release == null;
         sourceButton.setEnabled(ready); query.setEnabled(ready && workflow != null);
-        prepare.setEnabled(writable && workflow == null && source != null && "SOURCE_RECORDED".equals(source.state));
+        prepare.setEnabled(writable && !sent("preparationSent") && source != null && "SOURCE_RECORDED".equals(source.state));
         download.setEnabled(ready && prepared() && prepared.backupJson != null);
         verify.setEnabled(writable && prepared() && !sent("verificationSent")); planButton.setEnabled(ready && verified());
         issue.setEnabled(writable && planned() && !sent("issuanceSent"));
         credential.setEnabled(ready && signed(grant)); copy.setEnabled(ready && !bearer.getText().isEmpty());
+        replace.setVisible(unsentStep()!=null); replaceHelp.setVisible(unsentStep()!=null); replace.setEnabled(writable && unsentStep()!=null);
         for (Widget input : new Widget[] {password, confirmation, uploadPassword, upload, consent}) {
             if (input instanceof HasEnabled) { ((HasEnabled)input).setEnabled(busy == false && fault == false); }
         }
-        progress.setVisible(busy); details.clear();
+        progress.setVisible(busy); details.clear(); closedHistory.clear();
         if (workflow != null) { for (String name : IDS) { details.add(text("dt", name)); details.add(text("dd", id(name))); } }
+        if (workflow!=null && workflow.get("closedAttempts")!=null) {
+            JSONArray attempts=workflow.get("closedAttempts").isArray();
+            for (int i=0;i<attempts.size();i++) {
+                JSONObject prior=attempts.get(i).isObject(); HTMLPanel item=new HTMLPanel("li",""), ids=new HTMLPanel("dl","");
+                item.add(text("p",M.gatewayGenerationClosedUnsent()+" "+text(prior,"step")));
+                for (String name:IDS) { ids.add(text("dt",name)); ids.add(text("dd",text(prior,name))); } item.add(ids); closedHistory.add(item);
+            }
+        }
     }
     private int begin() { int generation = ++epoch; busy = true; status.setText(""); render(); return generation; }
     private void finish(int generation, String message) {
@@ -148,20 +184,20 @@ public final class GatewayKeyGenerationUi extends Composite {
         }));
     }
     private void prepare() {
-        if (!ready() || fault || workflow != null || source == null) { return; }
+        if (!ready() || fault || sent("preparationSent") || source == null) { return; }
         String pass = password.getText();
         if (!GatewayKeyInputs.password(pass)) { invalid(password, M.gatewayGenerationPasswordMismatch()); return; }
         if (!pass.equals(confirmation.getText())) { invalid(confirmation, M.gatewayGenerationPasswordMismatch()); return; }
         int generation = begin(); password.setText(""); confirmation.setText("");
         token(generation, token -> lock(generation, () -> {
-            JSONObject value = new JSONObject(); value.put("schema", new JSONString(STORAGE));
-            for (String name : IDS) { value.put(name, new JSONString(newId())); }
+            JSONObject value = workflow==null?new JSONObject():parse(stored); value.put("schema", new JSONString(STORAGE));
+            if (workflow==null) { for (String name : IDS) { value.put(name, new JSONString(newId())); } }
             value.put("sourceKeySha256", new JSONString(source.sourceKeySha256));
             value.put("sourceRingSha256", source.sourceRingSha256 == null ? JSONNull.getInstance() : new JSONString(source.sourceRingSha256));
             value.put("preparationSent", JSONBoolean.getInstance(true)); value.put("verificationSent", JSONBoolean.getInstance(false)); value.put("issuanceSent", JSONBoolean.getInstance(false));
             persist(value);
             service.prepareGeneration(token, id("preparationId"), source.sourceKeySha256, source.sourceRingSha256, pass, result(generation, valueResult -> {
-                prepared = valueResult; return prepared() ? M.gatewayGenerationPrepared() : M.gatewayGenerationUnknown();
+                prepared = valueResult; return generationMessage(prepared() ? M.gatewayGenerationPrepared() : M.gatewayGenerationUnknown());
             }));
         }));
     }
@@ -190,7 +226,7 @@ public final class GatewayKeyGenerationUi extends Composite {
         token(generation, token -> lock(generation, () -> {
             JSONObject value = parse(stored); value.put("verificationSent", JSONBoolean.getInstance(true)); persist(value);
             service.verifyGenerationBackup(token, id("verificationId"), id("preparationId"), prepared.ringSha256, backup, pass,
-                    result(generation, valueResult -> { verified = valueResult; return verified() ? M.gatewayGenerationVerified() : M.gatewayGenerationUnknown(); }));
+                    result(generation, valueResult -> { verified = valueResult; return generationMessage(verified() ? M.gatewayGenerationVerified() : M.gatewayGenerationUnknown()); }));
         }));
     }
     private void readPlan() {
@@ -210,7 +246,7 @@ public final class GatewayKeyGenerationUi extends Composite {
                 @Override public void onFailure(Throwable failure) { finish(generation, M.gatewayGenerationUnknown()); }
                 @Override public void onSuccess(GwtGatewayKeyHandoff value) {
                     if (value != null) { value.token = null; } if (live(generation)) { grant = value; }
-                    finish(generation, live(generation) && signed(value) ? M.gatewayGenerationIssued() : M.gatewayGenerationUnknown());
+                    finish(generation, live(generation)?generationMessage(signed(value) ? M.gatewayGenerationIssued() : M.gatewayGenerationUnknown()):"");
                 }
             });
         }));
@@ -221,23 +257,67 @@ public final class GatewayKeyGenerationUi extends Composite {
             @Override public void onFailure(Throwable failure) { finish(generation, M.gatewayGenerationUnknown()); }
             @Override public void onSuccess(GwtGatewayKeyGeneration p) {
                 if (!live(generation)) { finish(generation, ""); return; } prepared = p;
-                if (!sent("verificationSent")) { finish(generation, prepared() ? M.gatewayGenerationPrepared() : M.gatewayGenerationUnknown()); return; }
+                if (!sent("verificationSent")) { finish(generation, generationMessage(prepared() ? M.gatewayGenerationPrepared() : M.gatewayGenerationUnknown())); return; }
                 service.getGenerationOperation(token, id("verificationId"), new AsyncCallback<GwtGatewayKeyGeneration>() {
                     @Override public void onFailure(Throwable failure) { finish(generation, M.gatewayGenerationUnknown()); }
                     @Override public void onSuccess(GwtGatewayKeyGeneration v) {
                         if (!live(generation)) { finish(generation, ""); return; } verified = v;
-                        if (!sent("issuanceSent")) { finish(generation, verified() ? M.gatewayGenerationVerified() : M.gatewayGenerationUnknown()); return; }
+                        if (!sent("issuanceSent")) { finish(generation, generationMessage(verified() ? M.gatewayGenerationVerified() : M.gatewayGenerationUnknown())); return; }
                         service.getHandoff(token, id("handoffId"), new AsyncCallback<GwtGatewayKeyHandoff>() {
                             @Override public void onFailure(Throwable failure) { finish(generation, M.gatewayGenerationUnknown()); }
                             @Override public void onSuccess(GwtGatewayKeyHandoff h) {
                                 if (h != null) { h.token = null; } if (live(generation)) { grant = h; }
-                                finish(generation, live(generation) && signed(h) ? M.gatewayGenerationIssued() : M.gatewayGenerationUnknown());
+                                finish(generation, live(generation)?generationMessage(signed(h) ? M.gatewayGenerationIssued() : M.gatewayGenerationUnknown()):"");
                             }
                         });
                     }
                 });
             }
         }));
+    }
+    /** Only an original immutable no-dispatch receipt permits a new, explicitly submitted attempt. */
+    private void replaceUnsent() {
+        final String step=unsentStep(); if (!ready() || fault || step==null) { return; }
+        int generation=begin();
+        token(generation,token->lock(generation,()->{
+            if ("handoffId".equals(step)) {
+                service.getHandoff(token,id(step),new AsyncCallback<GwtGatewayKeyHandoff>() {
+                    @Override public void onFailure(Throwable failure) { finish(generation,M.gatewayGenerationUnknown()); }
+                    @Override public void onSuccess(GwtGatewayKeyHandoff value) {
+                        if (value!=null) { value.token=null; } if (live(generation)) { grant=value; closeUnsent(generation,step); } else { finish(generation,""); }
+                    }
+                });
+            } else {
+                service.getGenerationOperation(token,id(step),new AsyncCallback<GwtGatewayKeyGeneration>() {
+                    @Override public void onFailure(Throwable failure) { finish(generation,M.gatewayGenerationUnknown()); }
+                    @Override public void onSuccess(GwtGatewayKeyGeneration value) {
+                        if (live(generation)) { if ("preparationId".equals(step)) { prepared=value; } else { verified=value; } closeUnsent(generation,step); }
+                        else { finish(generation,""); }
+                    }
+                });
+            }
+        }));
+    }
+    private void closeUnsent(int generation,String step) {
+        if (!step.equals(unsentStep())) { finish(generation,M.gatewayGenerationUnknown()); return; }
+        try {
+            JSONObject next=parse(stored), closed=new JSONObject();
+            JSONArray attempts=next.get("closedAttempts")==null?new JSONArray():next.get("closedAttempts").isArray();
+            if (attempts.size()>=32) { throw new IllegalStateException(); }
+            closed.put("step",new JSONString(step)); for (String name:IDS) { closed.put(name,new JSONString(id(name))); } attempts.set(attempts.size(),closed); next.put("closedAttempts",attempts);
+            if ("preparationId".equals(step)) {
+                for (String name:IDS) { next.put(name,new JSONString(newId())); } next.put("preparationSent",JSONBoolean.getInstance(false));
+            } else { next.put(step,new JSONString(newId())); }
+            if (!"handoffId".equals(step)) { next.put("verificationSent",JSONBoolean.getInstance(false)); }
+            next.put("issuanceSent",JSONBoolean.getInstance(false)); persist(next);
+            if ("preparationId".equals(step)) { source=null; prepared=null; sourceText.setText(""); }
+            if (!"handoffId".equals(step)) { verified=null; rawUpload=""; upload.getElement().setPropertyString("value",""); }
+            plan=null; grant=null; consent.setValue(false); clearSecrets(); finish(generation,M.gatewayGenerationNewUnsent());
+            // The helper button disappears. Move focus to the next explicit action, without submitting it.
+            if ("preparationId".equals(step)) { sourceButton.setFocus(true); }
+            else if ("verificationId".equals(step)) { upload.getElement().focus(); }
+            else { planButton.setFocus(true); }
+        } catch (Exception failure) { fault=true; finish(generation,M.gatewayGenerationStorageFault()); }
     }
     private void credential() {
         if (!ready() || workflow == null) { return; } bearer.setText(""); int generation = begin();
@@ -272,15 +352,24 @@ public final class GatewayKeyGenerationUi extends Composite {
         storage().setItem(STORAGE, raw); if (!raw.equals(storage().getItem(STORAGE))) { throw new IllegalStateException(); } stored = raw; workflow = value;
     }
     private static JSONObject parse(String raw) {
-        if (raw == null || raw.length() > 2048) { throw new IllegalArgumentException(); }
+        if (raw == null || raw.length() > 16384) { throw new IllegalArgumentException(); }
         JSONObject value = JSONParser.parseStrict(raw).isObject();
-        if (value == null || value.size() != 11 || !STORAGE.equals(text(value, "schema"))) { throw new IllegalArgumentException(); }
+        if (value == null || (value.size()!=11 && !(value.size()==12 && value.get("closedAttempts")!=null)) || !STORAGE.equals(text(value, "schema"))) { throw new IllegalArgumentException(); }
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (String name : IDS) { String id = text(value, name); if (!GatewayKeyInputs.id(id) || !seen.add(id)) { throw new IllegalArgumentException(); } }
         if (!GatewayKeyInputs.digest(text(value, "sourceKeySha256"))) { throw new IllegalArgumentException(); }
         JSONValue ring = value.get("sourceRingSha256"); if (ring == null || (ring.isNull() == null && !GatewayKeyInputs.digest(text(value, "sourceRingSha256")))) { throw new IllegalArgumentException(); }
         for (String name : new String[] {"preparationSent", "verificationSent", "issuanceSent"}) { if (value.get(name) == null || value.get(name).isBoolean() == null) { throw new IllegalArgumentException(); } }
-        if (!value.get("preparationSent").isBoolean().booleanValue() || (value.get("issuanceSent").isBoolean().booleanValue() && !value.get("verificationSent").isBoolean().booleanValue())) { throw new IllegalArgumentException(); }
+        if ((!value.get("preparationSent").isBoolean().booleanValue() && (value.get("verificationSent").isBoolean().booleanValue() || value.get("issuanceSent").isBoolean().booleanValue()))
+                || (value.get("issuanceSent").isBoolean().booleanValue() && !value.get("verificationSent").isBoolean().booleanValue())) { throw new IllegalArgumentException(); }
+        if (value.get("closedAttempts")!=null) {
+            JSONArray attempts=value.get("closedAttempts").isArray(); if (attempts==null || attempts.size()>32) { throw new IllegalArgumentException(); }
+            for (int i=0;i<attempts.size();i++) {
+                JSONObject closed=attempts.get(i).isObject(); if (closed==null || closed.size()!=6 || !java.util.Set.of("preparationId","verificationId","handoffId").contains(text(closed,"step"))) { throw new IllegalArgumentException(); }
+                java.util.Set<String> ids=new java.util.HashSet<>();
+                for (String name:IDS) { String id=text(closed,name); if (!GatewayKeyInputs.id(id) || !ids.add(id)) { throw new IllegalArgumentException(); } }
+            }
+        }
         return value;
     }
     private String id(String name) { return text(workflow, name); }

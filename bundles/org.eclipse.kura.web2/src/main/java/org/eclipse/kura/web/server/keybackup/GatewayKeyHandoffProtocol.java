@@ -68,7 +68,7 @@ public final class GatewayKeyHandoffProtocol {
         if ("NOT_RECORDED".equals(state)) {
             GatewayKeyProtocol.keys(value, "schema", "handoffId", "state", "scope");
             // Missing authority is not permission to send the original create again.
-            return result;
+            result.originalNotRecorded=true; return result;
         }
         if (!"GRANT_RECORDED".equals(state)) { throw invalid(); }
         boolean withToken = !"generation-handoff-read".equals(text(request, "action"));

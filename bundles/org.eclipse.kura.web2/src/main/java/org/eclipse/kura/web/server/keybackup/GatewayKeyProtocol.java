@@ -109,7 +109,7 @@ public final class GatewayKeyProtocol {
         }
         String state = string(value, "state");
         if ("operation-read".equals(action) && "NOT_FOUND".equals(state)) {
-            keys(value, "schema", "state"); result.state = "UNKNOWN"; result.error = "NOT_FOUND"; return result;
+            keys(value, "schema", "state"); result.state = "UNKNOWN"; result.error = "NOT_FOUND"; result.originalNotRecorded=true; return result;
         }
         if ("UNKNOWN".equals(state)) {
             keys(value, "schema", "operationId", "state");

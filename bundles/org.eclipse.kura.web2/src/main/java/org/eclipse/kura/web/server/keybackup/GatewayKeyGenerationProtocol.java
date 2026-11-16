@@ -96,7 +96,7 @@ public final class GatewayKeyGenerationProtocol {
         }
         String state = text(v, "state");
         if ("operation-read".equals(action) && "NOT_FOUND".equals(state)) {
-            keys(v, "schema", "state"); result.error = "NOT_FOUND"; return result;
+            keys(v, "schema", "state"); result.error = "NOT_FOUND"; result.originalNotRecorded=true; return result;
         }
         if (!operation.equals(text(v, "operationId"))) { throw invalid(); }
         if ("UNKNOWN".equals(state)) { keys(v, "schema", "operationId", "state"); return result; }

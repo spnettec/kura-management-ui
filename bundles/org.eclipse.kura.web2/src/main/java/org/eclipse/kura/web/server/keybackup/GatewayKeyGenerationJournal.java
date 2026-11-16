@@ -132,7 +132,7 @@ public final class GatewayKeyGenerationJournal {
         if (intent.has("preparationId")) { result.preparationId = text(intent, "preparationId"); }
         return result;
     }
-    private static void validateIntent(JsonObject value) {
+    static void validateIntent(JsonObject value) {
         String action = text(value, "action");
         if (!value.has("schema") || !value.get("schema").isJsonPrimitive() || !value.getAsJsonPrimitive("schema").isNumber()
                 || !"1".equals(value.get("schema").getAsString())) { throw new IllegalArgumentException(); }

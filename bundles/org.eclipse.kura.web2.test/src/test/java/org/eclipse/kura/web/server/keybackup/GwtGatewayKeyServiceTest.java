@@ -31,7 +31,7 @@ class GwtGatewayKeyServiceTest {
         @Override protected Path dataDirectory() throws Exception { return temporary.toRealPath(); }
         @Override protected void requireAdmin() { roles.incrementAndGet(); if (!admin) { throw new SecurityException(); } }
         @Override protected String operator() { return "authenticated-admin"; }
-        @Override protected GatewayKeyJournal journal() throws Exception { journals.incrementAndGet(); return new GatewayKeyJournal(temporary.toRealPath().resolve("gateway-key-operations")); }
+        @Override protected GatewayKeyJournal journal(Path directory) throws Exception { journals.incrementAndGet(); return new GatewayKeyJournal(temporary.toRealPath().resolve("gateway-key-operations")); }
         @Override protected GwtGatewayKeyResult call(JsonObject request) throws Exception {
             clients.incrementAndGet(); GatewayKeyProtocol.validateRequest(request); String action = request.get("action").getAsString();
             if (action.equals("status")) {
@@ -110,5 +110,19 @@ class GwtGatewayKeyServiceTest {
         String second = GatewayKeyProtocolTest.id(); var blocked = servlet.createBackup(null,second,GatewayKeyProtocolTest.PASSWORD);
         assertEquals("REJECTED",blocked.state); assertEquals("SERVER_PREFLIGHT",blocked.resultSource); assertEquals(first,blocked.blockingOperationId);
         assertEquals("REJECTED",servlet.getOperation(null,second).state); assertEquals(1,servlet.writes.get());
+    }
+    @Test void crossSenderDenialCanBeReadAndListedButNeverReachesTheLegacyWriter() throws Exception {
+        var generation=new GatewayKeyGenerationJournalTest.Root();generation.lose=true;generation.absent=true;
+        new GatewayKeyGenerationJournal(temporary.resolve("gateway-key-generations")).submit(GatewayKeyGenerationProtocolTest.prepare(),"other-admin",generation);
+        Servlet servlet=new Servlet() {
+            @Override protected GatewayKeyWorkflowAdmission admission(Path directory) {
+                return new GatewayKeyWorkflowAdmission(directory,id->call(GatewayKeyProtocolTest.original(id)),generation,r->null);
+            }
+        };
+        String id=GatewayKeyProtocolTest.id();var result=servlet.createBackup(null,id,GatewayKeyProtocolTest.PASSWORD);
+        assertEquals("NOT_DISPATCHED",result.state);assertEquals("SERVER_NO_DISPATCH",result.resultSource);assertEquals(0,servlet.journals.get());
+        assertEquals("NOT_DISPATCHED",servlet.getOperation(null,id).state);assertEquals("NOT_DISPATCHED",servlet.createBackup(null,id,GatewayKeyProtocolTest.PASSWORD).state);
+        assertEquals("NOT_DISPATCHED",servlet.listOperations(null).stream().filter(row->id.equals(row.operationId)).findFirst().orElseThrow().state);
+        assertEquals(0,servlet.writes.get());
     }
 }

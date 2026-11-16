@@ -30,7 +30,7 @@ class GwtGatewayKeyHandoffServiceTest {
         }
         @Override protected void requireAdmin() { roles.incrementAndGet(); if (!admin) { throw new SecurityException(); } }
         @Override protected String operator() { operators.incrementAndGet(); return user; }
-        @Override protected GatewayKeyHandoffJournal journal() throws Exception { journals.incrementAndGet(); return new GatewayKeyHandoffJournal(temporary.toRealPath().resolve("gateway-key-handoffs")); }
+        @Override protected GatewayKeyHandoffJournal journal(Path directory) throws Exception { journals.incrementAndGet(); return new GatewayKeyHandoffJournal(temporary.toRealPath().resolve("gateway-key-handoffs")); }
         @Override protected GwtGatewayKeyHandoff call(JsonObject request) throws Exception {
             clients.incrementAndGet(); GatewayKeyHandoffProtocol.validate(request);
             if (request.get("action").getAsString().equals("generation-handoff-create")) {

@@ -21,6 +21,8 @@ public class GwtGatewayKeyResult implements Serializable {
     public boolean sameDeviceKey;
     public boolean restoreAllowed;
     public boolean keyChanged;
+    /** Exact missing-original reply only; absence by itself never authorizes a write. */
+    public boolean originalNotRecorded;
 
     public GwtGatewayKeyResult() {
     }

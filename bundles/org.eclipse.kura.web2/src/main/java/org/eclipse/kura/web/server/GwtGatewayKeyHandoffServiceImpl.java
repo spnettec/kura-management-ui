@@ -42,17 +42,17 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
     protected boolean isSecureChannel() { return getThreadLocalRequest() != null && getThreadLocalRequest().isSecure(); }
     protected GwtGatewayKeyHandoff call(JsonObject request) throws Exception { return new GatewayKeyHandoffClient().call(request); }
     protected GwtGatewayKeyGeneration callGeneration(JsonObject request) throws Exception { return new GatewayKeyGenerationClient().call(request); }
-    protected GatewayKeyGenerationJournal generationJournal() throws Exception {
-        return new GatewayKeyGenerationJournal(dataDirectory().resolve("gateway-key-generations"));
+    protected GatewayKeyGenerationJournal generationJournal(Path directory) throws Exception {
+        return new GatewayKeyGenerationJournal(directory.resolve("gateway-key-generations"));
     }
     protected Path dataDirectory() throws Exception {
         String directory = ServiceLocator.getInstance().getService(SystemService.class).getKuraDataDirectory();
         if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
         return Path.of(directory).toRealPath();
     }
-    protected GatewayKeyHandoffJournal journal() throws Exception { return new GatewayKeyHandoffJournal(dataDirectory().resolve("gateway-key-handoffs")); }
-    protected GatewayKeyWorkflowAdmission admission() throws Exception {
-        return new GatewayKeyWorkflowAdmission(dataDirectory(), id -> {
+    protected GatewayKeyHandoffJournal journal(Path directory) throws Exception { return new GatewayKeyHandoffJournal(directory.resolve("gateway-key-handoffs")); }
+    protected GatewayKeyWorkflowAdmission admission(Path directory) throws Exception {
+        return new GatewayKeyWorkflowAdmission(directory, id -> {
             JsonObject request = GatewayKeyProtocol.request("operation-read"); request.addProperty("operationId",id); return new GatewayKeyClient().call(request);
         },this::callGeneration,this::call);
     }
@@ -88,23 +88,33 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
     }
     @Override public GwtGatewayKeyGeneration getGenerationOperation(GwtXSRFToken token, String id) throws GwtKuraException {
         authorize(token); id(id); String user = operator();
-        try { return generationJournal().original(id, user, this::callGeneration); }
+        try {
+            Path directory=dataDirectory(); GatewayKeyWorkflowAdmission.NotDispatched receipt=admission(directory).originalReceipt(GatewayKeyWorkflowAdmission.Kind.GENERATION,id,user);
+            return receipt==null?generationJournal(directory).original(id,user,this::callGeneration):receipt.generationResult();
+        }
         catch (Exception failure) { return generationUnknown(id, "operation-read"); }
     }
     @Override public List<GwtGatewayKeyGeneration> listGenerationOperations(GwtXSRFToken token) throws GwtKuraException {
         authorize(token); String user = operator();
-        try { return generationJournal().list(user); }
+        try {
+            Path directory=dataDirectory(); List<GwtGatewayKeyGeneration> rows=new java.util.ArrayList<>(generationJournal(directory).list(user));
+            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.GENERATION,user)) { rows.add(receipt.generationResult()); }
+            return rows;
+        }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
     }
     @Override public GwtGatewayKeyGeneration getPublicationPlan(GwtXSRFToken token, String preparation, String verification,
             String ring) throws GwtKuraException {
         authorize(token); id(preparation); id(verification); String user = operator();
         if (!GatewayKeyInputs.digest(ring) || preparation.equals(verification)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
-        try { return generationJournal().plan(preparation, verification, ring, user, this::callGeneration); }
+        try { return generationJournal(dataDirectory()).plan(preparation, verification, ring, user, this::callGeneration); }
         catch (Exception failure) { return generationUnknown(null, "generation-publication-plan"); }
     }
     private GwtGatewayKeyGeneration submitGeneration(JsonObject request, String id, String user) {
-        try { return admission().submit(GatewayKeyWorkflowAdmission.Kind.GENERATION,id,() -> generationJournal().submit(request,user,this::callGeneration)); }
+        try {
+            Path directory=dataDirectory(); return admission(directory).submit(GatewayKeyWorkflowAdmission.Kind.GENERATION,id,request,user,
+                    () -> generationJournal(directory).submit(request,user,this::callGeneration));
+        } catch (GatewayKeyWorkflowAdmission.NotDispatched denied) { return denied.generationResult(); }
         catch (Exception failure) { return generationUnknown(id, request.get("action").getAsString()); }
         finally { request.remove("passphrase"); request.remove("backup"); }
     }
@@ -126,22 +136,35 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
         try { request = GatewayKeyHandoffProtocol.create(input, user); }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
         final JsonObject bound = request;
-        try { return admission().submit(GatewayKeyWorkflowAdmission.Kind.HANDOFF,input.handoffId,() -> journal().submit(bound,this::call)); }
+        try {
+            Path directory=dataDirectory(); return admission(directory).submit(GatewayKeyWorkflowAdmission.Kind.HANDOFF,input.handoffId,bound,user,
+                    () -> journal(directory).submit(bound,this::call));
+        } catch (GatewayKeyWorkflowAdmission.NotDispatched denied) { return denied.handoffResult(); }
         catch (Exception failure) { return unknown(input.handoffId); }
     }
     @Override public GwtGatewayKeyHandoff getHandoff(GwtXSRFToken token, String id) throws GwtKuraException {
         authorize(token); id(id);
-        try { return journal().original(id, this::call); }
+        try {
+            Path directory=dataDirectory(); GatewayKeyWorkflowAdmission.NotDispatched receipt=admission(directory).originalReceipt(GatewayKeyWorkflowAdmission.Kind.HANDOFF,id,null);
+            return receipt==null?journal(directory).original(id,this::call):receipt.handoffResult();
+        }
         catch (Exception failure) { return unknown(id); }
     }
     @Override public GwtGatewayKeyHandoff getHandoffToken(GwtXSRFToken token, String id) throws GwtKuraException {
         authorize(token); id(id); String user = operator();
-        try { return journal().token(id, user, this::call); }
+        try {
+            Path directory=dataDirectory(); GatewayKeyWorkflowAdmission.NotDispatched receipt=admission(directory).originalReceipt(GatewayKeyWorkflowAdmission.Kind.HANDOFF,id,user);
+            return receipt==null?journal(directory).token(id,user,this::call):receipt.handoffResult();
+        }
         catch (Exception failure) { return unknown(id); }
     }
     @Override public List<GwtGatewayKeyHandoff> listHandoffs(GwtXSRFToken token) throws GwtKuraException {
         authorize(token);
-        try { return journal().list(); }
+        try {
+            Path directory=dataDirectory(); List<GwtGatewayKeyHandoff> rows=new java.util.ArrayList<>(journal(directory).list());
+            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.HANDOFF,null)) { rows.add(receipt.handoffResult()); }
+            return rows;
+        }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
     }
     private static void id(String value) throws GwtKuraException {

@@ -27,7 +27,7 @@ class GwtGatewayKeyGenerationServiceTest {
         @Override protected void requireAdmin() { if (!admin) { throw new SecurityException(); } }
         @Override protected boolean isSecureChannel() { return secure; }
         @Override protected String operator() { operators++; return user; }
-        @Override protected GatewayKeyGenerationJournal generationJournal() throws Exception {
+        @Override protected GatewayKeyGenerationJournal generationJournal(Path directory) throws Exception {
             journals++; return new GatewayKeyGenerationJournal(temporary.toRealPath().resolve("gateway-key-generations"));
         }
         @Override protected GwtGatewayKeyGeneration callGeneration(JsonObject request) throws Exception {

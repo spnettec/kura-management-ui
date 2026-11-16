@@ -28,7 +28,8 @@ public final class GenerationUiFixtureServer {
         final String session = UUID.randomUUID().toString();
         final Path directory;
         final GatewayKeyGenerationJournalTest.Root root = new GatewayKeyGenerationJournalTest.Root();
-        JsonObject handoff; int issued; boolean losePrepare, erasePrepare;
+        JsonObject handoff; int issued; boolean losePrepare, erasePrepare, blocked;
+        String blockingId;
         Fixture() throws Exception { directory = state.resolve(session); Files.createDirectory(directory); }
         @Override public void checkXSRFToken(GwtXSRFToken token) throws GwtKuraException {
             if (token == null || !session.equals(token.getToken())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
@@ -37,8 +38,19 @@ public final class GenerationUiFixtureServer {
         @Override protected void requireAdmin() { }
         @Override protected boolean isSecureChannel() { return true; }
         @Override protected String operator() { return USER; }
-        @Override protected GatewayKeyGenerationJournal generationJournal() { return new GatewayKeyGenerationJournal(directory.resolve("gateway-key-generations")); }
-        @Override protected GatewayKeyHandoffJournal journal() { return new GatewayKeyHandoffJournal(directory.resolve("gateway-key-handoffs")); }
+        @Override protected GatewayKeyGenerationJournal generationJournal(Path directory) { return new GatewayKeyGenerationJournal(directory.resolve("gateway-key-generations")); }
+        @Override protected GatewayKeyHandoffJournal journal(Path directory) { return new GatewayKeyHandoffJournal(directory.resolve("gateway-key-handoffs")); }
+        @Override protected GatewayKeyWorkflowAdmission admission(Path directory) {
+            return new GatewayKeyWorkflowAdmission(directory,id->id.equals(blockingId) && !blocked?GatewayKeyJournalTest.success(id):GatewayKeyJournalTest.absent(id),this::callGeneration,this::call);
+        }
+        synchronized void block(boolean value) throws Exception {
+            if (value && blockingId==null) {
+                blockingId=UUID.randomUUID().toString();
+                new GatewayKeyJournal(directory.resolve("gateway-key-operations")).submit(blockingId,"backup-create","other-admin",null,null,()->{throw new IOException("synthetic lost prior result");},GatewayKeyJournalTest::absent);
+            }
+            // Test-only Root original becomes available; no production writer is invoked.
+            blocked=value;
+        }
         @Override protected synchronized GwtGatewayKeyGeneration callGeneration(JsonObject request) throws Exception {
             String action = request.get("action").getAsString();
             if (action.equals("core-validation-info")) {
@@ -56,6 +68,10 @@ public final class GenerationUiFixtureServer {
         }
         @Override protected synchronized GwtGatewayKeyHandoff call(JsonObject request) throws Exception {
             GatewayKeyHandoffProtocol.validate(request);
+            if (handoff==null && !request.get("action").getAsString().equals("generation-handoff-create")) {
+                JsonObject v=new JsonObject();v.addProperty("schema",1);v.addProperty("handoffId",request.get("handoffId").getAsString());
+                v.addProperty("state","NOT_RECORDED");v.addProperty("scope","ORIGINAL_AUTHORIZATION_ONLY");return GatewayKeyHandoffProtocol.project(request,bytes(v));
+            }
             if (request.get("action").getAsString().equals("generation-handoff-create")) { issued++; handoff = request.deepCopy(); }
             return GatewayKeyHandoffProtocolTest.reply(handoff, request);
         }
@@ -86,7 +102,9 @@ public final class GenerationUiFixtureServer {
             }
             if (path.equals("/fixture/mode") && exchange.getRequestMethod().equals("POST")) {
                 String mode = new String(exchange.getRequestBody().readNBytes(128), StandardCharsets.UTF_8);
-                fixture.losePrepare = mode.contains("lose"); fixture.erasePrepare = mode.contains("erase"); respond(exchange, 200, "text/plain", new byte[0]); return;
+                fixture.losePrepare = mode.contains("lose"); fixture.erasePrepare = mode.contains("erase");
+                if (mode.equals("block") || mode.equals("unblock")) { fixture.block(mode.equals("block")); }
+                respond(exchange, 200, "text/plain", new byte[0]); return;
             }
             if (exchange.getRequestMethod().equals("POST") && (path.endsWith("/gatewayKeyHandoff") || path.endsWith("/xsrf"))) {
                 String raw = new String(exchange.getRequestBody().readNBytes(131073), StandardCharsets.UTF_8);
