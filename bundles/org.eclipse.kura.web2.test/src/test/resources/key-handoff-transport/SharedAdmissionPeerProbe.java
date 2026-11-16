@@ -6,7 +6,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import com.google.gson.JsonObject;
@@ -25,14 +24,14 @@ public final class SharedAdmissionPeerProbe {
         GatewayKeySenderAdmission sender=new GatewayKeySenderAdmission(data);
         sender.submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,original,"synthetic-admin",()->{
             require(!Files.exists(data.resolve("gateway-key-operations")));
-            JsonObject intent=GatewayKeyGenerationProtocol.strict(Files.readAllBytes(data.resolve("gateway-key-admissions").resolve(id).resolve("intent.json")));
-            JsonObject namespace=GatewayKeyGenerationProtocol.strict(Files.readAllBytes(data.resolve("gateway-key-admissions").resolve(id).resolve("namespace.json")));
+            var row=sender.list("synthetic-admin").get(0);require("RESERVED".equals(row.state) && row.closeAllowed && id.equals(row.operationId));
             System.out.println("CORE_RESERVED");System.out.flush();require("CLOSE".equals(commands.readLine()));
-            JsonObject close=GatewayKeyProtocol.request("sender-admission-close");close.add("admissionId",intent.get("admissionId"));
-            close.addProperty("source","gwt");close.add("namespaceSha256",namespace.get("namespaceSha256"));
-            byte[] encoded=close.toString().getBytes(StandardCharsets.UTF_8),reply=null;
-            try { reply=new GatewayKeyRootTransport().exchange(encoded);require("NOT_ADMITTED".equals(GatewayKeyGenerationProtocol.strict(reply).get("state").getAsString())); }
-            finally { Arrays.fill(encoded,(byte)0);if(reply!=null) { Arrays.fill(reply,(byte)0); } }
+            GatewayKeyWorkflowAdmission gate=new GatewayKeyWorkflowAdmission(data,identity->{
+                JsonObject read=GatewayKeyProtocol.request("operation-read");read.addProperty("operationId",identity);return new GatewayKeyClient().call(read);
+            },request->null,request->null,sender);
+            gate.closeSenderAdmission(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,"synthetic-admin");
+            require("NOT_DISPATCHED".equals(gate.originalReceipt(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,"synthetic-admin").legacyResult().state));
+            require(!gate.senderAdmissions("synthetic-admin").get(0).closeAllowed);
             return null;
         });
         System.out.println("CORE_CLOSED");System.out.flush();require("TRY".equals(commands.readLine()));

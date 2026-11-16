@@ -7,6 +7,7 @@ import org.eclipse.kura.web.server.RequiredPermissions;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.KuraPermission;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import com.google.gwt.user.client.rpc.RemoteService;
 import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
@@ -23,4 +24,7 @@ public interface GwtGatewayKeyService extends RemoteService {
             String expectedKeySha256) throws GwtKuraException;
     GwtGatewayKeyResult getOperation(GwtXSRFToken token, String operationId) throws GwtKuraException;
     List<GwtGatewayKeyResult> listOperations(GwtXSRFToken token) throws GwtKuraException;
+    List<GwtGatewayKeyAdmission> listAdmissions(GwtXSRFToken token) throws GwtKuraException;
+    @Audit(componentName = "UI Gateway Key", description = "Close an original key reservation without dispatch")
+    void closeAdmission(GwtXSRFToken token, String kind, String operationId) throws GwtKuraException;
 }

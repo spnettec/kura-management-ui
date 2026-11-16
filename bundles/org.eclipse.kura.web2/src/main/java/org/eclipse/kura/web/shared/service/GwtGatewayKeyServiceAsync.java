@@ -3,6 +3,7 @@ package org.eclipse.kura.web.shared.service;
 
 import java.util.List;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 
@@ -14,4 +15,6 @@ public interface GwtGatewayKeyServiceAsync {
             String expectedKeySha256, AsyncCallback<GwtGatewayKeyResult> callback);
     void getOperation(GwtXSRFToken token, String operationId, AsyncCallback<GwtGatewayKeyResult> callback);
     void listOperations(GwtXSRFToken token, AsyncCallback<List<GwtGatewayKeyResult>> callback);
+    void listAdmissions(GwtXSRFToken token, AsyncCallback<List<GwtGatewayKeyAdmission>> callback);
+    void closeAdmission(GwtXSRFToken token, String kind, String operationId, AsyncCallback<Void> callback);
 }

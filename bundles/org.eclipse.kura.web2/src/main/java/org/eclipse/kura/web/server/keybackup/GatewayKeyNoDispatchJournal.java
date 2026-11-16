@@ -45,7 +45,7 @@ final class GatewayKeyNoDispatchJournal {
     private static String id(GatewayKeyWorkflowAdmission.Kind kind, JsonObject value) {
         return text(value,kind == GatewayKeyWorkflowAdmission.Kind.HANDOFF ? "handoffId" : "operationId");
     }
-    private static void validate(GatewayKeyWorkflowAdmission.Kind kind, JsonObject value) {
+    static void validate(GatewayKeyWorkflowAdmission.Kind kind, JsonObject value) {
         String user=text(value,"operator");
         if (user.isBlank() || user.getBytes(StandardCharsets.UTF_8).length>128 || user.chars().anyMatch(Character::isISOControl)) { throw new IllegalArgumentException(); }
         GatewayKeyProtocol.id(id(kind,value));

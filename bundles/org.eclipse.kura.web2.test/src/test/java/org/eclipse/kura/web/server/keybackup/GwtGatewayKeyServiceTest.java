@@ -52,7 +52,7 @@ class GwtGatewayKeyServiceTest {
     }
     @Test void everyRpcChecksXsrfAndAdminBeforeJournalClientOrOperatorAccess() throws Exception {
         String id = GatewayKeyProtocolTest.id(); String backup = GatewayKeyProtocolTest.backup(id).toString();
-        for (int operation = 0; operation < 6; operation++) {
+        for (int operation = 0; operation < 8; operation++) {
             final int selected = operation;
             for (boolean denyToken : new boolean[] {true, false}) {
                 Servlet servlet = new Servlet(); servlet.token = !denyToken; servlet.admin = denyToken;
@@ -63,7 +63,9 @@ class GwtGatewayKeyServiceTest {
                         case 2: servlet.createBackup(null, id, GatewayKeyProtocolTest.PASSWORD); break;
                         case 3: servlet.restoreBackup(null, id, backup, GatewayKeyProtocolTest.PASSWORD, GatewayKeyProtocolTest.HASH); break;
                         case 4: servlet.getOperation(null, id); break;
-                        default: servlet.listOperations(null); break;
+                        case 5: servlet.listOperations(null); break;
+                        case 6: servlet.listAdmissions(null); break;
+                        default: servlet.closeAdmission(null,"LEGACY",id); break;
                     }
                 });
                 assertEquals(0, servlet.clients.get()); assertEquals(0, servlet.journals.get());
@@ -78,7 +80,7 @@ class GwtGatewayKeyServiceTest {
     }
     @Test void plainHttpCannotReadOrWriteAnyKeyRpcBeforeJournalOrRootAccess() throws Exception {
         String id = GatewayKeyProtocolTest.id(), backup = GatewayKeyProtocolTest.backup(id).toString();
-        for (int operation = 0; operation < 6; operation++) {
+        for (int operation = 0; operation < 8; operation++) {
             final int selected = operation; Servlet servlet = new Servlet(); servlet.secure = false;
             assertThrows(GwtKuraException.class,() -> {
                 switch (selected) {
@@ -87,7 +89,9 @@ class GwtGatewayKeyServiceTest {
                     case 2: servlet.createBackup(null,id,GatewayKeyProtocolTest.PASSWORD); break;
                     case 3: servlet.restoreBackup(null,id,backup,GatewayKeyProtocolTest.PASSWORD,GatewayKeyProtocolTest.HASH); break;
                     case 4: servlet.getOperation(null,id); break;
-                    default: servlet.listOperations(null); break;
+                    case 5: servlet.listOperations(null); break;
+                    case 6: servlet.listAdmissions(null); break;
+                    default: servlet.closeAdmission(null,"LEGACY",id); break;
                 }
             });
             assertEquals(0,servlet.clients.get()); assertEquals(0,servlet.journals.get());
@@ -100,6 +104,8 @@ class GwtGatewayKeyServiceTest {
         assertThrows(GwtKuraException.class, () -> servlet.createBackup(null, id, "short"));
         assertThrows(GwtKuraException.class, () -> servlet.inspectBackup(null, "{}{}", GatewayKeyProtocolTest.PASSWORD));
         assertThrows(GwtKuraException.class, () -> servlet.restoreBackup(null, id, "{}", GatewayKeyProtocolTest.PASSWORD, "bad"));
+        assertThrows(GwtKuraException.class, () -> servlet.closeAdmission(null,"../kind",id));
+        assertThrows(GwtKuraException.class, () -> servlet.closeAdmission(null,"LEGACY","../key"));
         assertEquals(0, servlet.clients.get()); assertEquals(0, servlet.journals.get());
     }
     @Test void lostWriteResponseUsesOriginalReadAndDuplicateNeverWritesAgain() throws Exception {

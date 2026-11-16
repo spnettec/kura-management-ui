@@ -121,6 +121,28 @@ public final class GatewayKeyWorkflowAdmission {
     public NotDispatched originalReceipt(Kind kind,String id,String operator) throws Exception {
         GatewayKeyProtocol.id(id); return locked(() -> receiptLocked(kind,id,operator));
     }
+    public List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> senderAdmissions(String operator) throws Exception {
+        if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
+        return locked(()->{
+            List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> rows=this.sender.list(operator);
+            for(var row:rows) {
+                try { requireNoOwningIntent(row.operationId);if(receiptLocked(Kind.valueOf(row.kind),row.operationId,operator)!=null) { row.closeAllowed=false; } }
+                catch(Exception failure) { row.closeAllowed=false; }
+            }
+            return rows;
+        });
+    }
+    public void closeSenderAdmission(Kind kind,String id,String operator) throws Exception {
+        if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
+        locked(()->{
+            requireNoOwningIntent(id);requireMissingOriginal(kind,id);
+            JsonObject metadata=this.sender.close(kind,id,operator);
+            NotDispatched previous=receiptLocked(kind,id,operator);
+            if(previous==null) { new GatewayKeyNoDispatchJournal(this.data.toRealPath()).record(kind,id,metadata); }
+            else if(!previous.request.equals(metadata)) { throw new IOException("CONFLICT"); }
+            return null;
+        });
+    }
     public List<NotDispatched> receipts(Kind kind,String operator) throws Exception {
         return locked(() -> {
             List<NotDispatched> result=new ArrayList<>();

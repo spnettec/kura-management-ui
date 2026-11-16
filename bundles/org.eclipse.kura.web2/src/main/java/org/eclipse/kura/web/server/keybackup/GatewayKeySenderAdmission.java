@@ -12,11 +12,14 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.stream.Stream;
 import com.google.gson.JsonObject;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
 
 /** A local admission attempt is consumed before any reservation RPC; a key intent follows Root reservation. */
 public final class GatewayKeySenderAdmission {
@@ -36,6 +39,75 @@ public final class GatewayKeySenderAdmission {
         this.data=data;this.root=data.resolve("gateway-key-admissions");this.endpoint=endpoint;this.namespace=namespace;
     }
     static boolean active() { return CURRENT.get()!=null; }
+
+    private static final class Attempt {
+        final GatewayKeyWorkflowAdmission.Kind kind; final String id, admission; final JsonObject metadata, namespace;
+        Attempt(GatewayKeyWorkflowAdmission.Kind kind,String id,String admission,JsonObject metadata,JsonObject namespace) {
+            this.kind=kind;this.id=id;this.admission=admission;this.metadata=metadata;this.namespace=namespace;
+        }
+    }
+    private Attempt attempt(String id) throws Exception {
+        GatewayKeyProtocol.id(id);directory(this.root);Path slot=this.root.resolve(id);directory(slot);
+        Set<String> names;
+        try(Stream<Path> files=Files.list(slot)) { names=files.map(p->p.getFileName().toString()).collect(java.util.stream.Collectors.toSet()); }
+        if(!names.equals(Set.of("intent.json","complete")) && !names.equals(Set.of("intent.json","complete","namespace.json"))) { throw new IOException("UNSAFE_JOURNAL"); }
+        byte[] raw=read(slot.resolve("intent.json"),12288);
+        if(!new String(read(slot.resolve("complete"),65),StandardCharsets.US_ASCII).equals(GatewayKeyJournal.hash(raw)+"\n")) { throw new IOException("UNSAFE_JOURNAL"); }
+        JsonObject value=GatewayKeyGenerationProtocol.strict(raw);
+        GatewayKeyProtocol.keys(value,"schema","purpose","admissionId","kind","nativeOperationId","request");
+        if(!value.get("schema").isJsonPrimitive() || !value.getAsJsonPrimitive("schema").isNumber() || !"1".equals(value.get("schema").getAsString())
+                || !"yofc.kura.sender-attempt.v1".equals(text(value,"purpose")) || !id.equals(text(value,"nativeOperationId"))) { throw new IOException("UNSAFE_JOURNAL"); }
+        String admission=text(value,"admissionId");GatewayKeyProtocol.id(admission);
+        GatewayKeyWorkflowAdmission.Kind kind=GatewayKeyWorkflowAdmission.Kind.valueOf(text(value,"kind"));
+        JsonObject metadata=GatewayKeyGenerationProtocol.object(value,"request");GatewayKeyNoDispatchJournal.validate(kind,metadata);
+        if(!id.equals(text(metadata,kind==GatewayKeyWorkflowAdmission.Kind.HANDOFF?"handoffId":"operationId"))) { throw new IOException("CONFLICT"); }
+        JsonObject binding=null;
+        if(names.contains("namespace.json")) {
+            binding=GatewayKeyGenerationProtocol.strict(read(slot.resolve("namespace.json"),4096));GatewayKeyProtocol.keys(binding,"schema","namespaceSha256");
+            if(!binding.get("schema").isJsonPrimitive() || !binding.getAsJsonPrimitive("schema").isNumber() || !"1".equals(binding.get("schema").getAsString())) { throw new IOException("UNSAFE_JOURNAL"); }
+            GatewayKeyProtocol.hash(text(binding,"namespaceSha256"));
+        }
+        return new Attempt(kind,id,admission,metadata,binding);
+    }
+    private GwtGatewayKeyAdmission inspect(Attempt value,boolean close) throws Exception {
+        GwtGatewayKeyAdmission result=new GwtGatewayKeyAdmission();result.kind=value.kind.name();result.operationId=value.id;result.state="UNKNOWN";
+        if(value.namespace==null) { if(close) { throw new IOException("ADMISSION_PENDING"); }return result; }
+        JsonObject original=GatewayKeyProtocol.request("operation-read");original.addProperty("operationId",value.id);
+        try {
+            if(!Files.exists(this.data.resolve("gateway-key-namespace.json"),LinkOption.NOFOLLOW_LINKS)) { throw new IOException("CONFLICT"); }
+            return this.namespace.call(original,()->{
+                JsonObject request=GatewayKeyProtocol.request(close?"sender-admission-close":"sender-admission-read");
+                request.addProperty("admissionId",value.admission);request.addProperty("source","gwt");request.add("namespaceSha256",value.namespace.get("namespaceSha256"));
+                JsonObject response=exchange(request);
+                GatewayKeyProtocol.keys(response,"schema","admissionId","state","source","namespaceSha256","nativeOperationId","nativeAction","newlyReserved");
+                if(!response.get("schema").isJsonPrimitive() || !response.getAsJsonPrimitive("schema").isNumber() || !"1".equals(response.get("schema").getAsString())
+                        || !value.admission.equals(text(response,"admissionId")) || !"gwt".equals(text(response,"source"))
+                        || !value.id.equals(text(response,"nativeOperationId")) || !text(value.metadata,"action").equals(text(response,"nativeAction"))
+                        || !value.namespace.get("namespaceSha256").equals(response.get("namespaceSha256"))
+                        || !response.get("newlyReserved").isJsonPrimitive() || !response.getAsJsonPrimitive("newlyReserved").isBoolean()
+                        || response.get("newlyReserved").getAsBoolean()) { throw new IOException("ADMISSION_PENDING"); }
+                String phase=text(response,"state");
+                if(!Set.of("RESERVED","INTAKE","TERMINAL","NOT_ADMITTED").contains(phase) || close && !"NOT_ADMITTED".equals(phase)) { throw new IOException("ADMISSION_PENDING"); }
+                result.state="INTAKE".equals(phase)?"UNKNOWN":phase;
+                result.closeAllowed="RESERVED".equals(phase) || "NOT_ADMITTED".equals(phase);return result;
+            });
+        } catch(Exception failure) { if(close) { throw failure; }return result; }
+    }
+    public List<GwtGatewayKeyAdmission> list(String operator) throws Exception {
+        List<GwtGatewayKeyAdmission> result=new ArrayList<>();if(!Files.exists(this.root,LinkOption.NOFOLLOW_LINKS)) { return result; }
+        directory(this.root);List<Path> paths;
+        try(Stream<Path> files=Files.list(this.root)) { paths=files.sorted().collect(java.util.stream.Collectors.toList()); }
+        if(paths.size()>256) { throw new IOException("CAPACITY"); }
+        for(Path path:paths) { Attempt value=attempt(path.getFileName().toString());if(operator.equals(text(value.metadata,"operator"))) { result.add(inspect(value,false)); } }
+        return result;
+    }
+    JsonObject close(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator) throws Exception {
+        Attempt value=attempt(id);
+        if(value.kind!=kind || !operator.equals(text(value.metadata,"operator"))) { throw new IOException("FORBIDDEN"); }
+        if(!inspect(value,false).closeAllowed) { throw new IOException("ADMISSION_PENDING"); }
+        if(!"NOT_ADMITTED".equals(inspect(value,true).state)) { throw new IOException("ADMISSION_PENDING"); }
+        return value.metadata.deepCopy();
+    }
 
     public <T> T submit(GatewayKeyWorkflowAdmission.Kind kind,String id,JsonObject request,String user,Callable<T> callback) throws Exception {
         if (CURRENT.get()!=null) { throw new IOException("BUSY"); }

@@ -9,7 +9,6 @@ import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.KuraPermission;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import org.eclipse.kura.web.shared.service.GwtGatewayRecoveryService;
-import org.eclipse.kura.web.shared.service.GwtGatewayKeyService;
 import org.junit.jupiter.api.Test;
 
 class GwtGatewayRecoveryServiceTest {
@@ -33,7 +32,6 @@ class GwtGatewayRecoveryServiceTest {
         }
         assertArrayEquals(new String[] {KuraPermission.ADMIN}, GwtGatewayRecoveryService.class.getAnnotation(RequiredPermissions.class).value());
         assertEquals(1, GwtGatewayRecoveryService.class.getDeclaredMethods().length);
-        assertEquals(6, GwtGatewayKeyService.class.getDeclaredMethods().length);
     }
     @Test void publicReadHasNoKeyJournalOrWriteAndFailureIsSanitized() throws Exception {
         Servlet servlet = new Servlet(); assertEquals(GatewayRecoveryProtocolTest.info().toString(), servlet.getRecoveryInfo(null));

@@ -107,6 +107,18 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
     }
+    @Override public List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> listAdmissions(GwtXSRFToken token) throws GwtKuraException {
+        authorize(token);String user=operator();
+        try { Path directory=dataDirectory();return admission(directory).senderAdmissions(user); }
+        catch(Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
+    }
+    @Override public void closeAdmission(GwtXSRFToken token,String kind,String operationId) throws GwtKuraException {
+        authorize(token);id(operationId);String user=operator();GatewayKeyWorkflowAdmission.Kind type;
+        try { type=GatewayKeyWorkflowAdmission.Kind.valueOf(kind); }
+        catch(Exception invalid) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+        try { Path directory=dataDirectory();admission(directory).closeSenderAdmission(type,operationId,user); }
+        catch(Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
+    }
     private GwtGatewayKeyResult submit(JsonObject request, String id, String action, String user, String backupHash, String expectedHash) {
         try {
             Path directory=dataDirectory(); return admission(directory).submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,request,user,
