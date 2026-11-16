@@ -436,6 +436,20 @@
                 <artifactId>maven-antrun-plugin</artifactId>
                 <executions>
                     <execution>
+                        <id>discard-obsolete-generated-web-assets</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <!-- Compiler hashes change between revisions. Neither directory is runtime state. -->
+                                <delete dir="${project.build.directory}/gwt-webapp"/>
+                                <delete dir="${project.build.outputDirectory}/www"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <id>prepare-handwritten-manifest</id>
                         <phase>generate-resources</phase>
                     </execution>
