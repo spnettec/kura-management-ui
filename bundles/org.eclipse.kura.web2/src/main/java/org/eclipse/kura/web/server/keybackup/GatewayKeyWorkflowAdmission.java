@@ -180,8 +180,20 @@ public final class GatewayKeyWorkflowAdmission {
             NotDispatched receipt=receiptLocked(kind,id,operator);
             if(receipt==null || receipt.closed)throw new IOException("NOT_FOUND");
             requireNoOwningIntent(id);
+            if(Files.exists(this.data.resolve("gateway-key-admissions").resolve(id),LinkOption.NOFOLLOW_LINKS))
+                return new GatewayKeyPrivateArchive(this.data.toRealPath()).archive(GatewayKeyPrivateArchive.Kind.NOT_DISPATCHED,id,false);
             GatewayKeyNoDispatchJournal journal=new GatewayKeyNoDispatchJournal(this.data.toRealPath());
             return new GatewayKeyNoDispatchArchive(this.data.toRealPath()).archive(id,journal.original(id));
+        });
+    }
+    /** Existing ADMIN/XSRF admission belongs to the HTTP caller; all effects here are metadata only. */
+    public JsonObject archiveHistory(String kind,String id,String operator,boolean preview,boolean continueMetadata)throws Exception{
+        GatewayKeyProtocol.id(id);GatewayKeyPrivateArchive.Kind type=GatewayKeyPrivateArchive.Kind.valueOf(kind);
+        if(operator==null||operator.isBlank()||preview&&continueMetadata)throw new IllegalArgumentException();
+        return locked(()->{
+            GatewayKeyPrivateArchive history=new GatewayKeyPrivateArchive(this.data.toRealPath());
+            if(!operator.equals(GatewayKeyProtocol.string(history.metadata(type,id),"operator")))throw new IOException("FORBIDDEN");
+            return preview?history.preview(type,id):history.archive(type,id,continueMetadata);
         });
     }
     private NotDispatched receiptLocked(Kind kind,String id,String operator) throws Exception {

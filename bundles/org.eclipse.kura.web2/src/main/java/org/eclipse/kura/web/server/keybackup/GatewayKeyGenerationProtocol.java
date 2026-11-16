@@ -140,7 +140,8 @@ public final class GatewayKeyGenerationProtocol {
         GwtGatewayKeyGeneration r = new GwtGatewayKeyGeneration(); r.operationId = id; r.action = action;
         r.state = "UNKNOWN"; r.resultSource = "SENDER_INTENT"; r.error = error; return r;
     }
-    static String sha(JsonObject value) throws Exception { return GatewayKeyJournal.hash(canonical(value).toString().getBytes(StandardCharsets.UTF_8)); }
+    static String sha(JsonObject value) throws Exception { return sha((JsonElement)value); }
+    static String sha(JsonElement value) throws Exception { return GatewayKeyJournal.hash(canonical(value).toString().getBytes(StandardCharsets.UTF_8)); }
     private static JsonElement canonical(JsonElement value) {
         if (value.isJsonObject()) {
             JsonObject result = new JsonObject();
@@ -151,24 +152,31 @@ public final class GatewayKeyGenerationProtocol {
         return value;
     }
     static JsonObject strict(byte[] raw) throws Exception {
+        return strict(raw,4,8,16,64);
+    }
+    /** Archive metadata has up to 128 Root references and private relative-path hash keys. */
+    static JsonObject archiveMetadata(byte[] raw) throws Exception {
+        return strict(raw,8,128,32,128);
+    }
+    private static JsonObject strict(byte[] raw,int maxDepth,int maxArray,int maxFields,int maxKey) throws Exception {
         if (raw == null || raw.length == 0 || raw.length > 65536) { throw invalid(); }
         String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
         try (JsonReader reader = new JsonReader(new StringReader(text))) {
-            reader.setStrictness(Strictness.STRICT); JsonElement result = element(reader, 0);
+            reader.setStrictness(Strictness.STRICT); JsonElement result = element(reader,0,maxDepth,maxArray,maxFields,maxKey);
             if (!result.isJsonObject() || reader.peek() != JsonToken.END_DOCUMENT) { throw invalid(); } return result.getAsJsonObject();
         }
     }
-    private static JsonElement element(JsonReader r, int depth) throws Exception {
-        if (depth > 4) { throw invalid(); }
+    private static JsonElement element(JsonReader r,int depth,int maxDepth,int maxArray,int maxFields,int maxKey) throws Exception {
+        if (depth > maxDepth) { throw invalid(); }
         switch (r.peek()) {
             case BEGIN_OBJECT:
                 JsonObject object = new JsonObject(); r.beginObject();
-                while (r.hasNext()) { String key = r.nextName(); if (key.length() > 64 || object.size() >= 16 || object.has(key)) { throw invalid(); } object.add(key, element(r, depth + 1)); }
+                while (r.hasNext()) { String key = r.nextName(); if (key.length() > maxKey || object.size() >= maxFields || object.has(key)) { throw invalid(); } object.add(key,element(r,depth+1,maxDepth,maxArray,maxFields,maxKey)); }
                 r.endObject(); return object;
             case BEGIN_ARRAY:
                 JsonArray array = new JsonArray(); r.beginArray();
-                while (r.hasNext()) { if (array.size() >= 8) { throw invalid(); } array.add(element(r, depth + 1)); }
+                while (r.hasNext()) { if (array.size() >= maxArray) { throw invalid(); } array.add(element(r,depth+1,maxDepth,maxArray,maxFields,maxKey)); }
                 r.endArray(); return array;
             case STRING: return new com.google.gson.JsonPrimitive(r.nextString());
             case BOOLEAN: return new com.google.gson.JsonPrimitive(r.nextBoolean());

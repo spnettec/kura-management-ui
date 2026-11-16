@@ -34,9 +34,11 @@ public final class GatewayKeySenderAdmission {
     private final Path data, root;
     private final Endpoint endpoint;
     private final GatewayKeySenderNamespace namespace;
+    private final GatewayKeyPrivateArchive history;
     public GatewayKeySenderAdmission(Path data) { this(data,new GatewayKeyRootTransport()::exchange,new GatewayKeySenderNamespace(data)); }
     GatewayKeySenderAdmission(Path data,Endpoint endpoint,GatewayKeySenderNamespace namespace) {
         this.data=data;this.root=data.resolve("gateway-key-admissions");this.endpoint=endpoint;this.namespace=namespace;
+        this.history=new GatewayKeyPrivateArchive(data,endpoint::exchange);
     }
     static boolean active() { return CURRENT.get()!=null; }
 
@@ -98,7 +100,7 @@ public final class GatewayKeySenderAdmission {
         List<GwtGatewayKeyAdmission> result=new ArrayList<>();if(!Files.exists(this.root,LinkOption.NOFOLLOW_LINKS)) { return result; }
         directory(this.root);List<Path> paths;
         try(Stream<Path> files=Files.list(this.root)) { paths=files.sorted().collect(java.util.stream.Collectors.toList()); }
-        if(paths.size()>256) { throw new IOException("CAPACITY"); }
+        if(active(paths)>256) { throw new IOException("CAPACITY"); }
         for(Path path:paths) { Attempt value=attempt(path.getFileName().toString());if(operator==null || operator.equals(text(value.metadata,"operator"))) { result.add(inspect(value,false)); } }
         return result;
     }
@@ -119,7 +121,7 @@ public final class GatewayKeySenderAdmission {
         List<GwtGatewayKeyAdmission> rows=new ArrayList<>();
         try{directory(this.root);}catch(java.nio.file.NoSuchFileException absent){return rows;}
         List<Path> paths;try(Stream<Path> files=Files.list(this.root)){paths=files.sorted().collect(java.util.stream.Collectors.toList());}
-        if(paths.size()>256)throw new IOException("CAPACITY");
+        if(active(paths)>256)throw new IOException("CAPACITY");
         for(Path slot:paths){
             Attempt value=attempt(slot.getFileName().toString());
             if(operator!=null && !operator.equals(text(value.metadata,"operator")))continue;
@@ -173,7 +175,7 @@ public final class GatewayKeySenderAdmission {
             // Even a reservation with no response is query-only. Never create a later first writer.
             throw new IOException("ADMISSION_PENDING");
         }
-        try (Stream<Path> files=Files.list(this.root)) { if(files.count()>=256) { throw new IOException("CAPACITY"); } }
+        try (Stream<Path> files=Files.list(this.root)) { if(active(files.collect(java.util.stream.Collectors.toList()))>=256) { throw new IOException("CAPACITY"); } }
         Files.createDirectory(slot,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));sync(this.root);
         String admission=UUID.randomUUID().toString();JsonObject intent=new JsonObject();intent.addProperty("schema",1);
         intent.addProperty("purpose","yofc.kura.sender-attempt.v1");intent.addProperty("admissionId",admission);
@@ -242,4 +244,5 @@ public final class GatewayKeySenderAdmission {
     }
     private static void sync(Path path) throws IOException { try(FileChannel file=FileChannel.open(path,StandardOpenOption.READ)) { file.force(true); } }
     private static String text(JsonObject value,String key) { return GatewayKeyProtocol.string(value,key); }
+    private int active(List<Path> rows)throws Exception{int count=0;for(Path row:rows)if(!this.history.archived(GatewayKeyPrivateArchive.Kind.ADMISSION,row.getFileName().toString()))count++;return count;}
 }

@@ -36,9 +36,11 @@ public final class GatewayKeyJournal {
     private static final Set<String> FILES = Set.of("request.json", "request-complete", "submitted", "result.json", "result-complete");
     private final Path root;
     private final Boundary boundary;
+    private final GatewayKeyPrivateArchive history;
 
     public GatewayKeyJournal(Path root) { this(root, ignored -> {}); }
-    GatewayKeyJournal(Path root, Boundary boundary) { this.root = root.toAbsolutePath().normalize(); this.boundary = boundary; }
+    GatewayKeyJournal(Path root, Boundary boundary) { this(root,boundary,new GatewayKeyPrivateArchive(root.toAbsolutePath().normalize().getParent())); }
+    GatewayKeyJournal(Path root,Boundary boundary,GatewayKeyPrivateArchive history) { this.root=root.toAbsolutePath().normalize();this.boundary=boundary;this.history=history; }
 
     public GwtGatewayKeyResult submit(String id, String action, String operator, String backupSha256,
             String expectedKeySha256, Writer writer, OriginalReader reader) throws Exception {
@@ -49,7 +51,7 @@ public final class GatewayKeyJournal {
             // Even a torn prior request consumes its UUID forever. There is no resume path to writer.
             if (Files.exists(slot, LinkOption.NOFOLLOW_LINKS)) { return originalLocked(id, reader); }
             List<Path> previous = slots();
-            if (previous.size() >= LIMIT) { throw new IOException("CAPACITY"); }
+            if (active(previous) >= LIMIT) { throw new IOException("CAPACITY"); }
             Files.createDirectory(slot, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             sync(this.root); this.boundary.at("operation-created");
             byte[] bytes = request.toString().getBytes(StandardCharsets.UTF_8); String hash = hash(bytes);
@@ -58,6 +60,7 @@ public final class GatewayKeyJournal {
             for (Path old : previous) {
                 String originalId = old.getFileName().toString();
                   if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.LEGACY,originalId))continue;
+                if(this.history.archived(GatewayKeyPrivateArchive.Kind.LEGACY,originalId))continue;
                 if (!originalLocked(originalId, reader, true).isTerminal()) {
                     GwtGatewayKeyResult blocked = rejected(id, action, "SERVER_PREFLIGHT", "UNRESOLVED_OPERATION");
                     blocked.blockingOperationId = originalId; return finish(slot, hash, blocked);
@@ -121,6 +124,7 @@ public final class GatewayKeyJournal {
             for (Path slot : slots()) {
                   String id = slot.getFileName().toString();
                   if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.LEGACY,id))continue;
+                    if(this.history.archived(GatewayKeyPrivateArchive.Kind.LEGACY,id))continue;
                   GwtGatewayKeyResult current = originalLocked(id,reader,true);
                 if ("REJECTED".equals(current.state) && "SERVER_PREFLIGHT".equals(current.resultSource)) { continue; }
                 if (!"SUCCEEDED".equals(current.state) || !"ROOT_ORIGINAL".equals(current.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
@@ -147,6 +151,21 @@ public final class GatewayKeyJournal {
             if(!"yofc.kura.gateway-key.result.v1".equals(GatewayKeyProtocol.string(document,"schema"))
                     || !digest.equals(GatewayKeyProtocol.string(document,"requestSha256"))
                     || "SUCCEEDED".equals(decodeResult(document.getAsJsonObject("result"),original).state)) { throw new IOException("UNRESOLVED_OPERATION"); }
+        }
+        JsonObject metadata=original.deepCopy();metadata.remove("createdAtUnixMs");metadata.addProperty("schema",1);
+        GatewayKeyNoDispatchJournal.validate(GatewayKeyWorkflowAdmission.Kind.LEGACY,metadata);return metadata;
+    }
+    JsonObject archiveMetadata(String id) throws Exception {
+        Path slot=this.root.resolve(id);JsonObject original=request(slot,id);String digest=hash(read(slot.resolve("request.json"),4096));
+        if(Files.exists(slot.resolve("submitted"),LinkOption.NOFOLLOW_LINKS)
+                && !new String(read(slot.resolve("submitted"),65),StandardCharsets.US_ASCII).equals(digest+"\n"))throw new IOException("UNSAFE_JOURNAL");
+        if(Files.exists(slot.resolve("result.json"),LinkOption.NOFOLLOW_LINKS)||Files.exists(slot.resolve("result-complete"),LinkOption.NOFOLLOW_LINKS)){
+            byte[] raw=read(slot.resolve("result.json"),GatewayKeyProtocol.MAX_FRAME);
+            if(!new String(read(slot.resolve("result-complete"),65),StandardCharsets.US_ASCII).equals(hash(raw)+"\n"))throw new IOException("UNSAFE_JOURNAL");
+            JsonObject document=GatewayKeyGenerationProtocol.strict(raw);GatewayKeyProtocol.keys(document,"schema","requestSha256","result");
+            if(!"yofc.kura.gateway-key.result.v1".equals(GatewayKeyProtocol.string(document,"schema"))
+                    || !digest.equals(GatewayKeyProtocol.string(document,"requestSha256")))throw new IOException("UNSAFE_JOURNAL");
+            decodeResult(document.getAsJsonObject("result"),original);
         }
         JsonObject metadata=original.deepCopy();metadata.remove("createdAtUnixMs");metadata.addProperty("schema",1);
         GatewayKeyNoDispatchJournal.validate(GatewayKeyWorkflowAdmission.Kind.LEGACY,metadata);return metadata;
@@ -294,10 +313,11 @@ public final class GatewayKeyJournal {
         try (Stream<Path> files = Files.list(this.root)) {
             result = files.filter(path -> !".key.lock".equals(path.getFileName().toString())).sorted().collect(Collectors.toList());
         }
-        if (result.size() > LIMIT) { throw new IOException("CAPACITY"); }
+        if (active(result) > LIMIT) { throw new IOException("CAPACITY"); }
         for (Path slot : result) { GatewayKeyProtocol.id(slot.getFileName().toString()); directory(slot); }
         return result;
     }
+    private int active(List<Path> rows)throws Exception{int count=0;for(Path row:rows)if(!this.history.archived(GatewayKeyPrivateArchive.Kind.LEGACY,row.getFileName().toString()))count++;return count;}
     private <T> T locked(boolean create, Callable<T> action) throws Exception {
         Path key = this.root.getParent().toRealPath().resolve(this.root.getFileName());
         ReentrantLock local = LOCKS.computeIfAbsent(key, ignored -> new ReentrantLock());

@@ -32,9 +32,14 @@ public final class GatewayKeyGenerationJournal {
     @FunctionalInterface interface Boundary { void at(String point) throws Exception; }
     private final Path root;
     private final Boundary boundary;
+    private final GatewayKeyPrivateArchive history;
     public GatewayKeyGenerationJournal(Path root) { this(root, point -> {}); }
     GatewayKeyGenerationJournal(Path root, Boundary boundary) {
+        this(root,boundary,null);
+    }
+    GatewayKeyGenerationJournal(Path root,Boundary boundary,GatewayKeyPrivateArchive history) {
         if (!root.isAbsolute()) { throw new IllegalArgumentException(); } this.root = root.normalize(); this.boundary = boundary;
+        this.history=history==null?new GatewayKeyPrivateArchive(root.getParent()==null?root:root.getParent()):history;
     }
     public GwtGatewayKeyGeneration submit(JsonObject request, String user, Caller caller) throws Exception {
         GatewayKeyGenerationProtocol.validate(request); operator(user);
@@ -51,11 +56,12 @@ public final class GatewayKeyGenerationJournal {
                 if (!previous.equals(intent)) { throw new IOException("CONFLICT"); }
                 return original(previous, caller);
             }
-            List<JsonObject> prior = intents(); if (prior.size() >= LIMIT) { throw new IOException("CAPACITY"); }
+            List<JsonObject> prior = intents(); if (active(prior) >= LIMIT) { throw new IOException("CAPACITY"); }
             // A new ID cannot sidestep a lost prepare/verification response, even if Root reports absence.
             for (JsonObject previous : prior) {
                 if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.GENERATION,text(previous,"operationId")))continue;
-                if (!"SUCCEEDED".equals(original(previous, caller).state)) { throw new IOException("UNRESOLVED_OPERATION"); }
+                if (!this.history.archived(GatewayKeyPrivateArchive.Kind.GENERATION,text(previous,"operationId"))
+                        && !"SUCCEEDED".equals(original(previous, caller).state)) { throw new IOException("UNRESOLVED_OPERATION"); }
                 if ("generation-backup-verify".equals(action) && "generation-backup-verify".equals(text(previous, "action"))
                         && text(previous, "preparationId").equals(text(intent, "preparationId"))) { throw new IOException("ALREADY_VERIFIED"); }
             }
@@ -91,6 +97,7 @@ public final class GatewayKeyGenerationJournal {
         locked(() -> {
             for (JsonObject intent : intents()) {
                 if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.GENERATION,text(intent,"operationId")))continue;
+                  if(this.history.archived(GatewayKeyPrivateArchive.Kind.GENERATION,text(intent,"operationId")))continue;
                 GwtGatewayKeyGeneration result = original(intent,caller);
                 if (!"SUCCEEDED".equals(result.state) || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
             }
@@ -160,9 +167,10 @@ public final class GatewayKeyGenerationJournal {
     private List<JsonObject> intents() throws Exception {
         List<Path> paths;
         try (Stream<Path> files = Files.list(this.root)) { paths = files.filter(p -> !".generation.lock".equals(p.getFileName().toString())).sorted().collect(Collectors.toList()); }
-        if (paths.size() > LIMIT) { throw new IOException("CAPACITY"); }
-        List<JsonObject> result = new ArrayList<>(); for (Path path : paths) { result.add(load(path)); } return result;
+        List<JsonObject> result = new ArrayList<>(); for (Path path : paths) { result.add(load(path)); }
+        if(active(result)>LIMIT)throw new IOException("CAPACITY");return result;
     }
+    private int active(List<JsonObject> rows)throws Exception{int count=0;for(JsonObject row:rows)if(!this.history.archived(GatewayKeyPrivateArchive.Kind.GENERATION,text(row,"operationId")))count++;return count;}
     private JsonObject load(Path path) throws Exception {
         String name = path.getFileName().toString(); if (!name.endsWith(".json")) { throw new IOException("UNSAFE_JOURNAL"); }
         String id = name.substring(0, name.length() - 5); GatewayKeyGenerationProtocol.id(id);

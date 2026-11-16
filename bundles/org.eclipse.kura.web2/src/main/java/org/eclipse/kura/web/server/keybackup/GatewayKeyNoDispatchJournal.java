@@ -25,8 +25,10 @@ final class GatewayKeyNoDispatchJournal {
     private static final int LIMIT = 64;
     private final Path data, root;
     private final GatewayKeyNoDispatchArchive archive;
+    private final GatewayKeyPrivateArchive history;
     GatewayKeyNoDispatchJournal(Path data) { this(data,new GatewayKeyNoDispatchArchive(data)); }
-    GatewayKeyNoDispatchJournal(Path data,GatewayKeyNoDispatchArchive archive) { this.data=data;this.root=data.resolve("gateway-key-not-dispatched");this.archive=archive; }
+    GatewayKeyNoDispatchJournal(Path data,GatewayKeyNoDispatchArchive archive) { this(data,archive,new GatewayKeyPrivateArchive(data)); }
+    GatewayKeyNoDispatchJournal(Path data,GatewayKeyNoDispatchArchive archive,GatewayKeyPrivateArchive history) { this.data=data;this.root=data.resolve("gateway-key-not-dispatched");this.archive=archive;this.history=history; }
 
     static JsonObject metadata(GatewayKeyWorkflowAdmission.Kind kind, JsonObject request, String user) throws Exception {
         JsonObject result = request.deepCopy();
@@ -118,7 +120,8 @@ final class GatewayKeyNoDispatchJournal {
         if(read(id)==null)throw new IOException("NOT_FOUND");return readFile(this.root.resolve(id).resolve("receipt.json"),12288);
     }
     private int active(List<Path> slots) throws Exception {
-        int result=0;for(Path slot:slots){String id=slot.getFileName().toString();if(!this.archive.archived(id,readFile(slot.resolve("receipt.json"),12288)))result++;}return result;
+        int result=0;for(Path slot:slots){String id=slot.getFileName().toString();if(!this.archive.archived(id,readFile(slot.resolve("receipt.json"),12288))
+                && !this.history.archived(GatewayKeyPrivateArchive.Kind.NOT_DISPATCHED,id))result++;}return result;
     }
     private String attribute(String name) throws IOException { return Files.getAttribute(this.data,name,LinkOption.NOFOLLOW_LINKS).toString(); }
     private void directory(Path path) throws IOException {

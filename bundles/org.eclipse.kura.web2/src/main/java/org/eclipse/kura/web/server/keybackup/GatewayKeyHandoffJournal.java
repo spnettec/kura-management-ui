@@ -33,10 +33,15 @@ public final class GatewayKeyHandoffJournal {
     @FunctionalInterface interface Boundary { void at(String point) throws Exception; }
     private final Path root;
     private final Boundary boundary;
+    private final GatewayKeyPrivateArchive history;
     public GatewayKeyHandoffJournal(Path root) { this(root, point -> {}); }
     GatewayKeyHandoffJournal(Path root, Boundary boundary) {
+        this(root,boundary,null);
+    }
+    GatewayKeyHandoffJournal(Path root,Boundary boundary,GatewayKeyPrivateArchive history) {
         if (!root.isAbsolute()) { throw new IllegalArgumentException(); }
         this.root = root.normalize(); this.boundary = boundary;
+        this.history=history==null?new GatewayKeyPrivateArchive(root.getParent()==null?root:root.getParent()):history;
     }
 
     public GwtGatewayKeyHandoff submit(JsonObject request, Caller caller) throws Exception {
@@ -51,7 +56,7 @@ public final class GatewayKeyHandoffJournal {
                 return original(original, false, caller);
             }
             List<JsonObject> prior = intents();
-            if (prior.size() >= LIMIT) { throw new IOException("CAPACITY"); }
+            if (active(prior) >= LIMIT) { throw new IOException("CAPACITY"); }
             for (JsonObject previous : prior) {
                   if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.HANDOFF,text(previous,"handoffId"))){
                       Set<String> old=Set.of(text(previous,"handoffId"),text(previous,"preparationId"),text(previous,"verificationId"),text(previous,"publicationId"),text(previous,"startOperationId"));
@@ -62,6 +67,15 @@ public final class GatewayKeyHandoffJournal {
                           text(previous,"publicationId"), text(previous,"startOperationId")).stream().anyMatch(value ->
                               value.equals(text(intent,"handoffId")) || value.equals(text(intent,"publicationId")) || value.equals(text(intent,"startOperationId")))) {
                     throw new IOException("HANDOFF_EXISTS");
+                }
+                if(this.history.archived(GatewayKeyPrivateArchive.Kind.HANDOFF,text(previous,"handoffId"))){
+                    String outcome=this.history.outcome(GatewayKeyPrivateArchive.Kind.HANDOFF,text(previous,"handoffId"));
+                    if(text(previous,"preparationId").equals(text(intent,"preparationId")) && !"NOT_ADMITTED".equals(outcome)){
+                        if(!"REVOKED".equals(outcome))throw new IOException("HANDOFF_EXISTS");
+                        for(String field:new String[]{"verificationId","operator","expectedRingSha256","expectedCohortSha256"})
+                            if(!text(previous,field).equals(text(intent,field)))throw new IOException("CONFLICT");
+                    }
+                    continue;
                 }
                 GwtGatewayKeyHandoff current = original(previous,false,caller);
                   if (!Set.of("GRANT_RECORDED","GRANT_REVOKED").contains(current.state)
@@ -113,6 +127,7 @@ public final class GatewayKeyHandoffJournal {
         locked(() -> {
             for (JsonObject intent : intents()) {
                   if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.HANDOFF,text(intent,"handoffId")))continue;
+                if(this.history.archived(GatewayKeyPrivateArchive.Kind.HANDOFF,text(intent,"handoffId")))continue;
                 GwtGatewayKeyHandoff result = original(intent,false,caller);
                   if (!Set.of("GRANT_RECORDED","GRANT_REVOKED").contains(result.state)
                           || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
@@ -142,10 +157,11 @@ public final class GatewayKeyHandoffJournal {
         try (Stream<Path> files = Files.list(this.root)) {
             paths = files.filter(path -> !".handoff.lock".equals(path.getFileName().toString())).sorted().collect(Collectors.toList());
         }
-        if (paths.size() > LIMIT) { throw new IOException("CAPACITY"); }
         List<JsonObject> result = new ArrayList<>();
-        for (Path path : paths) { result.add(load(path)); } return result;
+        for (Path path : paths) { result.add(load(path)); }
+        if(active(result)>LIMIT)throw new IOException("CAPACITY");return result;
     }
+    private int active(List<JsonObject> rows)throws Exception{int count=0;for(JsonObject row:rows)if(!this.history.archived(GatewayKeyPrivateArchive.Kind.HANDOFF,text(row,"handoffId")))count++;return count;}
     private JsonObject load(Path path) throws Exception {
         String name = path.getFileName().toString();
         if (!name.endsWith(".json")) { throw new IOException("UNSAFE_JOURNAL"); }

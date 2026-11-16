@@ -25,7 +25,7 @@ public final class GatewayKeySenderNamespace {
             "generation-handoff-token-read", "generation-publication-plan");
     private static final Set<String> METADATA_WRITES=Set.of("sender-private-fence","journal-archive","journal-archive-continue");
     private static final Set<String> METADATA_READS=Set.of("sender-private-fence-read","sender-private-fence-plan",
-            "journal-archive-read","journal-archive-plan");
+            "journal-archive-read","journal-archive-plan","journal-archive-reference-read");
     private static final ThreadLocal<JsonObject> BOUND = new ThreadLocal<>();
     @FunctionalInterface interface Endpoint { byte[] exchange(byte[] request) throws Exception; }
     private final Path data;
