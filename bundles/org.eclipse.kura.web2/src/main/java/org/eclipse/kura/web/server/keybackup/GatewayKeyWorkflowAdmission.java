@@ -2,6 +2,7 @@
 package org.eclipse.kura.web.server.keybackup;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.file.Files;
@@ -62,6 +63,7 @@ public final class GatewayKeyWorkflowAdmission {
     private final GatewayKeyGenerationJournal.Caller generation;
     private final GatewayKeyHandoffJournal.Caller handoff;
     private final GatewayKeySenderAdmission sender;
+    private final GatewayKeyArchiveCatalog archives;
 
     GatewayKeyWorkflowAdmission(Path data, GatewayKeyJournal.OriginalReader legacy,
             GatewayKeyGenerationJournal.Caller generation, GatewayKeyHandoffJournal.Caller handoff) {
@@ -73,10 +75,34 @@ public final class GatewayKeyWorkflowAdmission {
     }
     private GatewayKeyWorkflowAdmission(Path data, GatewayKeyJournal.OriginalReader legacy,
             GatewayKeyGenerationJournal.Caller generation, GatewayKeyHandoffJournal.Caller handoff, GatewayKeySenderAdmission sender,boolean production) {
+        this(data,legacy,generation,handoff,sender,production,new GatewayKeyArchiveCatalog(data));
+    }
+    GatewayKeyWorkflowAdmission(Path data,GatewayKeyJournal.OriginalReader legacy,GatewayKeyGenerationJournal.Caller generation,
+            GatewayKeyHandoffJournal.Caller handoff,GatewayKeySenderAdmission sender,GatewayKeyArchiveCatalog archives){
+        this(data,legacy,generation,handoff,sender,true,archives);
+    }
+    private GatewayKeyWorkflowAdmission(Path data,GatewayKeyJournal.OriginalReader legacy,GatewayKeyGenerationJournal.Caller generation,
+            GatewayKeyHandoffJournal.Caller handoff,GatewayKeySenderAdmission sender,boolean production,GatewayKeyArchiveCatalog archives){
         if (!data.isAbsolute()) { throw new IllegalArgumentException(); }
         if (production && sender==null) { throw new IllegalArgumentException(); }
         this.data = data.normalize(); this.legacy = legacy; this.generation = generation; this.handoff = handoff;
-        this.sender=sender;
+        this.sender=sender;this.archives=archives;if(archives==null||!archives.sameDirectory(this.data))throw new IllegalArgumentException();
+    }
+    public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchivePage listArchives(String operator,String cursor)throws Exception{
+        requireArchiveOperator(operator);if(!org.eclipse.kura.web.shared.util.GatewayKeyArchiveInputs.cursor(cursor))throw new IllegalArgumentException();
+        return locked(()->this.archives.list(operator,cursor));
+    }
+    public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive reviewArchive(String kind,String id,String operator)throws Exception{
+        requireArchiveOperator(operator);requireArchiveSelector(kind,id);
+        return locked(()->{if("NOT_DISPATCHED".equals(kind))requireNoOwningIntent(id);return this.archives.review(kind,id,operator);});
+    }
+    public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive archiveRecord(String kind,String id,String operator,String expectedReview,boolean continuation)throws Exception{
+        requireArchiveOperator(operator);requireArchiveSelector(kind,id);GatewayKeyProtocol.hash(expectedReview);
+        return locked(()->{if("NOT_DISPATCHED".equals(kind))requireNoOwningIntent(id);return this.archives.archive(kind,id,operator,expectedReview,continuation);});
+    }
+    private static void requireArchiveSelector(String kind,String id){GatewayKeyProtocol.id(id);if(!org.eclipse.kura.web.shared.util.GatewayKeyArchiveInputs.kind(kind))throw new IllegalArgumentException();}
+    private static void requireArchiveOperator(String operator){
+        if(operator==null||operator.isBlank()||operator.getBytes(StandardCharsets.UTF_8).length>128||operator.chars().anyMatch(Character::isISOControl))throw new IllegalArgumentException();
     }
 
     /** Existing IDs reach only their journal's original-read branch, even while another sender is unresolved. */

@@ -67,6 +67,23 @@ final class GatewayKeyNoDispatchArchive {
         JsonObject request=intent(id,original);return request!=null && "PRIVATE_FENCE_RECORDED".equals(text(query(request),"state"));
     }
 
+    /** Local positive non-dispatch evidence may be reviewed before any namespace is bound. */
+    JsonObject review(String id,byte[] original)throws Exception{
+        JsonObject request=intent(id,original),view=new JsonObject();
+        view.addProperty("privateAttempt",request!=null);view.addProperty("continueAllowed",false);view.addProperty("archived",false);
+        view.addProperty("archiveAllowed",request==null);view.addProperty("state","LOCAL_RECEIPT");
+        JsonObject fingerprint=new JsonObject();fingerprint.addProperty("receiptSha256",GatewayKeyJournal.hash(original));
+        if(request!=null){
+            view.add("archiveId",request.get("admissionId"));fingerprint.add("request",request);
+            try{
+                JsonObject observed=query(request);fingerprint.add("observed",observed);
+                boolean done="PRIVATE_FENCE_RECORDED".equals(text(observed,"state"));
+                view.addProperty("state",done?"ARCHIVE_RECORDED":"UNKNOWN");view.addProperty("archived",done);
+            }catch(Exception unavailable){view.addProperty("state","UNAVAILABLE");view.addProperty("error","ARCHIVE_UNAVAILABLE");return view;}
+        }
+        view.addProperty("reviewSha256",GatewayKeyGenerationProtocol.sha(fingerprint));return view;
+    }
+
     JsonObject intent(String id,byte[] original) throws Exception {
         Path path=path(id);if(!Files.exists(path,LinkOption.NOFOLLOW_LINKS))return null;
         PosixFileAttributes attributes=Files.readAttributes(path,PosixFileAttributes.class,LinkOption.NOFOLLOW_LINKS);

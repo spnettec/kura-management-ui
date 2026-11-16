@@ -4,6 +4,8 @@ package org.eclipse.kura.web.shared.service;
 import java.util.List;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyArchivePage;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 
@@ -17,4 +19,8 @@ public interface GwtGatewayKeyServiceAsync {
     void listOperations(GwtXSRFToken token, AsyncCallback<List<GwtGatewayKeyResult>> callback);
     void listAdmissions(GwtXSRFToken token, AsyncCallback<List<GwtGatewayKeyAdmission>> callback);
     void closeAdmission(GwtXSRFToken token, String kind, String operationId, AsyncCallback<Void> callback);
+    void listArchives(GwtXSRFToken token, String cursor, AsyncCallback<GwtGatewayKeyArchivePage> callback);
+    void getArchive(GwtXSRFToken token, String kind, String operationId, AsyncCallback<GwtGatewayKeyArchive> callback);
+    void archiveRecord(GwtXSRFToken token, String kind, String operationId, String expectedReviewSha256,
+            boolean continueMetadata, AsyncCallback<GwtGatewayKeyArchive> callback);
 }

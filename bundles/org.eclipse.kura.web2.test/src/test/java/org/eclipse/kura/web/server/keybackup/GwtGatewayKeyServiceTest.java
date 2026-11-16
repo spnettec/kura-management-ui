@@ -52,7 +52,7 @@ class GwtGatewayKeyServiceTest {
     }
     @Test void everyRpcChecksXsrfAndAdminBeforeJournalClientOrOperatorAccess() throws Exception {
         String id = GatewayKeyProtocolTest.id(); String backup = GatewayKeyProtocolTest.backup(id).toString();
-        for (int operation = 0; operation < 8; operation++) {
+        for (int operation = 0; operation < 12; operation++) {
             final int selected = operation;
             for (boolean denyToken : new boolean[] {true, false}) {
                 Servlet servlet = new Servlet(); servlet.token = !denyToken; servlet.admin = denyToken;
@@ -65,7 +65,11 @@ class GwtGatewayKeyServiceTest {
                         case 4: servlet.getOperation(null, id); break;
                         case 5: servlet.listOperations(null); break;
                         case 6: servlet.listAdmissions(null); break;
-                        default: servlet.closeAdmission(null,"LEGACY",id); break;
+                        case 7: servlet.closeAdmission(null,"LEGACY",id); break;
+                        case 8: servlet.listArchives(null,""); break;
+                        case 9: servlet.getArchive(null,"LEGACY",id); break;
+                        case 10: servlet.archiveRecord(null,"LEGACY",id,GatewayKeyProtocolTest.HASH,false); break;
+                        default: servlet.archiveRecord(null,"LEGACY",id,GatewayKeyProtocolTest.HASH,true); break;
                     }
                 });
                 assertEquals(0, servlet.clients.get()); assertEquals(0, servlet.journals.get());
@@ -80,7 +84,7 @@ class GwtGatewayKeyServiceTest {
     }
     @Test void plainHttpCannotReadOrWriteAnyKeyRpcBeforeJournalOrRootAccess() throws Exception {
         String id = GatewayKeyProtocolTest.id(), backup = GatewayKeyProtocolTest.backup(id).toString();
-        for (int operation = 0; operation < 8; operation++) {
+        for (int operation = 0; operation < 12; operation++) {
             final int selected = operation; Servlet servlet = new Servlet(); servlet.secure = false;
             assertThrows(GwtKuraException.class,() -> {
                 switch (selected) {
@@ -91,7 +95,11 @@ class GwtGatewayKeyServiceTest {
                     case 4: servlet.getOperation(null,id); break;
                     case 5: servlet.listOperations(null); break;
                     case 6: servlet.listAdmissions(null); break;
-                    default: servlet.closeAdmission(null,"LEGACY",id); break;
+                    case 7: servlet.closeAdmission(null,"LEGACY",id); break;
+                    case 8: servlet.listArchives(null,""); break;
+                    case 9: servlet.getArchive(null,"LEGACY",id); break;
+                    case 10: servlet.archiveRecord(null,"LEGACY",id,GatewayKeyProtocolTest.HASH,false); break;
+                    default: servlet.archiveRecord(null,"LEGACY",id,GatewayKeyProtocolTest.HASH,true); break;
                 }
             });
             assertEquals(0,servlet.clients.get()); assertEquals(0,servlet.journals.get());
@@ -106,6 +114,10 @@ class GwtGatewayKeyServiceTest {
         assertThrows(GwtKuraException.class, () -> servlet.restoreBackup(null, id, "{}", GatewayKeyProtocolTest.PASSWORD, "bad"));
         assertThrows(GwtKuraException.class, () -> servlet.closeAdmission(null,"../kind",id));
         assertThrows(GwtKuraException.class, () -> servlet.closeAdmission(null,"LEGACY","../key"));
+        assertThrows(GwtKuraException.class, () -> servlet.listArchives(null,"../../"));
+        assertThrows(GwtKuraException.class, () -> servlet.getArchive(null,"../kind",id));
+        assertThrows(GwtKuraException.class, () -> servlet.getArchive(null,"LEGACY","../key"));
+        assertThrows(GwtKuraException.class, () -> servlet.archiveRecord(null,"LEGACY",id,"bad",false));
         assertEquals(0, servlet.clients.get()); assertEquals(0, servlet.journals.get());
     }
     @Test void lostWriteResponseUsesOriginalReadAndDuplicateNeverWritesAgain() throws Exception {

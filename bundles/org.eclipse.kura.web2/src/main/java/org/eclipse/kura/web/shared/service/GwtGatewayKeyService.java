@@ -8,6 +8,8 @@ import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.KuraPermission;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyArchivePage;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import com.google.gwt.user.client.rpc.RemoteService;
 import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
@@ -27,4 +29,9 @@ public interface GwtGatewayKeyService extends RemoteService {
     List<GwtGatewayKeyAdmission> listAdmissions(GwtXSRFToken token) throws GwtKuraException;
     @Audit(componentName = "UI Gateway Key", description = "Close an original key reservation without dispatch")
     void closeAdmission(GwtXSRFToken token, String kind, String operationId) throws GwtKuraException;
+    GwtGatewayKeyArchivePage listArchives(GwtXSRFToken token, String cursor) throws GwtKuraException;
+    GwtGatewayKeyArchive getArchive(GwtXSRFToken token, String kind, String operationId) throws GwtKuraException;
+    @Audit(componentName = "UI Gateway Key", description = "Archive completed original metadata; preserve keys and original records")
+    GwtGatewayKeyArchive archiveRecord(GwtXSRFToken token, String kind, String operationId, String expectedReviewSha256,
+            boolean continueMetadata) throws GwtKuraException;
 }

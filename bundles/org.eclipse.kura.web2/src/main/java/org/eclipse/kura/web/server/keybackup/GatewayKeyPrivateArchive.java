@@ -157,6 +157,30 @@ final class GatewayKeyPrivateArchive {
                 || result.get("archive").isJsonNull() && result.get("continuationAllowed").getAsBoolean())throw new IOException("CONFLICT");return result;
     }
     JsonObject metadata(Kind kind,String id)throws Exception{return snapshot(kind,id).metadata.deepCopy();}
+    /** Read-only view; a saved original metadata UUID remains visible when Root is unavailable. */
+    JsonObject review(Kind kind,String id)throws Exception{
+        Snapshot snapshot=snapshot(kind,id);JsonObject marker=exists(path(kind,id))?checkedMarker(kind,id,snapshot):null;
+        JsonObject view=new JsonObject();view.addProperty("privateAttempt",marker!=null);
+        if(marker!=null)view.add("archiveId",marker.getAsJsonObject("request").get("archiveId"));
+        view.addProperty("archiveAllowed",false);view.addProperty("continueAllowed",false);view.addProperty("archived",false);
+        try{
+            JsonObject observed=preview(kind,id);String state=text(observed,"state");JsonObject proof=observed.get("archive").isJsonNull()?null:observed.getAsJsonObject("archive");
+            if(marker==null&&proof!=null)view.add("archiveId",proof.get("archiveId"));
+            boolean done="ARCHIVE_RECORDED".equals(state);
+            view.addProperty("state",marker!=null&&proof==null?"UNKNOWN":state);
+            view.addProperty("archiveAllowed",marker==null&&(!"UNKNOWN".equals(state)||observed.get("continuationAllowed").getAsBoolean()));
+            view.addProperty("continueAllowed",marker!=null&&!done&&proof!=null&&marker.get("continuationAllowed").getAsBoolean()&&observed.get("continuationAllowed").getAsBoolean());
+            view.addProperty("archived",marker!=null&&done);
+            JsonObject fingerprint=new JsonObject();fingerprint.addProperty("kind",kind.name());fingerprint.addProperty("operationId",id);
+            fingerprint.add("privateFiles",snapshot.files);fingerprint.add("observed",observed);fingerprint.addProperty("privateAttempt",marker!=null);
+            fingerprint.add("localIntent",marker==null?com.google.gson.JsonNull.INSTANCE:marker);
+            view.addProperty("reviewSha256",GatewayKeyGenerationProtocol.sha(fingerprint));
+        }catch(Exception unavailable){
+            view.addProperty("state","UNAVAILABLE");view.addProperty("error","ARCHIVE_UNAVAILABLE");view.remove("reviewSha256");
+            view.addProperty("archiveAllowed",false);view.addProperty("continueAllowed",false);view.addProperty("archived",false);
+        }
+        return view;
+    }
     JsonObject preview(Kind kind,String id)throws Exception{
         if(exists(path(kind,id)))return query(kind,id,false);
         Snapshot snapshot=snapshot(kind,id);JsonObject reference=reference(kind,id,snapshot);
@@ -198,10 +222,7 @@ final class GatewayKeyPrivateArchive {
     }
     String outcome(Kind kind,String id)throws Exception{return text(query(kind,id,false).getAsJsonObject("correlation"),"outcome");}
     private JsonObject query(Kind kind,String id,boolean continueMetadata)throws Exception{
-        GatewayKeyRetainedIntent.directory(this.data,this.root);JsonObject marker=json(path(kind,id),65536);
-        GatewayKeyProtocol.keys(marker,"schema","purpose","kind","operationId","binding","privateFiles","reference","entrySha256","request","continuationAllowed");schema(marker);
-        if(!PURPOSE.equals(text(marker,"purpose"))||!kind.name().equals(text(marker,"kind"))||!id.equals(text(marker,"operationId")))throw new IOException("CONFLICT");
-        Snapshot snapshot=snapshot(kind,id);if(!snapshot.files.equals(marker.get("privateFiles"))||!reference(kind,id,snapshot).equals(marker.get("reference")))throw new IOException("CONFLICT");
+        Snapshot snapshot=snapshot(kind,id);JsonObject marker=checkedMarker(kind,id,snapshot);
         JsonObject selector=GatewayKeyProtocol.request("journal-archive-reference-read");
         return this.namespace.call(selector,()->{
             if(!GatewayKeySenderNamespace.currentBinding().equals(marker.get("binding")))throw new IOException("CONFLICT");
@@ -213,6 +234,18 @@ final class GatewayKeyPrivateArchive {
             }
             return observed;
         });
+    }
+    private JsonObject checkedMarker(Kind kind,String id,Snapshot snapshot)throws Exception{
+        GatewayKeyRetainedIntent.directory(this.data,this.root);JsonObject marker=json(path(kind,id),65536);
+        GatewayKeyProtocol.keys(marker,"schema","purpose","kind","operationId","binding","privateFiles","reference","entrySha256","request","continuationAllowed");schema(marker);
+        if(!PURPOSE.equals(text(marker,"purpose"))||!kind.name().equals(text(marker,"kind"))||!id.equals(text(marker,"operationId"))
+                ||!snapshot.files.equals(marker.get("privateFiles"))||!reference(kind,id,snapshot).equals(marker.get("reference")))throw new IOException("CONFLICT");
+        GatewayKeyProtocol.hash(text(marker,"entrySha256"));JsonObject request=marker.getAsJsonObject("request");
+        GatewayKeyProtocol.keys(request,"schema","action","archiveId","namespaceSha256","entries","expectedEntriesSha256");schema(request);
+        GatewayKeyProtocol.id(text(request,"archiveId"));GatewayKeyProtocol.hash(text(request,"namespaceSha256"));GatewayKeyProtocol.hash(text(request,"expectedEntriesSha256"));
+        if(!"journal-archive".equals(text(request,"action"))||!marker.get("continuationAllowed").isJsonPrimitive()||!marker.getAsJsonPrimitive("continuationAllowed").isBoolean())throw new IOException("CONFLICT");
+        validateReferences(request.getAsJsonArray("entries"));if(!request.getAsJsonArray("entries").contains(marker.get("reference")))throw new IOException("CONFLICT");
+        return marker;
     }
     private JsonObject lookupAndCheck(Kind kind,String id,JsonObject marker,Snapshot snapshot)throws Exception{
         JsonObject observed=lookup(marker.getAsJsonObject("reference"));correlate(kind,id,snapshot,marker.getAsJsonObject("reference"),observed.getAsJsonObject("correlation"));

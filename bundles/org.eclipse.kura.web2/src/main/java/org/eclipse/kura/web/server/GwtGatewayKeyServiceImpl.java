@@ -121,6 +121,29 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         try { Path directory=dataDirectory();admission(directory).closeSenderAdmission(type,operationId,user); }
         catch(Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
     }
+    @Override public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchivePage listArchives(GwtXSRFToken token,String cursor)throws GwtKuraException{
+        authorize(token);if(!org.eclipse.kura.web.shared.util.GatewayKeyArchiveInputs.cursor(cursor))throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        String user=operator();try{Path directory=dataDirectory();return admission(directory).listArchives(user,cursor);}
+        catch(Exception failure){throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE);}
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive getArchive(GwtXSRFToken token,String kind,String operationId)throws GwtKuraException{
+        authorize(token);archiveSelector(kind,operationId);String user=operator();
+        try{Path directory=dataDirectory();return admission(directory).reviewArchive(kind,operationId,user);}
+        catch(Exception failure){throw archiveFailure(failure);}
+    }
+    @Override public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive archiveRecord(GwtXSRFToken token,String kind,String operationId,
+            String expectedReviewSha256,boolean continueMetadata)throws GwtKuraException{
+        authorize(token);archiveSelector(kind,operationId);
+        if(!GatewayKeyInputs.digest(expectedReviewSha256))throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        String user=operator();try{Path directory=dataDirectory();return admission(directory).archiveRecord(kind,operationId,user,expectedReviewSha256,continueMetadata);}
+        catch(Exception failure){throw archiveFailure(failure);}
+    }
+    private static void archiveSelector(String kind,String operationId)throws GwtKuraException{
+        id(operationId);if(!org.eclipse.kura.web.shared.util.GatewayKeyArchiveInputs.kind(kind))throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+    }
+    private static GwtKuraException archiveFailure(Exception failure){
+        return new GwtKuraException("FORBIDDEN".equals(failure.getMessage())?GwtKuraErrorCode.ILLEGAL_ACCESS:GwtKuraErrorCode.CONNECTION_FAILURE);
+    }
     private GwtGatewayKeyResult submit(JsonObject request, String id, String action, String user, String backupHash, String expectedHash) {
         try {
             Path directory=dataDirectory(); return admission(directory).submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,request,user,
