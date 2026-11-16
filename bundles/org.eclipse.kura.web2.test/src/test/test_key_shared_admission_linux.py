@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: EPL-2.0
-"""Actual UDS/three UIDs/empty capabilities; Main/systemd/native handler explicitly modeled.
+"""Actual UDS/three UIDs/cipher authorization; Main/systemd/mutating handlers modeled.
 
 New disposable Docker namespace only. No key, publication or service-start write.
 """
@@ -21,8 +21,11 @@ import tempfile
 assert sys.platform=='linux' and os.geteuid()==0 and Path('/.dockerenv').is_file()
 assert not Path('/etc/kura').exists() and not Path('/var/lib/kura-key-service').exists()
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--java',type=Path,required=True);parser.add_argument('--classpath',required=True)
+parser.add_argument('--cipher-jar',type=Path)
 options=parser.parse_args();repository=Path(__file__).resolve().parents[3];workspace=repository.parents[1]
 native=workspace/'kura/kura/distrib/src/main/resources/unfiltered/pkg/bin';classes=repository/'org.eclipse.kura.web2/target/classes'
+cipher_jar=options.cipher_jar or workspace/'kura/kura/distrib/kura-key-crypto/target/kura-key-crypto-6.0.0-SNAPSHOT.jar'
+assert cipher_jar.is_file()
 work=Path(tempfile.mkdtemp(prefix='kura-shared-admission-'));work.chmod(0o755)
 probe=Path(__file__).with_name('resources')/'key-handoff-transport/SharedAdmissionPeerProbe.java'
 subprocess.run([str(options.java.with_name('javac')),'--release','11','-cp',str(classes)+':'+options.classpath,'-d',str(work),str(probe)],check=True,capture_output=True)
@@ -46,11 +49,12 @@ def user(uid):
     return change
 
 worker=r'''
-import json,os,socket,sys
+import base64,hashlib,json,os,secrets,socket,sys,uuid
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,sys.argv[1]);import kura_key_service as service
-root,data,cold,expected,ready,stop=map(Path,sys.argv[2:8]);manager=service.Manager(root)
+root,data,cold,expected,ready,stop=map(Path,sys.argv[2:8]);cipher=list(service.CIPHER);cipher[0]=sys.argv[9];cipher[-1]=sys.argv[10]
+manager=service.Manager(root,cipher=cipher)
 class ModeledMain:
     def __init__(self,manager):pass
     def unit(self,**kw):
@@ -78,9 +82,22 @@ for private in (data,cold):
     try:list(private.iterdir())
     except PermissionError:denied.append(True)
 assert denied==[True,True]
+credentials=manager.store.path('/etc/kura/credentials');credentials.mkdir(parents=True,mode=0o700)
+retained_key=secrets.token_bytes(32);proof=dict(schema=1,keySha256=hashlib.sha256(retained_key).hexdigest(),origin='fresh',legacyKey=False,unitDigests=[])
+manager.atomic(credentials/'.provision.lock',b'');manager.atomic(manager.store.path(service.RECEIPT_PATH),service.encode(proof))
+receipt_path=manager.store.path(service.RECEIPT_PATH);receipt_bytes=receipt_path.read_bytes();receipt_stat=receipt_path.stat()
+password='new native original-backup authorization 93!'
+def encrypted_backup(key):
+    identity=str(uuid.uuid4());own=dict(proof,keySha256=hashlib.sha256(key).hexdigest())
+    payload=dict(schema=1,purpose=service.FORMAT,operationId=identity,createdAt='2026-11-16T00:00:00Z',key=base64.b64encode(key).decode('ascii'),receipt=own)
+    encrypted=manager.crypt(True,service.passphrase(password),service.encode(payload))
+    return dict(format=service.FORMAT,operationId=identity,encrypted=base64.b64encode(encrypted).decode('ascii'))
+materials=dict(backup=encrypted_backup(retained_key),sameKeyOtherBackup=encrypted_backup(retained_key),foreignBackup=encrypted_backup(secrets.token_bytes(32)),passphrase=password,keySha256=proof['keySha256'])
 peers={};actions=[]
 with socket.socket(fileno=int(sys.argv[8])) as server:
-    server.settimeout(.25);ready.write_text('ready');os.chmod(ready,0o644)
+    server.settimeout(.25)
+    fd=os.open(ready,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as output:output.write(service.encode(materials));output.flush();os.fsync(output.fileno())
     while not stop.exists():
         try:connection=server.accept()[0]
         except TimeoutError:continue
@@ -91,9 +108,11 @@ with socket.socket(fileno=int(sys.argv[8])) as server:
             try:response,descriptor=service.serve_request(manager,request,pid,uid,65534,65533,None);assert descriptor is None
             except service.Failure as error:response=dict(schema=1,error=error.reason)
             service.send_frame(connection,response)
-records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE']+['NOT_ADMITTED']*5
+records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE']+['NOT_ADMITTED']*7
 assert not list(manager.operations.iterdir()) and not (manager.state/'startups').exists() and dispatches==['restore']
-print(json.dumps(dict(rootStatus=root_status,peers=peers,rootPrivateReadsRefused=denied,actions=actions,admissionStates=[dict(source=v['source'],state=v['state']) for v in records],nativeHandlerModelCalls=1,nativeKeyOperations=0,systemdMainAndNativeHandler='modeled')),flush=True)
+assert not manager.store.path(service.KEY_PATH).exists() and receipt_path.read_bytes()==receipt_bytes and receipt_path.stat()==receipt_stat
+assert not any(password.encode() in p.read_bytes() for p in manager.sender_admissions.directory.iterdir())
+print(json.dumps(dict(rootStatus=root_status,peers=peers,rootPrivateReadsRefused=denied,actions=actions,admissionStates=[dict(source=v['source'],state=v['state']) for v in records],nativeHandlerModelCalls=1,nativeKeyOperations=0,systemdMainAndNativeHandler='Main/systemd and mutating handlers modeled; backup-inspect is production code with actual Java cipher',retainedReceiptUnchanged=True,dataKeyFileCreated=False)),flush=True)
 '''
 receiver=r'''
 import json,sys,time,uuid
@@ -103,6 +122,7 @@ deadline=time.monotonic()+8
 while not Path(sys.argv[3]).exists():
     assert time.monotonic()<deadline;time.sleep(.01)
 journal=r.Journal(Path(sys.argv[2]));client=r.RootClient();sender=r.SenderAdmission(client,journal)
+materials=json.loads(sys.stdin.readline())
 def request(identity):return dict(schema=1,action='restore',operationId=identity,expectedKeySha256='1'*64,backup=dict(format=r.protocol.FORMAT,operationId=str(uuid.uuid4()),encrypted='YQ=='),passphrase='synthetic-receiver-only')
 callbacks=[];first=str(uuid.uuid4());value=request(first)
 try:sender.submit('restore',first,value,lambda:callbacks.append('unexpected'))
@@ -138,6 +158,39 @@ assert start_path.read_bytes()==before and start_path.stat()==metadata
 try:sender.submit('start',startup,start_request,lambda:callbacks.append('late-start'))
 except r.protocol.Failure:pass
 assert callbacks==[]
+for early in (False,True):
+    identity=str(uuid.uuid4());backup=materials['backup'];fingerprint=materials['keySha256']
+    value=dict(schema=1,action='restore',operationId=identity,expectedKeySha256=fingerprint,backup=backup,passphrase=materials['passphrase'])
+    intent=dict(schema=1,operationId=identity,expectedKeySha256=fingerprint,backupSha256=r.hashlib.sha256(r.protocol.encode(backup)).hexdigest())
+    def before_restore_command():
+        journal.mark(identity,fingerprint)
+        if not early:journal.admit(intent)
+        raise OSError('modeled interruption before the original restore frame')
+    try:sender.submit('restore',identity,value,before_restore_command)
+    except OSError:pass
+    path=journal.operations/(identity+'.json');before=(path.read_bytes(),path.stat()) if not early else None
+    marker=journal.directory/'pending.json';marker_bytes=marker.read_bytes();marker_stat=marker.stat()
+    controller=r.Controller(client,journal,sender);query=dict(command='close',kind='restore',operationId=identity,backupJson=json.dumps(backup),passphrase=materials['passphrase'])
+    assert controller.admission(dict(command='read',kind='restore',operationId=identity))['closeAllowed']
+    if not early:
+        try:controller.admission(dict(query,passphrase='wrong but valid-length passphrase'))
+        except r.protocol.Failure as failure:assert failure.reason=='BACKUP_REJECTED'
+        else:raise AssertionError('Actual cipher must reject a wrong passphrase')
+        controller.last_inspect=None
+        try:controller.admission(dict(query,backupJson=json.dumps(materials['sameKeyOtherBackup'])))
+        except r.protocol.Failure as failure:assert failure.reason=='BACKUP_REJECTED'
+        else:raise AssertionError('A different backup of the same key is not the original authorization')
+        foreign=client(dict(schema=1,action='backup-inspect',backup=materials['foreignBackup'],passphrase=materials['passphrase']))
+        assert foreign['sameDeviceKey'] is False and foreign['restoreAllowed'] is False
+        controller.last_inspect=None
+    assert controller.admission(query)['closed'] and journal.pending() is None
+    archived=sender.path('restore',identity)/'pending.json';assert archived.read_bytes()==marker_bytes
+    assert (archived.stat().st_dev,archived.stat().st_ino,archived.stat().st_uid,archived.stat().st_gid,archived.stat().st_mode,archived.stat().st_nlink)==(marker_stat.st_dev,marker_stat.st_ino,marker_stat.st_uid,marker_stat.st_gid,marker_stat.st_mode,marker_stat.st_nlink)
+    if before is not None:assert (path.read_bytes(),path.stat())==before
+    assert controller.active_restore_records()==[]
+    late=client(dict(schema=1,action='sender-command',admissionId=sender.load('restore',identity)[0]['admissionId'],source='recovery',namespaceSha256=sender.load('restore',identity)[1]['namespaceSha256'],request=value))
+    assert late==dict(schema=1,error='UNRESOLVED_OPERATION')
+assert all(materials['passphrase'].encode() not in p.read_bytes() and materials['backup']['encrypted'].encode() not in p.read_bytes() for p in journal.directory.rglob('*.json'))
 identity=str(uuid.uuid4());value=request(identity)
 def forward():
     callbacks.append('forward');journal.admit(dict(schema=1,operationId=identity,expectedKeySha256='1'*64,backupSha256='2'*64))
@@ -149,7 +202,7 @@ try:sender.submit('restore',identity,value,lambda:callbacks.append('duplicate'))
 except r.protocol.Failure:pass
 assert callbacks==['forward'];print('RECOVERY_QUERY_ONLY',flush=True)
 '''
-process=subprocess.Popen([sys.executable,'-B','-c',worker,str(native),str(root),str(data),str(cold),str(expected),str(ready),str(stop),str(listener.fileno())],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=caps,pass_fds=(listener.fileno(),));listener.close()
+process=subprocess.Popen([sys.executable,'-B','-c',worker,str(native),str(root),str(data),str(cold),str(expected),str(ready),str(stop),str(listener.fileno()),str(options.java),str(cipher_jar)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=caps,pass_fds=(listener.fileno(),));listener.close()
 children=[]
 def line(child,expected_line):
     assert select.select([child.stdout],[],[],15)[0],'child output timeout'
@@ -162,7 +215,9 @@ try:
     classpath=str(work)+':'+str(classes)+':'+options.classpath
     main=subprocess.Popen([str(options.java),'-cp',classpath,'org.eclipse.kura.web.server.keybackup.SharedAdmissionPeerProbe',str(data),str(work/'core-ready')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=user(core_uid));children.append(main)
     expected.write_text(json.dumps(dict(core=main.pid,recovery=0)));expected.chmod(0o600);(work/'core-ready').touch();line(main,'CORE_RESERVED')
+    materials=json.loads(ready.read_bytes());ready.unlink()
     cold_process=subprocess.Popen([sys.executable,'-B','-c',receiver,str(native),str(cold),str(work/'cold-ready')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=user(recovery_uid));children.append(cold_process)
+    cold_process.stdin.write(json.dumps(materials)+'\n');cold_process.stdin.flush()
     expected.write_text(json.dumps(dict(core=main.pid,recovery=cold_process.pid)));(work/'cold-ready').touch();line(cold_process,'RECOVERY_BLOCKED')
     assert any(json.loads(p.read_bytes())['state']=='NOT_ADMITTED' for p in (state/'sender-admissions').iterdir())
     main.stdin.write('CLOSE\n');main.stdin.flush();line(main,'CORE_CLOSED')
@@ -174,8 +229,11 @@ try:
         child.stdin.close();child.stdin=None;child.wait(timeout=5);assert child.returncode==0,child.stderr.read()
     stop.touch();out,error=process.communicate(timeout=5);assert process.returncode==0,(out,error);result=json.loads(out)
     result.update(actualInstalledMainAcceptance=False,remoteUnknownRedispatched=False,
-        receiverOriginalReservedReadAndClosedReceipt=True,receiverControllerBackupAuthorizationInThisNativeRun=False,
+        receiverOriginalReservedReadAndClosedReceipt=True,receiverControllerBackupAuthorizationInThisNativeRun=True,
         receiverPrivateStartupIntentClosedAndRetained=True,receiverClosedStartupAdmissionReleasedReadOnly=True,
+        receiverPrivateRestoreAndEarlyPendingRetired=True,receiverColdRestoreBackupAuthorizationActual=True,
+        receiverStartupBackupAuthorizationActual=False,actualCipherJarSha256=hashlib.sha256(cipher_jar.read_bytes()).hexdigest(),
+        receiverJournalStoresBackupOrPassphrase=False,
         testedNativeSourceSha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (native/'kura_key_service.py',native/'kura_key_service_lifecycle.py',native/'kura_key_recovery.py')},
         testedInputClassSha256={str(p.relative_to(classes)):hashlib.sha256(p.read_bytes()).hexdigest() for p in classes.rglob('*.class') if any(n in p.name for n in ('GatewayKeySenderAdmission','GatewayKeySenderNamespace','GatewayKeyRootTransport','GatewayKeyClient','GatewayKeyWorkflowAdmission','GatewayKeyNoDispatchJournal','GwtGatewayKeyAdmission'))})
     print(json.dumps(result))
