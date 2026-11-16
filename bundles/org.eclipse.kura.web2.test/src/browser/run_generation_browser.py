@@ -38,7 +38,7 @@ def run(command, name, cwd=repo):
 
 mvn = [shutil.which('mvn'), '-o', '-B', '-Dmaven.repo.local=' + str(args.maven_repo)]
 run([*mvn, '-f', 'bundles/pom.xml', '-pl', 'org.eclipse.kura.web2,org.eclipse.kura.web2.test', '-am',
-     '-Dgwt.skipCompilation=true', '-Dtest=GatewayKeyGeneration*Test,GwtGatewayKeyGenerationServiceTest,GatewayKeyHandoff*Test,GwtGatewayKeyHandoffServiceTest,GatewayKeyProtocolTest',
+     '-Dgwt.skipCompilation=true', '-Dtest=GatewayKeyGeneration*Test,GwtGatewayKeyGenerationServiceTest,GatewayKeyHandoff*Test,GwtGatewayKeyHandoffServiceTest,GatewayKeyProtocolTest,GatewayKeyClientTest,GatewayKeyJournalTest,GwtGatewayKeyServiceTest,GatewayKeyKernelLockTest,GatewayKeyWorkflowAdmissionTest',
      '-Dsurefire.failIfNoSpecifiedTests=false', 'test'], 'unit.log')
 run([*mvn, '-f', ui / 'pom.xml', 'gwt:i18n'], 'messages.log')
 run([*mvn, '-f', test / 'pom.xml', 'dependency:build-classpath', '-Dmdep.includeScope=test',

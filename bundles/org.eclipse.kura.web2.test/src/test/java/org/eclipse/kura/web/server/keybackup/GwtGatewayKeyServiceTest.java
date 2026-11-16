@@ -21,15 +21,17 @@ import org.junit.jupiter.api.io.TempDir;
 class GwtGatewayKeyServiceTest {
     @TempDir Path temporary;
     class Servlet extends GwtGatewayKeyServiceImpl {
-        boolean token = true, admin = true, loseResponse;
+        boolean token = true, admin = true, secure = true, loseResponse;
+        @Override protected boolean isSecureChannel() { return secure; }
         AtomicInteger clients = new AtomicInteger(), journals = new AtomicInteger(), writes = new AtomicInteger(), roles = new AtomicInteger();
         Map<String, GwtGatewayKeyResult> root = new HashMap<>();
         @Override public void checkXSRFToken(GwtXSRFToken ignored) throws GwtKuraException {
             if (!token) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
         }
+        @Override protected Path dataDirectory() throws Exception { return temporary.toRealPath(); }
         @Override protected void requireAdmin() { roles.incrementAndGet(); if (!admin) { throw new SecurityException(); } }
         @Override protected String operator() { return "authenticated-admin"; }
-        @Override protected GatewayKeyJournal journal() throws Exception { journals.incrementAndGet(); return new GatewayKeyJournal(temporary.toRealPath().resolve("operations")); }
+        @Override protected GatewayKeyJournal journal() throws Exception { journals.incrementAndGet(); return new GatewayKeyJournal(temporary.toRealPath().resolve("gateway-key-operations")); }
         @Override protected GwtGatewayKeyResult call(JsonObject request) throws Exception {
             clients.incrementAndGet(); GatewayKeyProtocol.validateRequest(request); String action = request.get("action").getAsString();
             if (action.equals("status")) {
@@ -68,6 +70,24 @@ class GwtGatewayKeyServiceTest {
         Servlet servlet = new Servlet(); assertEquals("STATUS", servlet.getStatus(null).state);
         assertEquals(1, servlet.clients.get()); assertEquals(0, servlet.journals.get());
     }
+    @Test void plainHttpCannotReadOrWriteAnyKeyRpcBeforeJournalOrRootAccess() throws Exception {
+        String id = GatewayKeyProtocolTest.id(), backup = GatewayKeyProtocolTest.backup(id).toString();
+        for (int operation = 0; operation < 6; operation++) {
+            final int selected = operation; Servlet servlet = new Servlet(); servlet.secure = false;
+            assertThrows(GwtKuraException.class,() -> {
+                switch (selected) {
+                    case 0: servlet.getStatus(null); break;
+                    case 1: servlet.inspectBackup(null,backup,GatewayKeyProtocolTest.PASSWORD); break;
+                    case 2: servlet.createBackup(null,id,GatewayKeyProtocolTest.PASSWORD); break;
+                    case 3: servlet.restoreBackup(null,id,backup,GatewayKeyProtocolTest.PASSWORD,GatewayKeyProtocolTest.HASH); break;
+                    case 4: servlet.getOperation(null,id); break;
+                    default: servlet.listOperations(null); break;
+                }
+            });
+            assertEquals(0,servlet.clients.get()); assertEquals(0,servlet.journals.get());
+            assertFalse(java.nio.file.Files.exists(temporary.resolve(".gateway-key-admission.lock")));
+        }
+    }
     @Test void invalidInputsNeverReachTheJournalOrClient() throws Exception {
         Servlet servlet = new Servlet(); String id = GatewayKeyProtocolTest.id();
         assertThrows(GwtKuraException.class, () -> servlet.createBackup(null, "../key", GatewayKeyProtocolTest.PASSWORD));
@@ -79,9 +99,16 @@ class GwtGatewayKeyServiceTest {
     @Test void lostWriteResponseUsesOriginalReadAndDuplicateNeverWritesAgain() throws Exception {
         Servlet servlet = new Servlet(); servlet.loseResponse = true; String id = GatewayKeyProtocolTest.id();
         assertEquals("UNKNOWN", servlet.createBackup(null, id, GatewayKeyProtocolTest.PASSWORD).state);
-        Map<String, String> before = GatewayKeyJournalTest.files(temporary.resolve("operations"));
+        Map<String, String> before = GatewayKeyJournalTest.files(temporary.resolve("gateway-key-operations"));
         assertEquals("SUCCEEDED", servlet.getOperation(null, id).state);
         assertEquals("SUCCEEDED", servlet.createBackup(null, id, "different-but-valid-passphrase").state);
-        assertEquals(1, servlet.writes.get()); assertEquals(before, GatewayKeyJournalTest.files(temporary.resolve("operations")));
+        assertEquals(1, servlet.writes.get()); assertEquals(before, GatewayKeyJournalTest.files(temporary.resolve("gateway-key-operations")));
+    }
+    @Test void sameSenderBlockedBeforeDispatchKeepsItsDurableLocalRejection() throws Exception {
+        Servlet servlet = new Servlet(); servlet.loseResponse = true; String first = GatewayKeyProtocolTest.id();
+        assertEquals("UNKNOWN",servlet.createBackup(null,first,GatewayKeyProtocolTest.PASSWORD).state); servlet.root.clear();
+        String second = GatewayKeyProtocolTest.id(); var blocked = servlet.createBackup(null,second,GatewayKeyProtocolTest.PASSWORD);
+        assertEquals("REJECTED",blocked.state); assertEquals("SERVER_PREFLIGHT",blocked.resultSource); assertEquals(first,blocked.blockingOperationId);
+        assertEquals("REJECTED",servlet.getOperation(null,second).state); assertEquals(1,servlet.writes.get());
     }
 }

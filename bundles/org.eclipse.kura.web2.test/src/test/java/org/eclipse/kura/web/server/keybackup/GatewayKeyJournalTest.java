@@ -80,16 +80,44 @@ class GatewayKeyJournalTest {
         var view = journal().original(id, GatewayKeyJournalTest::absent);
         assertEquals("UNKNOWN", view.state); assertFalse(view.isTerminal());
     }
-    @Test void beforeDispatchRejectionAndConfirmedRootPreflightSurviveReload() throws Exception {
-        for (boolean local : List.of(true, false)) {
-            String id = GatewayKeyProtocolTest.id();
-            var result = journal().submit(id, "backup-create", "admin", null, null, () -> {
-                if (local) { throw new GatewayKeyClient.BeforeDispatch("UNAVAILABLE"); }
-                return GatewayKeyProtocol.project(GatewayKeyProtocolTest.create(id), "{\"schema\":1,\"error\":\"CONFLICT\"}");
+    @Test void provenLocalBeforeDispatchRejectionSurvivesReload() throws Exception {
+        String id = GatewayKeyProtocolTest.id();
+        var result = journal().submit(id, "backup-create", "admin", null, null,
+                () -> { throw new GatewayKeyClient.BeforeDispatch("UNAVAILABLE"); }, GatewayKeyJournalTest::absent);
+        assertEquals("REJECTED", result.state); assertEquals("SERVER_PREFLIGHT", result.resultSource);
+        assertEquals(result.resultSource, journal().original(id, ignored -> { throw new AssertionError(); }).resultSource);
+    }
+    @Test void genericRootErrorAndMissingOriginalNeverSettleOrRedispatch() throws Exception {
+        for (String code : List.of("CONFLICT", "INVALID_ARGUMENT", "BUSY", "BACKUP_REJECTED", "UNSAFE_JOURNAL")) {
+            Path root = temporary.toRealPath().resolve(code); var journal = new GatewayKeyJournal(root);
+            String id = GatewayKeyProtocolTest.id(); AtomicInteger writes = new AtomicInteger();
+            var result = journal.submit(id, "backup-create", "admin", null, null, () -> {
+                writes.incrementAndGet(); return GatewayKeyProtocol.project(GatewayKeyProtocolTest.create(id), "{\"schema\":1,\"error\":\""+code+"\"}");
             }, GatewayKeyJournalTest::absent);
-            assertEquals("REJECTED", result.state); assertEquals(local ? "SERVER_PREFLIGHT" : "ROOT_PREFLIGHT", result.resultSource);
-            assertEquals(result.resultSource, journal().original(id, ignored -> { throw new AssertionError(); }).resultSource);
+            assertEquals("UNKNOWN", result.state, code); assertFalse(result.isTerminal()); Map<String,String> before = files(root);
+            assertEquals("UNKNOWN", journal.submit(id, "backup-create", "admin", null, null,
+                    () -> { throw new AssertionError("no redispatch after a generic error"); }, GatewayKeyJournalTest::absent).state);
+            assertEquals(1, writes.get()); assertEquals(before, files(root));
         }
+    }
+    @Test void historicalRootPreflightRejectionNeedsOriginalEvidenceWithoutRewritingItsFiles() throws Exception {
+        String id = GatewayKeyProtocolTest.id(); var journal = journal();
+        journal.submit(id, "backup-create", "admin", null, null,
+                () -> { throw new GatewayKeyClient.BeforeDispatch("CONFLICT"); }, GatewayKeyJournalTest::absent);
+        Path slot = root().resolve(id), result = slot.resolve("result.json");
+        String historical = Files.readString(result).replace("SERVER_PREFLIGHT", "ROOT_PREFLIGHT");
+        Files.writeString(result, historical); Files.writeString(slot.resolve("result-complete"), GatewayKeyJournal.hash(historical.getBytes(StandardCharsets.UTF_8))+"\n");
+        Map<String,String> before = files(slot);
+        assertEquals("UNKNOWN", journal.original(id, GatewayKeyJournalTest::absent).state);
+        assertEquals("UNKNOWN", journal.list().get(0).state);
+        assertEquals("SUCCEEDED", journal.original(id, GatewayKeyJournalTest::success).state);
+        assertEquals(before, files(slot));
+    }
+    @Test void cachedSuccessCannotAdmitANewRequestWithoutCurrentOriginalProof() throws Exception {
+        String first = GatewayKeyProtocolTest.id(), next = GatewayKeyProtocolTest.id(); var journal = journal();
+        journal.submit(first,"backup-create","admin",null,null,() -> success(first),GatewayKeyJournalTest::absent);
+        var result = journal.submit(next,"backup-create","admin",null,null,() -> { throw new AssertionError("no next writer"); },GatewayKeyJournalTest::absent);
+        assertEquals("REJECTED",result.state); assertEquals("SERVER_PREFLIGHT",result.resultSource); assertEquals(first,result.blockingOperationId);
     }
     @Test void existingRootOperationWinsOverAConflictingSubmission() throws Exception {
         String id = GatewayKeyProtocolTest.id();
@@ -98,7 +126,7 @@ class GatewayKeyJournalTest {
         String race = GatewayKeyProtocolTest.id(); AtomicInteger reads = new AtomicInteger();
         var result = journal().submit(race, "backup-create", "admin", null, null,
                 () -> GatewayKeyProtocol.project(GatewayKeyProtocolTest.create(race), "{\"schema\":1,\"error\":\"CONFLICT\"}"),
-                query -> reads.getAndIncrement() == 0 ? absent(query) : success(query));
+                query -> query.equals(id) ? success(id) : (reads.getAndIncrement() == 0 ? absent(query) : success(query)));
         assertEquals("SUCCEEDED", result.state); assertEquals("ROOT_ORIGINAL", result.resultSource);
     }
     @Test void everyDurabilityBoundaryConsumesItsUuidAndNeverResumesTheWriter() throws Exception {

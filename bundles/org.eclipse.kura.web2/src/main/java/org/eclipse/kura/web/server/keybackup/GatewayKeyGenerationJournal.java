@@ -84,6 +84,17 @@ public final class GatewayKeyGenerationJournal {
             return result;
         });
     }
+    /** Includes every operator. A different ADMIN cannot bypass another sender's uncertainty. */
+    public void requireSettled(Caller caller) throws Exception {
+        if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return; }
+        locked(() -> {
+            for (JsonObject intent : intents()) {
+                GwtGatewayKeyGeneration result = original(intent,caller);
+                if (!"SUCCEEDED".equals(result.state) || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+            }
+            return null;
+        });
+    }
     public GwtGatewayKeyGeneration plan(String prepare, String verify, String ring, String user, Caller caller) throws Exception {
         GatewayKeyGenerationProtocol.id(prepare); GatewayKeyGenerationProtocol.id(verify); GatewayKeyGenerationProtocol.hash(ring); operator(user);
         return locked(() -> {
@@ -157,13 +168,16 @@ public final class GatewayKeyGenerationJournal {
         if (!id.equals(text(value, "operationId"))) { throw new IOException("UNSAFE_JOURNAL"); } return value;
     }
     private <T> T locked(Callable<T> action) throws Exception {
-        ReentrantLock local = LOCKS.computeIfAbsent(this.root, ignored -> new ReentrantLock());
-        if (!local.tryLock()) { throw new IOException("BUSY"); }
+        Path key = this.root.getParent().toRealPath().resolve(this.root.getFileName());
+        ReentrantLock local = LOCKS.computeIfAbsent(key, ignored -> new ReentrantLock());
+        if (local.isHeldByCurrentThread() || !local.tryLock()) { throw new IOException("BUSY"); }
         try {
             directory(); Path lock = this.root.resolve(".generation.lock");
             try (FileChannel file = FileChannel.open(lock, Set.of(StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS),
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))); FileLock guard = file.tryLock()) {
-                if (guard == null) { throw new IOException("BUSY"); } read(lock, 0); return action.call();
+                if (guard == null) { throw new IOException("BUSY"); }
+                // Validate with stat only; opening/closing another FD would drop this POSIX lock.
+                checkFile(lock, 0); return action.call();
             }
         } finally { local.unlock(); }
     }
@@ -176,11 +190,15 @@ public final class GatewayKeyGenerationJournal {
         if (!info.isDirectory() || !info.permissions().equals(PosixFilePermissions.fromString("rwx------"))
                 || !info.owner().equals(Files.getOwner(this.root.getParent(), LinkOption.NOFOLLOW_LINKS))) { throw new IOException("UNSAFE_JOURNAL"); }
     }
-    private byte[] read(Path path, int limit) throws IOException {
+    private PosixFileAttributes checkFile(Path path, int limit) throws IOException {
         PosixFileAttributes info = Files.readAttributes(path, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!info.isRegularFile() || info.size() > limit || !info.permissions().equals(PosixFilePermissions.fromString("rw-------"))
                 || !info.owner().equals(Files.getOwner(this.root, LinkOption.NOFOLLOW_LINKS))
                 || ((Number) Files.getAttribute(path, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).longValue() != 1) { throw new IOException("UNSAFE_JOURNAL"); }
+        return info;
+    }
+    private byte[] read(Path path, int limit) throws IOException {
+        PosixFileAttributes info = checkFile(path, limit);
         try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
             ByteBuffer data = ByteBuffer.allocate((int) info.size()); while (data.hasRemaining()) { if (file.read(data) < 0) { throw new IOException(); } }
             if (file.read(ByteBuffer.allocate(1)) != -1) { throw new IOException(); } return data.array();

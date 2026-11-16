@@ -33,11 +33,12 @@ public final class GenerationUiFixtureServer {
         @Override public void checkXSRFToken(GwtXSRFToken token) throws GwtKuraException {
             if (token == null || !session.equals(token.getToken())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
         }
+        @Override protected Path dataDirectory() { return directory; }
         @Override protected void requireAdmin() { }
         @Override protected boolean isSecureChannel() { return true; }
         @Override protected String operator() { return USER; }
-        @Override protected GatewayKeyGenerationJournal generationJournal() { return new GatewayKeyGenerationJournal(directory.resolve("generations")); }
-        @Override protected GatewayKeyHandoffJournal journal() { return new GatewayKeyHandoffJournal(directory.resolve("handoffs")); }
+        @Override protected GatewayKeyGenerationJournal generationJournal() { return new GatewayKeyGenerationJournal(directory.resolve("gateway-key-generations")); }
+        @Override protected GatewayKeyHandoffJournal journal() { return new GatewayKeyHandoffJournal(directory.resolve("gateway-key-handoffs")); }
         @Override protected synchronized GwtGatewayKeyGeneration callGeneration(JsonObject request) throws Exception {
             String action = request.get("action").getAsString();
             if (action.equals("core-validation-info")) {

@@ -59,6 +59,10 @@ public final class GatewayKeyHandoffJournal {
                     throw new IOException("HANDOFF_EXISTS");
                 }
             }
+            for (JsonObject previous : prior) {
+                GwtGatewayKeyHandoff current = original(previous,false,caller);
+                if (!"GRANT_RECORDED".equals(current.state) || !"ROOT_ORIGINAL".equals(current.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+            }
             byte[] bytes = intent.toString().getBytes(StandardCharsets.UTF_8);
             try (FileChannel file = FileChannel.open(path, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS),
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))) {
@@ -92,6 +96,16 @@ public final class GatewayKeyHandoffJournal {
         return locked(() -> {
             List<GwtGatewayKeyHandoff> results = new ArrayList<>();
             for (JsonObject intent : intents()) { results.add(local(intent, null)); } return results;
+        });
+    }
+    public void requireSettled(Caller caller) throws Exception {
+        if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return; }
+        locked(() -> {
+            for (JsonObject intent : intents()) {
+                GwtGatewayKeyHandoff result = original(intent,false,caller);
+                if (!"GRANT_RECORDED".equals(result.state) || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+            }
+            return null;
         });
     }
 
@@ -129,15 +143,17 @@ public final class GatewayKeyHandoffJournal {
         return value;
     }
     private <T> T locked(Callable<T> action) throws Exception {
-        ReentrantLock local = LOCKS.computeIfAbsent(this.root, ignored -> new ReentrantLock());
-        if (!local.tryLock()) { throw new IOException("BUSY"); }
+        Path key = this.root.getParent().toRealPath().resolve(this.root.getFileName());
+        ReentrantLock local = LOCKS.computeIfAbsent(key, ignored -> new ReentrantLock());
+        if (local.isHeldByCurrentThread() || !local.tryLock()) { throw new IOException("BUSY"); }
         try {
             directory(); Path path = this.root.resolve(".handoff.lock");
             try (FileChannel file = FileChannel.open(path, Set.of(StandardOpenOption.CREATE, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS),
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
                     FileLock guard = file.tryLock()) {
                 if (guard == null) { throw new IOException("BUSY"); }
-                read(path, 0); return action.call();
+                // Do not open/close a second FD for the inode while its POSIX lock is held.
+                checkFile(path, 0); return action.call();
             }
         } finally { local.unlock(); }
     }
@@ -151,11 +167,15 @@ public final class GatewayKeyHandoffJournal {
         if (!info.isDirectory() || !info.permissions().equals(PosixFilePermissions.fromString("rwx------"))
                 || !info.owner().equals(Files.getOwner(this.root.getParent(), LinkOption.NOFOLLOW_LINKS))) { throw new IOException("UNSAFE_JOURNAL"); }
     }
-    private byte[] read(Path path, int limit) throws IOException {
+    private PosixFileAttributes checkFile(Path path, int limit) throws IOException {
         PosixFileAttributes info = Files.readAttributes(path, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!info.isRegularFile() || info.size() > limit || !info.permissions().equals(PosixFilePermissions.fromString("rw-------"))
                 || !info.owner().equals(Files.getOwner(this.root, LinkOption.NOFOLLOW_LINKS))
                 || ((Number) Files.getAttribute(path, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).longValue() != 1) { throw new IOException("UNSAFE_JOURNAL"); }
+        return info;
+    }
+    private byte[] read(Path path, int limit) throws IOException {
+        PosixFileAttributes info = checkFile(path, limit);
         try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
             ByteBuffer bytes = ByteBuffer.allocate((int) info.size());
             while (bytes.hasRemaining()) { if (file.read(bytes) < 0) { throw new IOException(); } }

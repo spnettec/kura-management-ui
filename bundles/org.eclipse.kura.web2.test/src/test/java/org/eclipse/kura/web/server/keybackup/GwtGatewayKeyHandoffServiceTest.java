@@ -20,6 +20,7 @@ class GwtGatewayKeyHandoffServiceTest {
     @TempDir Path temporary;
     class Servlet extends GwtGatewayKeyHandoffServiceImpl {
         boolean token = true, admin = true, secure = true, lose, absent;
+        @Override protected Path dataDirectory() throws Exception { return temporary.toRealPath(); }
         @Override protected boolean isSecureChannel() { return secure; }
         String user = GatewayKeyHandoffProtocolTest.USER;
         JsonObject issued;
@@ -29,7 +30,7 @@ class GwtGatewayKeyHandoffServiceTest {
         }
         @Override protected void requireAdmin() { roles.incrementAndGet(); if (!admin) { throw new SecurityException(); } }
         @Override protected String operator() { operators.incrementAndGet(); return user; }
-        @Override protected GatewayKeyHandoffJournal journal() throws Exception { journals.incrementAndGet(); return new GatewayKeyHandoffJournal(temporary.toRealPath().resolve("handoffs")); }
+        @Override protected GatewayKeyHandoffJournal journal() throws Exception { journals.incrementAndGet(); return new GatewayKeyHandoffJournal(temporary.toRealPath().resolve("gateway-key-handoffs")); }
         @Override protected GwtGatewayKeyHandoff call(JsonObject request) throws Exception {
             clients.incrementAndGet(); GatewayKeyHandoffProtocol.validate(request);
             if (request.get("action").getAsString().equals("generation-handoff-create")) {

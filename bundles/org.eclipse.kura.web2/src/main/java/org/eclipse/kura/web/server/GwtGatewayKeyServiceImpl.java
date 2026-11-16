@@ -8,6 +8,9 @@ import com.google.gson.JsonObject;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.web.server.keybackup.GatewayKeyClient;
 import org.eclipse.kura.web.server.keybackup.GatewayKeyJournal;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyWorkflowAdmission;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationClient;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyHandoffClient;
 import org.eclipse.kura.web.server.keybackup.GatewayKeyProtocol;
 import org.eclipse.kura.web.server.util.ServiceLocator;
 import org.eclipse.kura.web.session.Attributes;
@@ -26,12 +29,21 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
     protected void requireAdmin() {
         requirePermissions(getThreadLocalRequest(), RequiredPermissions.Mode.ALL, new String[] {KuraPermission.ADMIN});
     }
-    private void authorize(GwtXSRFToken token) throws GwtKuraException { checkXSRFToken(token); requireAdmin(); }
+    private void authorize(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token); requireAdmin();
+        if (!isSecureChannel()) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
+    }
+    protected boolean isSecureChannel() { return getThreadLocalRequest() != null && getThreadLocalRequest().isSecure(); }
     protected GwtGatewayKeyResult call(JsonObject request) throws Exception { return new GatewayKeyClient().call(request); }
-    protected GatewayKeyJournal journal() throws Exception {
+    protected Path dataDirectory() throws Exception {
         String directory = ServiceLocator.getInstance().getService(SystemService.class).getKuraDataDirectory();
         if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
-        return new GatewayKeyJournal(Path.of(directory).toRealPath().resolve("gateway-key-operations"));
+        return Path.of(directory).toRealPath();
+    }
+    protected GatewayKeyJournal journal() throws Exception { return new GatewayKeyJournal(dataDirectory().resolve("gateway-key-operations")); }
+    protected GatewayKeyWorkflowAdmission admission() throws Exception {
+        return new GatewayKeyWorkflowAdmission(dataDirectory(),this::original,
+                request -> new GatewayKeyGenerationClient().call(request),request -> new GatewayKeyHandoffClient().call(request));
     }
     protected String operator() throws GwtKuraException {
         var request = getThreadLocalRequest(); var session = request == null ? null : request.getSession(false);
@@ -81,7 +93,8 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
     }
     private GwtGatewayKeyResult submit(JsonObject request, String id, String action, String user, String backupHash, String expectedHash) {
-        try { return journal().submit(id, action, user, backupHash, expectedHash, () -> call(request), this::original); }
+        try { return admission().submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,
+                () -> journal().submit(id, action, user, backupHash, expectedHash, () -> call(request), this::original)); }
         catch (Exception failure) { return GatewayKeyJournal.unknown(id, action); }
         finally { request.remove("passphrase"); }
     }

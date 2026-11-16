@@ -106,4 +106,11 @@ class GatewayKeyHandoffJournalTest {
             finish.countDown(); running.get(3, TimeUnit.SECONDS); assertEquals(1, caller.creates.get());
         } finally { finish.countDown(); executor.shutdownNow(); }
     }
+    @Test void unknownGrantCannotBeBypassedWithNewPreparationAndOperationIds() throws Exception {
+        var intent = GatewayKeyHandoffProtocolTest.intent(); Root caller = new Root(intent); caller.lose = true; caller.absent = true;
+        var journal = new GatewayKeyHandoffJournal(root()); assertEquals("UNKNOWN",journal.submit(intent,caller).state);
+        var before = files(root());
+        assertThrows(IOException.class,() -> journal.submit(GatewayKeyHandoffProtocolTest.intent(),caller));
+        assertEquals(1,caller.creates.get()); assertEquals(before,files(root()));
+    }
 }

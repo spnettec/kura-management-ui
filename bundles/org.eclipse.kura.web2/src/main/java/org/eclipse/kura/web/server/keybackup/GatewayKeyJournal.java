@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import com.google.gson.JsonObject;
@@ -30,7 +31,7 @@ public final class GatewayKeyJournal {
     @FunctionalInterface public interface Writer { GwtGatewayKeyResult run() throws Exception; }
     @FunctionalInterface public interface OriginalReader { GwtGatewayKeyResult read(String id) throws Exception; }
     @FunctionalInterface interface Boundary { void at(String name) throws IOException; }
-    private static final Map<Path, Object> LOCKS = new ConcurrentHashMap<>();
+    private static final Map<Path, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
     private static final int LIMIT = 64;
     private static final Set<String> FILES = Set.of("request.json", "request-complete", "submitted", "result.json", "result-complete");
     private final Path root;
@@ -56,7 +57,7 @@ public final class GatewayKeyJournal {
             write(slot.resolve("request-complete"), ascii(hash + "\n")); this.boundary.at("request-complete");
             for (Path old : previous) {
                 String originalId = old.getFileName().toString();
-                if (!originalLocked(originalId, reader).isTerminal()) {
+                if (!originalLocked(originalId, reader, true).isTerminal()) {
                     GwtGatewayKeyResult blocked = rejected(id, action, "SERVER_PREFLIGHT", "UNRESOLVED_OPERATION");
                     blocked.blockingOperationId = originalId; return finish(slot, hash, blocked);
                 }
@@ -77,17 +78,11 @@ public final class GatewayKeyJournal {
             if (result != null && "SUCCEEDED".equals(result.state)) {
                 return finish(slot, hash, checkedOriginal(result, id, request));
             }
-            // A known Root error can predate Root admission, or refer to an already accepted UUID.
-            // Query that UUID once before classifying a rejection; absence alone never settles UNKNOWN.
+            // A generic Root error and absence cannot establish non-admission.
+            // Only a matching original result can settle a dispatched request.
             try {
                 GwtGatewayKeyResult original = checkedOriginal(reader.read(id), id, request);
                 if (original.isTerminal()) { return finish(slot, hash, original); }
-                if (result != null && id.equals(result.operationId) && action.equals(result.action)
-                        && "ROOT_READ".equals(result.resultSource) && "UNKNOWN".equals(result.state)
-                        && GatewayKeyProtocol.ERRORS.contains(result.error) && !"UNKNOWN".equals(result.error)
-                        && "NOT_FOUND".equals(original.error)) {
-                    return finish(slot, hash, rejected(id, action, "ROOT_PREFLIGHT", result.error));
-                }
             } catch (Exception failure) { /* Only original evidence can resolve a dispatched request. */ }
             return unknown(id, action);
         });
@@ -118,7 +113,23 @@ public final class GatewayKeyJournal {
         });
     }
 
+    /** A cached success is history, not fresh authority to admit another sender. */
+    public void requireSettled(OriginalReader reader) throws Exception {
+        if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return; }
+        locked(false, () -> {
+            for (Path slot : slots()) {
+                String id = slot.getFileName().toString(); GwtGatewayKeyResult current = originalLocked(id,reader,true);
+                if ("REJECTED".equals(current.state) && "SERVER_PREFLIGHT".equals(current.resultSource)) { continue; }
+                if (!"SUCCEEDED".equals(current.state) || !"ROOT_ORIGINAL".equals(current.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
+            }
+            return null;
+        });
+    }
+
     private GwtGatewayKeyResult originalLocked(String id, OriginalReader reader) {
+        return originalLocked(id,reader,false);
+    }
+    private GwtGatewayKeyResult originalLocked(String id, OriginalReader reader, boolean freshRoot) {
         String action = null;
         try {
             Path slot = this.root.resolve(id); JsonObject request = request(slot, id); action = GatewayKeyProtocol.string(request, "action");
@@ -131,7 +142,13 @@ public final class GatewayKeyJournal {
                 GatewayKeyProtocol.keys(document, "schema", "requestSha256", "result");
                 if (!"yofc.kura.gateway-key.result.v1".equals(GatewayKeyProtocol.string(document, "schema"))
                         || !requestHash.equals(GatewayKeyProtocol.string(document, "requestSha256"))) { throw new IOException(); }
-                return decodeResult(document.getAsJsonObject("result"), request);
+                GwtGatewayKeyResult saved = decodeResult(document.getAsJsonObject("result"), request);
+                if ("ROOT_PREFLIGHT".equals(saved.resultSource) || (freshRoot && "SUCCEEDED".equals(saved.state))) {
+                    // Older code inferred rejection from a generic error plus NOT_FOUND.
+                    // Preserve those files, but require the original Root outcome instead.
+                    return reader == null ? unknown(id, action) : checkedOriginal(reader.read(id), id, request);
+                }
+                return saved;
             }
             if (reader == null) { return unknown(id, action); }
             if (Files.exists(slot.resolve("submitted"), LinkOption.NOFOLLOW_LINKS)
@@ -260,7 +277,11 @@ public final class GatewayKeyJournal {
         return result;
     }
     private <T> T locked(boolean create, Callable<T> action) throws Exception {
-        synchronized (LOCKS.computeIfAbsent(this.root, ignored -> new Object())) {
+        Path key = this.root.getParent().toRealPath().resolve(this.root.getFileName());
+        ReentrantLock local = LOCKS.computeIfAbsent(key, ignored -> new ReentrantLock());
+        if (local.isHeldByCurrentThread()) { throw new IOException("BUSY"); }
+        local.lock();
+        try {
             directory(this.root, create); Path lock = this.root.resolve(".key.lock");
             Set<java.nio.file.OpenOption> options = new java.util.HashSet<>();
             options.add(StandardOpenOption.WRITE); options.add(LinkOption.NOFOLLOW_LINKS);
@@ -268,9 +289,10 @@ public final class GatewayKeyJournal {
             try (FileChannel channel = FileChannel.open(lock, options, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
                     FileLock guard = channel.tryLock()) {
                 if (guard == null) { throw new IOException("BUSY"); }
-                read(lock, 0); return action.call();
+                // Closing any other descriptor for this inode would release POSIX process locks.
+                checkFile(lock, 0); return action.call();
             }
-        }
+        } finally { local.unlock(); }
     }
     private void directory(Path path) throws IOException { directory(path, false); }
     private void directory(Path path, boolean create) throws IOException {
@@ -282,11 +304,15 @@ public final class GatewayKeyJournal {
         if (!info.isDirectory() || !info.permissions().equals(PosixFilePermissions.fromString("rwx------"))
                 || !info.owner().equals(Files.getOwner(this.root.getParent()))) { throw new IOException("UNSAFE_JOURNAL"); }
     }
-    private byte[] read(Path path, int limit) throws IOException {
+    private PosixFileAttributes checkFile(Path path, int limit) throws IOException {
         PosixFileAttributes info = Files.readAttributes(path, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!info.isRegularFile() || info.size() > limit || !info.permissions().equals(PosixFilePermissions.fromString("rw-------"))
                 || !info.owner().equals(Files.getOwner(this.root))
                 || ((Number) Files.getAttribute(path, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).longValue() != 1) { throw new IOException("UNSAFE_JOURNAL"); }
+        return info;
+    }
+    private byte[] read(Path path, int limit) throws IOException {
+        PosixFileAttributes info = checkFile(path, limit);
         try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
             ByteBuffer bytes = ByteBuffer.allocate((int) info.size());
             while (bytes.hasRemaining()) { if (file.read(bytes) < 0) { throw new IOException(); } }
