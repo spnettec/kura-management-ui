@@ -62,7 +62,7 @@ class ModeledMain:
         return dict(ActiveState='active',SubState='running',MainPID=str(json.loads(expected.read_bytes())['core']),ControlPID='0',ControlGroup='/system.slice/kura.service',InvocationID='a'*32)
     @staticmethod
     def process_group(pid):return '/system.slice/kura.service'
-manager.generation_module=lambda:(SimpleNamespace(Generations=ModeledMain),None)
+manager.generation_component=lambda:(ModeledMain(manager),None)
 manager.handoff_component=lambda:generation.Handoffs(manager)
 def recovery_owner(pid,uid):
     service.require(uid==65533 and pid==json.loads(expected.read_bytes())['recovery'] and manager.writer_process(pid)[0]==uid,'FORBIDDEN')

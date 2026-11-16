@@ -50,7 +50,6 @@ def ordinary():
 worker=r'''
 import json,os,socket,sys
 from pathlib import Path
-from types import SimpleNamespace
 sys.path.insert(0,sys.argv[1])
 import kura_key_service as service
 root,data,expected,ready,stop=map(Path,sys.argv[2:7])
@@ -62,7 +61,7 @@ class ModeledMain:
             ControlPID='0',ControlGroup='/system.slice/kura.service',InvocationID='a'*32)
     @staticmethod
     def process_group(pid):return '/system.slice/kura.service'
-manager.generation_module=lambda:(SimpleNamespace(Generations=ModeledMain),None)
+manager.generation_component=lambda:(ModeledMain(manager),None)
 status={line.split(':',1)[0]:line.split(':',1)[1].strip() for line in Path('/proc/self/status').read_text().splitlines()
     if line.split(':',1)[0] in ('Uid','CapEff','CapBnd','CapAmb','NoNewPrivs')}
 assert status['Uid']=='0\t0\t0\t0' and status['NoNewPrivs']=='1',status
