@@ -7,6 +7,10 @@ import java.util.List;
 import com.google.gson.JsonObject;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.web.server.keybackup.GatewayKeyHandoffClient;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationClient;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationJournal;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationProtocol;
+import org.eclipse.kura.web.server.keybackup.GatewayKeyProtocol;
 import org.eclipse.kura.web.server.keybackup.GatewayKeyHandoffJournal;
 import org.eclipse.kura.web.server.keybackup.GatewayKeyHandoffProtocol;
 import org.eclipse.kura.web.server.util.ServiceLocator;
@@ -16,6 +20,7 @@ import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.KuraPermission;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyHandoff;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyHandoffRequest;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyGeneration;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import org.eclipse.kura.web.shared.service.GwtGatewayKeyHandoffService;
 import org.eclipse.kura.web.shared.util.GatewayKeyInputs;
@@ -34,6 +39,12 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
     }
     protected boolean isSecureChannel() { return getThreadLocalRequest() != null && getThreadLocalRequest().isSecure(); }
     protected GwtGatewayKeyHandoff call(JsonObject request) throws Exception { return new GatewayKeyHandoffClient().call(request); }
+    protected GwtGatewayKeyGeneration callGeneration(JsonObject request) throws Exception { return new GatewayKeyGenerationClient().call(request); }
+    protected GatewayKeyGenerationJournal generationJournal() throws Exception {
+        String directory = ServiceLocator.getInstance().getService(SystemService.class).getKuraDataDirectory();
+        if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
+        return new GatewayKeyGenerationJournal(Path.of(directory).toRealPath().resolve("gateway-key-generations"));
+    }
     protected GatewayKeyHandoffJournal journal() throws Exception {
         String directory = ServiceLocator.getInstance().getService(SystemService.class).getKuraDataDirectory();
         if (directory == null || !Path.of(directory).isAbsolute()) { throw new IllegalStateException(); }
@@ -48,6 +59,60 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
             throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS);
         }
         return user;
+    }
+
+    @Override public GwtGatewayKeyGeneration getGenerationSource(GwtXSRFToken token) throws GwtKuraException {
+        authorize(token); return readGeneration(GatewayKeyProtocol.request("core-validation-info"));
+    }
+    @Override public GwtGatewayKeyGeneration prepareGeneration(GwtXSRFToken token, String id, String key, String ring,
+            String passphrase) throws GwtKuraException {
+        authorize(token); String user = operator(); JsonObject request = GatewayKeyProtocol.request("generation-prepare");
+        request.addProperty("operationId", id); request.addProperty("passphrase", passphrase);
+        JsonObject source = new JsonObject(); source.addProperty("keySha256", key); source.addProperty("ringSha256", ring);
+        request.add("expectedSource", source); validateGeneration(request); return submitGeneration(request, id, user);
+    }
+    @Override public GwtGatewayKeyGeneration verifyGenerationBackup(GwtXSRFToken token, String id, String preparation,
+            String ring, String encryptedBackup, String passphrase) throws GwtKuraException {
+        authorize(token); String user = operator(); JsonObject request = GatewayKeyProtocol.request("generation-backup-verify");
+        request.addProperty("operationId", id); request.addProperty("preparationId", preparation);
+        request.addProperty("expectedRingSha256", ring); request.addProperty("passphrase", passphrase);
+        try { request.add("backup", GatewayKeyGenerationProtocol.backup(encryptedBackup)); }
+        catch (Exception failure) { request.remove("passphrase"); throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+        validateGeneration(request); return submitGeneration(request, id, user);
+    }
+    @Override public GwtGatewayKeyGeneration getGenerationOperation(GwtXSRFToken token, String id) throws GwtKuraException {
+        authorize(token); id(id); String user = operator();
+        try { return generationJournal().original(id, user, this::callGeneration); }
+        catch (Exception failure) { return generationUnknown(id, "operation-read"); }
+    }
+    @Override public List<GwtGatewayKeyGeneration> listGenerationOperations(GwtXSRFToken token) throws GwtKuraException {
+        authorize(token); String user = operator();
+        try { return generationJournal().list(user); }
+        catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
+    }
+    @Override public GwtGatewayKeyGeneration getPublicationPlan(GwtXSRFToken token, String preparation, String verification,
+            String ring) throws GwtKuraException {
+        authorize(token); id(preparation); id(verification); String user = operator();
+        if (!GatewayKeyInputs.digest(ring) || preparation.equals(verification)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+        try { return generationJournal().plan(preparation, verification, ring, user, this::callGeneration); }
+        catch (Exception failure) { return generationUnknown(null, "generation-publication-plan"); }
+    }
+    private GwtGatewayKeyGeneration submitGeneration(JsonObject request, String id, String user) {
+        try { return generationJournal().submit(request, user, this::callGeneration); }
+        catch (Exception failure) { return generationUnknown(id, request.get("action").getAsString()); }
+        finally { request.remove("passphrase"); request.remove("backup"); }
+    }
+    private GwtGatewayKeyGeneration readGeneration(JsonObject request) {
+        try { return callGeneration(request); }
+        catch (Exception failure) { return generationUnknown(null, request.get("action").getAsString()); }
+    }
+    private static void validateGeneration(JsonObject request) throws GwtKuraException {
+        try { GatewayKeyGenerationProtocol.validate(request); }
+        catch (Exception failure) { request.remove("passphrase"); request.remove("backup"); throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+    }
+    private static GwtGatewayKeyGeneration generationUnknown(String id, String action) {
+        GwtGatewayKeyGeneration result = new GwtGatewayKeyGeneration(); result.operationId = id; result.action = action;
+        result.state = id == null ? "UNAVAILABLE" : "UNKNOWN"; result.resultSource = "SENDER_INTENT"; result.error = "UNAVAILABLE"; return result;
     }
 
     @Override public GwtGatewayKeyHandoff createHandoff(GwtXSRFToken token, GwtGatewayKeyHandoffRequest input) throws GwtKuraException {

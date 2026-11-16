@@ -39,6 +39,7 @@ public final class GatewayKeyTabUi extends Composite {
     private static final String FORMAT = "yofc-kura-gateway-master-key-v1";
     private final GwtGatewayKeyServiceAsync service = GWT.create(GwtGatewayKeyService.class);
     private final GatewayKeyHandoffHistoryUi handoffs = new GatewayKeyHandoffHistoryUi();
+    private final GatewayKeyGenerationUi generations = new GatewayKeyGenerationUi();
     private final GwtSecurityTokenServiceAsync tokens = GWT.create(GwtSecurityTokenService.class);
     private final PasswordTextBox backupPassword = new PasswordTextBox(), backupConfirmation = new PasswordTextBox(), restorePassword = new PasswordTextBox();
     private final FileUpload upload = new FileUpload();
@@ -91,7 +92,7 @@ public final class GatewayKeyTabUi extends Composite {
         panel.add(notice); panel.add(operation); panel.add(queryPending); panel.add(acknowledge);
         panel.add(readHistory); history.getElement().setAttribute("aria-label", MSGS.gatewayKeyHistory()); panel.add(history);
         field(panel, MSGS.gatewayKeyOriginalId(), originalId); originalId.setMaxLength(36); panel.add(query);
-        panel.add(handoffs);
+        panel.add(generations); panel.add(handoffs);
         for (Label text : new Label[] {currentFingerprint, inspection, notice, operation}) {
             text.getElement().getStyle().setProperty("overflowWrap", "anywhere");
         }
@@ -114,7 +115,7 @@ public final class GatewayKeyTabUi extends Composite {
         history.addChangeHandler(event -> { if (history.getSelectedIndex() > 0) { originalId.setText(history.getSelectedValue()); } render(); });
         initWidget(panel); render();
     }
-    public void enableForAdmin() { enabled = true; handoffs.enableForAdmin(); render(); }
+    public void enableForAdmin() { enabled = true; handoffs.enableForAdmin(); generations.enableForAdmin(); render(); }
     public void refresh() {
         if (!enabled || !isAttached()) { return; }
         activated = true; epoch++; busy = false; serviceAvailable = false; keyReady = false;
@@ -123,8 +124,9 @@ public final class GatewayKeyTabUi extends Composite {
             Storage storage = Storage.getLocalStorageIfSupported(); if (storage == null) { throw new IllegalStateException(); }
             storageRaw = storage.getItem(STORAGE); intent = storageRaw == null ? null : parseIntent(storageRaw); storageFault = false;
         } catch (Exception failure) { storageFault = true; notice.setText(MSGS.gatewayKeyStorageFault()); }
-        recoveryInfo = null; recoveryFingerprint.setText(""); recoveryLink.setVisible(false);
+        recoveryInfo = null; recoveryFingerprint.setText(""); recoveryLink.setVisible(false); generations.recoveryAvailable(false);
         handoffs.refresh();
+        generations.refresh();
         render(); readStatus(); readRecoveryInfo(); history(); if (intent != null) { original(pendingId()); }
     }
     @Override protected void onAttach() { super.onAttach(); if (enabled) { listener = listen(this); } }
@@ -177,7 +179,7 @@ public final class GatewayKeyTabUi extends Composite {
     private void readRecoveryInfo() {
         if (!enabled || !activated) { return; }
         final int generation = epoch, request = ++recoveryEpoch;
-        recoveryInfo = null; recoveryFingerprint.setText(""); recoveryLink.setVisible(false); render();
+        recoveryInfo = null; recoveryFingerprint.setText(""); recoveryLink.setVisible(false); generations.recoveryAvailable(false); render();
         Runnable unavailable = () -> {
             if (live(generation) && request == recoveryEpoch) { recoveryNotice.setText(MSGS.gatewayRecoveryUnavailable()); render(); }
         };
@@ -192,7 +194,7 @@ public final class GatewayKeyTabUi extends Composite {
                 if (address.isEmpty()) { unavailable.run(); return; }
                 recoveryInfo = value; recoveryNotice.setText("");
                 recoveryFingerprint.setText(MSGS.gatewayRecoveryFingerprint() + " " + value.certificateSha256);
-                recoveryLink.setHref(address); recoveryLink.setVisible(true); render();
+                recoveryLink.setHref(address); recoveryLink.setVisible(true); generations.recoveryAvailable(true); render();
             }
         }), unavailable);
     }
