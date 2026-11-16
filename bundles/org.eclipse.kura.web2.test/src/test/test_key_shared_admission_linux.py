@@ -91,7 +91,7 @@ with socket.socket(fileno=int(sys.argv[8])) as server:
             try:response,descriptor=service.serve_request(manager,request,pid,uid,65534,65533,None);assert descriptor is None
             except service.Failure as error:response=dict(schema=1,error=error.reason)
             service.send_frame(connection,response)
-records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE','NOT_ADMITTED','NOT_ADMITTED','NOT_ADMITTED','NOT_ADMITTED']
+records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE']+['NOT_ADMITTED']*5
 assert not list(manager.operations.iterdir()) and not (manager.state/'startups').exists() and dispatches==['restore']
 print(json.dumps(dict(rootStatus=root_status,peers=peers,rootPrivateReadsRefused=denied,actions=actions,admissionStates=[dict(source=v['source'],state=v['state']) for v in records],nativeHandlerModelCalls=1,nativeKeyOperations=0,systemdMainAndNativeHandler='modeled')),flush=True)
 '''
@@ -118,6 +118,24 @@ assert sender.view('restore',abandoned)['phase']=='RESERVED' and not list(journa
 closed=sender.close('restore',abandoned);assert closed['phase']=='NOT_ADMITTED' and closed['closed']
 assert sender.load('restore',abandoned)[2] and not list(journal.operations.iterdir())
 try:sender.submit('restore',abandoned,abandoned_request,lambda:callbacks.append('late-closed'))
+except r.protocol.Failure:pass
+assert callbacks==[]
+# New private startup branch: close only a confirmed original Root reservation.
+# This exercises production metadata/UID handling, without backup decryption authorization.
+startup=str(uuid.uuid4());restore=str(uuid.uuid4())
+start_request=dict(schema=1,action='core-start',operationId=startup,restoreOperationId=restore,expectedKeySha256='1'*64)
+start_intent=dict(schema=1,operationId=startup,restoreOperationId=restore,expectedKeySha256='1'*64)
+start_path=journal.starts/(startup+'.json')
+def before_start_command():
+    journal.write_new(start_path,start_intent);raise OSError('modeled interruption after private startup intent')
+try:sender.submit('start',startup,start_request,before_start_command)
+except OSError:pass
+before=start_path.read_bytes();metadata=start_path.stat()
+assert sender.view('start',startup)['phase']=='RESERVED'
+assert sender.close('start',startup)['closed']
+assert r.Controller(client,journal,sender).active_start_records()==[]
+assert start_path.read_bytes()==before and start_path.stat()==metadata
+try:sender.submit('start',startup,start_request,lambda:callbacks.append('late-start'))
 except r.protocol.Failure:pass
 assert callbacks==[]
 identity=str(uuid.uuid4());value=request(identity)
@@ -157,6 +175,7 @@ try:
     stop.touch();out,error=process.communicate(timeout=5);assert process.returncode==0,(out,error);result=json.loads(out)
     result.update(actualInstalledMainAcceptance=False,remoteUnknownRedispatched=False,
         receiverOriginalReservedReadAndClosedReceipt=True,receiverControllerBackupAuthorizationInThisNativeRun=False,
+        receiverPrivateStartupIntentClosedAndRetained=True,receiverClosedStartupAdmissionReleasedReadOnly=True,
         testedNativeSourceSha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (native/'kura_key_service.py',native/'kura_key_service_lifecycle.py',native/'kura_key_recovery.py')},
         testedInputClassSha256={str(p.relative_to(classes)):hashlib.sha256(p.read_bytes()).hexdigest() for p in classes.rglob('*.class') if any(n in p.name for n in ('GatewayKeySenderAdmission','GatewayKeySenderNamespace','GatewayKeyRootTransport','GatewayKeyClient','GatewayKeyWorkflowAdmission','GatewayKeyNoDispatchJournal','GwtGatewayKeyAdmission'))})
     print(json.dumps(result))
