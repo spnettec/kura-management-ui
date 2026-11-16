@@ -23,6 +23,9 @@ public final class GatewayKeySenderNamespace {
             "generation-backup-verify", "generation-handoff-create");
     private static final Set<String> ORIGINAL_READS = Set.of("operation-read", "generation-handoff-read",
             "generation-handoff-token-read", "generation-publication-plan");
+    private static final Set<String> METADATA_WRITES=Set.of("sender-private-fence","journal-archive","journal-archive-continue");
+    private static final Set<String> METADATA_READS=Set.of("sender-private-fence-read","sender-private-fence-plan",
+            "journal-archive-read","journal-archive-plan");
     private static final ThreadLocal<JsonObject> BOUND = new ThreadLocal<>();
     @FunctionalInterface interface Endpoint { byte[] exchange(byte[] request) throws Exception; }
     private final Path data;
@@ -34,12 +37,13 @@ public final class GatewayKeySenderNamespace {
         this.data = data; this.endpoint = endpoint;
     }
 
-    /** Called only inside a journal's first-dispatch callback, after its durable local intent. */
+    /** Bind first writers and metadata writes; original reads check the saved namespace without rebinding. */
     public <T> T call(JsonObject request, Callable<T> writer) throws Exception {
         String action = GatewayKeyProtocol.string(request, "action");
-        boolean mutating = MUTATIONS.contains(action);
+        boolean mutating = MUTATIONS.contains(action) || METADATA_WRITES.contains(action);
         Path marker = this.data.resolve("gateway-key-namespace.json");
-        if (!mutating && (!ORIGINAL_READS.contains(action) || !Files.exists(marker, LinkOption.NOFOLLOW_LINKS))) { return writer.call(); }
+        if(METADATA_READS.contains(action) && !Files.exists(marker,LinkOption.NOFOLLOW_LINKS))throw new IOException("CONFLICT");
+        if (!mutating && ((!ORIGINAL_READS.contains(action) && !METADATA_READS.contains(action)) || !Files.exists(marker, LinkOption.NOFOLLOW_LINKS))) { return writer.call(); }
         if (BOUND.get() != null) {
             if (GatewayKeySenderAdmission.active() && this.data.toString().equals(text(BOUND.get(),"dataDirectory"))) { return writer.call(); }
             throw new IOException("BUSY");
@@ -66,12 +70,17 @@ public final class GatewayKeySenderNamespace {
     static byte[] encode(JsonObject request) throws IOException {
         JsonObject binding = BOUND.get();
         String action = GatewayKeyProtocol.string(request, "action");
-        if (binding == null || !(MUTATIONS.contains(action) || ORIGINAL_READS.contains(action))) {
+        if (binding == null || !(MUTATIONS.contains(action) || ORIGINAL_READS.contains(action)
+                || METADATA_WRITES.contains(action) || METADATA_READS.contains(action))) {
             return GatewayKeySenderAdmission.encode(request);
         }
         JsonObject frame = GatewayKeyProtocol.request("gwt-bound-request");
         frame.add("binding", binding); frame.add("request", request);
         return GatewayKeySenderAdmission.encode(frame);
+    }
+
+    static JsonObject currentBinding() throws IOException {
+        if(BOUND.get()==null)throw new IOException("UNAVAILABLE");return BOUND.get().deepCopy();
     }
 
     private JsonObject bind() throws Exception {

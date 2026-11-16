@@ -24,7 +24,9 @@ final class GatewayKeyNoDispatchJournal {
     private static final String SCHEMA = "yofc.kura.gateway-key.no-dispatch.v1";
     private static final int LIMIT = 64;
     private final Path data, root;
-    GatewayKeyNoDispatchJournal(Path data) { this.data = data; this.root = data.resolve("gateway-key-not-dispatched"); }
+    private final GatewayKeyNoDispatchArchive archive;
+    GatewayKeyNoDispatchJournal(Path data) { this(data,new GatewayKeyNoDispatchArchive(data)); }
+    GatewayKeyNoDispatchJournal(Path data,GatewayKeyNoDispatchArchive archive) { this.data=data;this.root=data.resolve("gateway-key-not-dispatched");this.archive=archive; }
 
     static JsonObject metadata(GatewayKeyWorkflowAdmission.Kind kind, JsonObject request, String user) throws Exception {
         JsonObject result = request.deepCopy();
@@ -72,7 +74,8 @@ final class GatewayKeyNoDispatchJournal {
         if (!Files.exists(slot,LinkOption.NOFOLLOW_LINKS)) { return null; }
         directory(slot);
         try (Stream<Path> files=Files.list(slot)) {
-            if (!files.map(p->p.getFileName().toString()).collect(Collectors.toSet()).equals(Set.of("receipt.json","complete"))) { throw new IOException("UNSAFE_JOURNAL"); }
+            Set<String> names=files.map(p->p.getFileName().toString()).collect(Collectors.toSet());
+            if (!names.equals(Set.of("receipt.json","complete")) && !names.equals(Set.of("receipt.json","complete","archive.json"))) { throw new IOException("UNSAFE_JOURNAL"); }
         }
         byte[] bytes=readFile(slot.resolve("receipt.json"),12288);
         if (!new String(readFile(slot.resolve("complete"),65),StandardCharsets.US_ASCII).equals(GatewayKeyJournal.hash(bytes)+"\n")) { throw new IOException("UNSAFE_JOURNAL"); }
@@ -83,6 +86,7 @@ final class GatewayKeyNoDispatchJournal {
         GatewayKeyWorkflowAdmission.Kind kind=GatewayKeyWorkflowAdmission.Kind.valueOf(text(receipt,"kind"));
         JsonObject request=GatewayKeyGenerationProtocol.object(receipt,"request"); validate(kind,request);
         if (!id.equals(id(kind,request))) { throw new IOException("UNSAFE_JOURNAL"); }
+        this.archive.intent(id,bytes);
         return new GatewayKeyWorkflowAdmission.NotDispatched(kind,request);
     }
     List<GatewayKeyWorkflowAdmission.NotDispatched> list() throws Exception {
@@ -90,13 +94,14 @@ final class GatewayKeyNoDispatchJournal {
         if (!Files.exists(this.root,LinkOption.NOFOLLOW_LINKS)) { return result; }
         directory(this.root); List<Path> slots;
         try (Stream<Path> files=Files.list(this.root)) { slots=files.sorted().collect(Collectors.toList()); }
-        if (slots.size()>LIMIT) { throw new IOException("CAPACITY"); }
-        for (Path slot:slots) { result.add(read(slot.getFileName().toString())); } return result;
+        for (Path slot:slots) { result.add(read(slot.getFileName().toString())); }
+        if(active(slots)>LIMIT)throw new IOException("CAPACITY");return result;
     }
     GatewayKeyWorkflowAdmission.NotDispatched record(GatewayKeyWorkflowAdmission.Kind kind, String id, JsonObject request) throws Exception {
         validate(kind,request); if (!id.equals(id(kind,request))) { throw new IllegalArgumentException(); }
-        List<GatewayKeyWorkflowAdmission.NotDispatched> previous=list();
-        if (previous.size()>=LIMIT) { throw new IOException("CAPACITY"); }
+        list();
+        List<Path> slots=new ArrayList<>();if(Files.exists(this.root,LinkOption.NOFOLLOW_LINKS))try(Stream<Path> files=Files.list(this.root)){slots=files.collect(Collectors.toList());}
+        if(active(slots)>=LIMIT) { throw new IOException("CAPACITY"); }
         if (!Files.exists(this.root,LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectory(this.root,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))); sync(this.data);
         }
@@ -108,6 +113,12 @@ final class GatewayKeyNoDispatchJournal {
         value.add("request",request.deepCopy()); byte[] bytes=value.toString().getBytes(StandardCharsets.UTF_8);
         write(slot.resolve("receipt.json"),bytes); write(slot.resolve("complete"),(GatewayKeyJournal.hash(bytes)+"\n").getBytes(StandardCharsets.US_ASCII));
         sync(slot); return read(id);
+    }
+    byte[] original(String id) throws Exception {
+        if(read(id)==null)throw new IOException("NOT_FOUND");return readFile(this.root.resolve(id).resolve("receipt.json"),12288);
+    }
+    private int active(List<Path> slots) throws Exception {
+        int result=0;for(Path slot:slots){String id=slot.getFileName().toString();if(!this.archive.archived(id,readFile(slot.resolve("receipt.json"),12288)))result++;}return result;
     }
     private String attribute(String name) throws IOException { return Files.getAttribute(this.data,name,LinkOption.NOFOLLOW_LINKS).toString(); }
     private void directory(Path path) throws IOException {

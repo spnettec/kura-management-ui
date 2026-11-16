@@ -173,6 +173,17 @@ public final class GatewayKeyWorkflowAdmission {
             return result;
         });
     }
+    /** Metadata only. HTTP callers must provide the existing ADMIN and XSRF checks. */
+    public JsonObject archiveNoDispatch(Kind kind,String id,String operator) throws Exception {
+        GatewayKeyProtocol.id(id);
+        return locked(()->{
+            NotDispatched receipt=receiptLocked(kind,id,operator);
+            if(receipt==null || receipt.closed)throw new IOException("NOT_FOUND");
+            requireNoOwningIntent(id);
+            GatewayKeyNoDispatchJournal journal=new GatewayKeyNoDispatchJournal(this.data.toRealPath());
+            return new GatewayKeyNoDispatchArchive(this.data.toRealPath()).archive(id,journal.original(id));
+        });
+    }
     private NotDispatched receiptLocked(Kind kind,String id,String operator) throws Exception {
         NotDispatched receipt=new GatewayKeyNoDispatchJournal(this.data.toRealPath()).read(id);
         if (receipt==null) { return closedReceipt(kind,id,operator); }
