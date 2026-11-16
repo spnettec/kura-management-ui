@@ -20,6 +20,9 @@ class GwtGatewayKeyHandoffServiceTest {
     @TempDir Path temporary;
     class Servlet extends GwtGatewayKeyHandoffServiceImpl {
         boolean token = true, admin = true, secure = true, lose, absent;
+        @Override protected GatewayKeySenderAdmission senderAdmission(Path directory) {
+            return GatewayKeySenderAdmissionTest.model(directory);
+        }
         @Override protected <T> T withSenderNamespace(Path directory, JsonObject request, java.util.concurrent.Callable<T> action) throws Exception {
             return GatewayKeySenderNamespaceTest.rooted(directory,request,action);
         }

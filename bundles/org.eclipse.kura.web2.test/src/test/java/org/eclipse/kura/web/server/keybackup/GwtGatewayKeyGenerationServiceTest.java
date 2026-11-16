@@ -23,6 +23,9 @@ class GwtGatewayKeyGenerationServiceTest {
         @Override public void checkXSRFToken(GwtXSRFToken ignored) throws GwtKuraException {
             if (!token) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
         }
+        @Override protected GatewayKeySenderAdmission senderAdmission(Path directory) {
+            return GatewayKeySenderAdmissionTest.model(directory);
+        }
         @Override protected <T> T withSenderNamespace(Path directory, JsonObject request, java.util.concurrent.Callable<T> action) throws Exception {
             return GatewayKeySenderNamespaceTest.rooted(directory,request,action);
         }

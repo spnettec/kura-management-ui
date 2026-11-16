@@ -40,7 +40,10 @@ public final class GatewayKeySenderNamespace {
         boolean mutating = MUTATIONS.contains(action);
         Path marker = this.data.resolve("gateway-key-namespace.json");
         if (!mutating && (!ORIGINAL_READS.contains(action) || !Files.exists(marker, LinkOption.NOFOLLOW_LINKS))) { return writer.call(); }
-        if (BOUND.get() != null) { throw new IOException("BUSY"); }
+        if (BOUND.get() != null) {
+            if (GatewayKeySenderAdmission.active() && this.data.toString().equals(text(BOUND.get(),"dataDirectory"))) { return writer.call(); }
+            throw new IOException("BUSY");
+        }
         JsonObject binding;
         if (mutating) { binding = bind(); }
         else {
@@ -60,15 +63,15 @@ public final class GatewayKeySenderNamespace {
         finally { BOUND.remove(); }
     }
 
-    static byte[] encode(JsonObject request) {
+    static byte[] encode(JsonObject request) throws IOException {
         JsonObject binding = BOUND.get();
         String action = GatewayKeyProtocol.string(request, "action");
         if (binding == null || !(MUTATIONS.contains(action) || ORIGINAL_READS.contains(action))) {
-            return request.toString().getBytes(StandardCharsets.UTF_8);
+            return GatewayKeySenderAdmission.encode(request);
         }
         JsonObject frame = GatewayKeyProtocol.request("gwt-bound-request");
         frame.add("binding", binding); frame.add("request", request);
-        return frame.toString().getBytes(StandardCharsets.UTF_8);
+        return GatewayKeySenderAdmission.encode(frame);
     }
 
     private JsonObject bind() throws Exception {

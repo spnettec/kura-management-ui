@@ -55,21 +55,32 @@ public final class GatewayKeyWorkflowAdmission {
     private final GatewayKeyJournal.OriginalReader legacy;
     private final GatewayKeyGenerationJournal.Caller generation;
     private final GatewayKeyHandoffJournal.Caller handoff;
+    private final GatewayKeySenderAdmission sender;
 
-    public GatewayKeyWorkflowAdmission(Path data, GatewayKeyJournal.OriginalReader legacy,
+    GatewayKeyWorkflowAdmission(Path data, GatewayKeyJournal.OriginalReader legacy,
             GatewayKeyGenerationJournal.Caller generation, GatewayKeyHandoffJournal.Caller handoff) {
+        this(data,legacy,generation,handoff,null,false);
+    }
+    public GatewayKeyWorkflowAdmission(Path data, GatewayKeyJournal.OriginalReader legacy,
+            GatewayKeyGenerationJournal.Caller generation, GatewayKeyHandoffJournal.Caller handoff, GatewayKeySenderAdmission sender) {
+        this(data,legacy,generation,handoff,sender,true);
+    }
+    private GatewayKeyWorkflowAdmission(Path data, GatewayKeyJournal.OriginalReader legacy,
+            GatewayKeyGenerationJournal.Caller generation, GatewayKeyHandoffJournal.Caller handoff, GatewayKeySenderAdmission sender,boolean production) {
         if (!data.isAbsolute()) { throw new IllegalArgumentException(); }
+        if (production && sender==null) { throw new IllegalArgumentException(); }
         this.data = data.normalize(); this.legacy = legacy; this.generation = generation; this.handoff = handoff;
+        this.sender=sender;
     }
 
     /** Existing IDs reach only their journal's original-read branch, even while another sender is unresolved. */
     public <T> T submit(Kind kind, String id, Callable<T> originalOrFirstWriter) throws Exception {
-        return submitMetadata(kind,id,null,originalOrFirstWriter);
+        return submitMetadata(kind,id,null,null,null,originalOrFirstWriter);
     }
     public <T> T submit(Kind kind,String id,JsonObject request,String operator,Callable<T> originalOrFirstWriter) throws Exception {
-        return submitMetadata(kind,id,GatewayKeyNoDispatchJournal.metadata(kind,request,operator),originalOrFirstWriter);
+        return submitMetadata(kind,id,GatewayKeyNoDispatchJournal.metadata(kind,request,operator),request,operator,originalOrFirstWriter);
     }
-    private <T> T submitMetadata(Kind kind,String id,JsonObject metadata,Callable<T> originalOrFirstWriter) throws Exception {
+    private <T> T submitMetadata(Kind kind,String id,JsonObject metadata,JsonObject request,String operator,Callable<T> originalOrFirstWriter) throws Exception {
         GatewayKeyProtocol.id(id);
         return locked(() -> {
             GatewayKeyNoDispatchJournal receipts=new GatewayKeyNoDispatchJournal(this.data.toRealPath());
@@ -79,7 +90,8 @@ public final class GatewayKeyWorkflowAdmission {
                 if (metadata!=null && !denied.request.equals(metadata)) { throw new IOException("CONFLICT"); }
                 throw denied;
             }
-            if (!Files.exists(intent(kind,id),LinkOption.NOFOLLOW_LINKS)) {
+            boolean first=!Files.exists(intent(kind,id),LinkOption.NOFOLLOW_LINKS);
+            if (first) {
                 try {
                     requireOtherSendersSettled(kind);
                     if (metadata!=null && kind==Kind.GENERATION) { new GatewayKeyGenerationJournal(this.data.resolve("gateway-key-generations")).requireSettled(this.generation); }
@@ -91,6 +103,15 @@ public final class GatewayKeyWorkflowAdmission {
                     // Also refuse to conceal a Root UUID that predates this sender's inventory.
                     requireNoOwningIntent(id);
                     requireMissingOriginal(kind,id);
+                    throw receipts.record(kind,id,metadata);
+                }
+            }
+            if(first && this.sender!=null) {
+                if(request==null) { throw new IOException("ADMISSION_METADATA_REQUIRED"); }
+                try { return this.sender.submit(kind,id,request,operator,originalOrFirstWriter); }
+                catch(GatewayKeySenderAdmission.NotAdmitted rootDenied) {
+                    // Root durably refused intake and this key-journal callback never ran.
+                    requireNoOwningIntent(id);requireMissingOriginal(kind,id);
                     throw receipts.record(kind,id,metadata);
                 }
             }

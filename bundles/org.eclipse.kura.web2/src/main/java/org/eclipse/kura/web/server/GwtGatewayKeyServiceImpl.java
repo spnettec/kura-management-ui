@@ -44,10 +44,13 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         return Path.of(directory).toRealPath();
     }
     protected GatewayKeyJournal journal(Path directory) throws Exception { return new GatewayKeyJournal(directory.resolve("gateway-key-operations")); }
+    protected org.eclipse.kura.web.server.keybackup.GatewayKeySenderAdmission senderAdmission(Path directory) {
+        return new org.eclipse.kura.web.server.keybackup.GatewayKeySenderAdmission(directory);
+    }
     protected GatewayKeyWorkflowAdmission admission(Path directory) throws Exception {
         return new GatewayKeyWorkflowAdmission(directory,id -> original(directory,id),
                 request -> withSenderNamespace(directory,request,() -> new GatewayKeyGenerationClient().call(request)),
-                request -> withSenderNamespace(directory,request,() -> new GatewayKeyHandoffClient().call(request)));
+                request -> withSenderNamespace(directory,request,() -> new GatewayKeyHandoffClient().call(request)),senderAdmission(directory));
     }
     protected String operator() throws GwtKuraException {
         var request = getThreadLocalRequest(); var session = request == null ? null : request.getSession(false);
