@@ -57,6 +57,7 @@ public final class GatewayKeyJournal {
             write(slot.resolve("request-complete"), ascii(hash + "\n")); this.boundary.at("request-complete");
             for (Path old : previous) {
                 String originalId = old.getFileName().toString();
+                  if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.LEGACY,originalId))continue;
                 if (!originalLocked(originalId, reader, true).isTerminal()) {
                     GwtGatewayKeyResult blocked = rejected(id, action, "SERVER_PREFLIGHT", "UNRESOLVED_OPERATION");
                     blocked.blockingOperationId = originalId; return finish(slot, hash, blocked);
@@ -118,7 +119,9 @@ public final class GatewayKeyJournal {
         if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return; }
         locked(false, () -> {
             for (Path slot : slots()) {
-                String id = slot.getFileName().toString(); GwtGatewayKeyResult current = originalLocked(id,reader,true);
+                  String id = slot.getFileName().toString();
+                  if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.LEGACY,id))continue;
+                  GwtGatewayKeyResult current = originalLocked(id,reader,true);
                 if ("REJECTED".equals(current.state) && "SERVER_PREFLIGHT".equals(current.resultSource)) { continue; }
                 if (!"SUCCEEDED".equals(current.state) || !"ROOT_ORIGINAL".equals(current.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
             }
@@ -128,6 +131,25 @@ public final class GatewayKeyJournal {
 
     private GwtGatewayKeyResult originalLocked(String id, OriginalReader reader) {
         return originalLocked(id,reader,false);
+    }
+
+    /** Caller holds the common admission lock; never reopen this journal's POSIX lock. */
+    JsonObject retainedMetadata(String id) throws Exception {
+        Path slot=this.root.resolve(id);JsonObject original=request(slot,id);
+        String digest=hash(read(slot.resolve("request.json"),4096));
+        if(Files.exists(slot.resolve("submitted"),LinkOption.NOFOLLOW_LINKS)
+                && !new String(read(slot.resolve("submitted"),65),StandardCharsets.US_ASCII).equals(digest+"\n")) { throw new IOException("UNSAFE_JOURNAL"); }
+        if(Files.exists(slot.resolve("result.json"),LinkOption.NOFOLLOW_LINKS) || Files.exists(slot.resolve("result-complete"),LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes=read(slot.resolve("result.json"),GatewayKeyProtocol.MAX_FRAME);
+            if(!new String(read(slot.resolve("result-complete"),65),StandardCharsets.US_ASCII).equals(hash(bytes)+"\n")) { throw new IOException("UNSAFE_JOURNAL"); }
+            JsonObject document=GatewayKeyProtocol.strict(new String(bytes,StandardCharsets.UTF_8),GatewayKeyProtocol.MAX_FRAME);
+            GatewayKeyProtocol.keys(document,"schema","requestSha256","result");
+            if(!"yofc.kura.gateway-key.result.v1".equals(GatewayKeyProtocol.string(document,"schema"))
+                    || !digest.equals(GatewayKeyProtocol.string(document,"requestSha256"))
+                    || "SUCCEEDED".equals(decodeResult(document.getAsJsonObject("result"),original).state)) { throw new IOException("UNRESOLVED_OPERATION"); }
+        }
+        JsonObject metadata=original.deepCopy();metadata.remove("createdAtUnixMs");metadata.addProperty("schema",1);
+        GatewayKeyNoDispatchJournal.validate(GatewayKeyWorkflowAdmission.Kind.LEGACY,metadata);return metadata;
     }
     private GwtGatewayKeyResult originalLocked(String id, OriginalReader reader, boolean freshRoot) {
         String action = null;

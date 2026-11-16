@@ -115,7 +115,8 @@ public final class GatewayKeyGenerationUi extends Composite {
                 && GatewayKeyInputs.digest(value.cohortSha256);
     }
     private static boolean notDispatched(String state,String source,String error) {
-        return "NOT_DISPATCHED".equals(state) && "SERVER_NO_DISPATCH".equals(source) && "ADMISSION_BLOCKED".equals(error);
+        return ("NOT_DISPATCHED".equals(state) && "SERVER_NO_DISPATCH".equals(source) && "ADMISSION_BLOCKED".equals(error))
+                || GatewayKeyInputs.originalAdmissionClosed(state,source,error);
     }
     private boolean unsent(GwtGatewayKeyGeneration value,String step,String action) {
         if (workflow==null || value==null || !id(step).equals(value.operationId) || !action.equals(value.action)
@@ -134,12 +135,17 @@ public final class GatewayKeyGenerationUi extends Composite {
                     && id("handoffId").equals(grant.handoffId) && id("preparationId").equals(grant.preparationId)
                     && id("verificationId").equals(grant.verificationId) && id("publicationId").equals(grant.publicationId)
                     && id("startOperationId").equals(grant.startOperationId) && prepared.ringSha256.equals(grant.ringSha256)
-                    && GatewayKeyInputs.digest(grant.cohortSha256)?"handoffId":null;
+                    && GatewayKeyInputs.digest(grant.cohortSha256)?(GatewayKeyInputs.originalAdmissionClosed(grant.state,grant.resultSource,grant.error)?"closedHandoff":"handoffId"):null;
         }
         if (sent("verificationSent")) { return unsent(verified,"verificationId","generation-backup-verify")?"verificationId":null; }
         return sent("preparationSent") && unsent(prepared,"preparationId","generation-prepare")?"preparationId":null;
     }
-    private String generationMessage(String success) { return "revokedHandoff".equals(unsentStep())?M.gatewayGenerationRevoked():unsentStep()!=null?M.gatewayGenerationUnsent():success; }
+    private boolean closedStep(){
+        String step=unsentStep();if(step==null)return false;if("closedHandoff".equals(step))return true;
+        GwtGatewayKeyGeneration value="preparationId".equals(step)?prepared:"verificationId".equals(step)?verified:null;
+        return value!=null && GatewayKeyInputs.originalAdmissionClosed(value.state,value.resultSource,value.error);
+    }
+    private String generationMessage(String success) { return "revokedHandoff".equals(unsentStep())?M.gatewayGenerationRevoked():closedStep()?M.gatewayKeyOriginalAdmissionClosed():unsentStep()!=null?M.gatewayGenerationUnsent():success; }
     private void render() {
         boolean ready = ready(), writable = ready && !fault && release == null;
         sourceButton.setEnabled(ready); query.setEnabled(ready && workflow != null);
@@ -149,8 +155,8 @@ public final class GatewayKeyGenerationUi extends Composite {
         issue.setEnabled(writable && planned() && !sent("issuanceSent"));
         credential.setEnabled(ready && signed(grant)); copy.setEnabled(ready && !bearer.getText().isEmpty());
         replace.setVisible(unsentStep()!=null); replaceHelp.setVisible(unsentStep()!=null); replace.setEnabled(writable && unsentStep()!=null);
-        replace.setText("revokedHandoff".equals(unsentStep())?M.gatewayGenerationReissue():M.gatewayGenerationReplaceUnsent());
-        replaceHelp.setText("revokedHandoff".equals(unsentStep())?M.gatewayGenerationReissueHelp():M.gatewayGenerationUnsentHelp());
+        replace.setText("revokedHandoff".equals(unsentStep())?M.gatewayGenerationReissue():closedStep()?M.gatewayGenerationReplaceClosed():M.gatewayGenerationReplaceUnsent());
+        replaceHelp.setText("revokedHandoff".equals(unsentStep())?M.gatewayGenerationReissueHelp():closedStep()?M.gatewayGenerationClosedHelp():M.gatewayGenerationUnsentHelp());
         for (Widget input : new Widget[] {password, confirmation, uploadPassword, upload, consent}) {
             if (input instanceof HasEnabled) { ((HasEnabled)input).setEnabled(busy == false && fault == false); }
         }
@@ -160,7 +166,7 @@ public final class GatewayKeyGenerationUi extends Composite {
             JSONArray attempts=workflow.get("closedAttempts").isArray();
             for (int i=0;i<attempts.size();i++) {
                 JSONObject prior=attempts.get(i).isObject(); HTMLPanel item=new HTMLPanel("li",""), ids=new HTMLPanel("dl","");
-                item.add(text("p",("revokedHandoff".equals(text(prior,"step"))?M.gatewayGenerationRevoked():M.gatewayGenerationClosedUnsent())+" "+text(prior,"step")));
+                item.add(text("p",("revokedHandoff".equals(text(prior,"step"))?M.gatewayGenerationRevoked():prior.get("resultSource")!=null?M.gatewayKeyOriginalAdmissionClosed():M.gatewayGenerationClosedUnsent())+" "+text(prior,"step")));
                 for (String name:IDS) { ids.add(text("dt",name)); ids.add(text("dd",text(prior,name))); } item.add(ids); closedHistory.add(item);
             }
         }
@@ -286,7 +292,7 @@ public final class GatewayKeyGenerationUi extends Composite {
         final String step=unsentStep(); if (!ready() || fault || step==null) { return; }
         int generation=begin();
         token(generation,token->lock(generation,()->{
-            if ("handoffId".equals(step) || "revokedHandoff".equals(step)) {
+            if ("handoffId".equals(step) || "revokedHandoff".equals(step) || "closedHandoff".equals(step)) {
                 service.getHandoff(token,id("handoffId"),new AsyncCallback<GwtGatewayKeyHandoff>() {
                     @Override public void onFailure(Throwable failure) { finish(generation,M.gatewayGenerationUnknown()); }
                     @Override public void onSuccess(GwtGatewayKeyHandoff value) {
@@ -307,20 +313,21 @@ public final class GatewayKeyGenerationUi extends Composite {
     private void closeUnsent(int generation,String step) {
         if (!step.equals(unsentStep())) { finish(generation,M.gatewayGenerationUnknown()); return; }
         try {
-            JSONObject next=parse(stored), closed=new JSONObject();
+            boolean rootClosed=closedStep();JSONObject next=parse(stored), closed=new JSONObject();
             JSONArray attempts=next.get("closedAttempts")==null?new JSONArray():next.get("closedAttempts").isArray();
             if (attempts.size()>=32) { throw new IllegalStateException(); }
             closed.put("step",new JSONString(step)); for (String name:IDS) { closed.put(name,new JSONString(id(name))); } attempts.set(attempts.size(),closed); next.put("closedAttempts",attempts);
+            if(rootClosed)closed.put("resultSource",new JSONString("ROOT_ADMISSION_CLOSED"));
             if ("preparationId".equals(step)) {
                 for (String name:IDS) { next.put(name,new JSONString(newId())); } next.put("preparationSent",JSONBoolean.getInstance(false));
-            } else if ("revokedHandoff".equals(step)) {
+            } else if ("revokedHandoff".equals(step) || "closedHandoff".equals(step)) {
                 for (String name:new String[]{"handoffId","publicationId","startOperationId"}) { next.put(name,new JSONString(newId())); }
             } else { next.put(step,new JSONString(newId())); }
-            if (!"handoffId".equals(step) && !"revokedHandoff".equals(step)) { next.put("verificationSent",JSONBoolean.getInstance(false)); }
+            if (!"handoffId".equals(step) && !"revokedHandoff".equals(step) && !"closedHandoff".equals(step)) { next.put("verificationSent",JSONBoolean.getInstance(false)); }
             next.put("issuanceSent",JSONBoolean.getInstance(false)); persist(next);
             if ("preparationId".equals(step)) { source=null; prepared=null; sourceText.setText(""); }
-            if (!"handoffId".equals(step) && !"revokedHandoff".equals(step)) { verified=null; rawUpload=""; upload.getElement().setPropertyString("value",""); }
-            plan=null; grant=null; consent.setValue(false); clearSecrets(); finish(generation,"revokedHandoff".equals(step)?M.gatewayGenerationReissueReady():M.gatewayGenerationNewUnsent());
+            if (!"handoffId".equals(step) && !"revokedHandoff".equals(step) && !"closedHandoff".equals(step)) { verified=null; rawUpload=""; upload.getElement().setPropertyString("value",""); }
+            plan=null; grant=null; consent.setValue(false); clearSecrets(); finish(generation,("revokedHandoff".equals(step) || "closedHandoff".equals(step))?M.gatewayGenerationReissueReady():rootClosed?M.gatewayGenerationNewClosed():M.gatewayGenerationNewUnsent());
             // The helper button disappears. Move focus to the next explicit action, without submitting it.
             if ("preparationId".equals(step)) { sourceButton.setFocus(true); }
             else if ("verificationId".equals(step)) { upload.getElement().focus(); }
@@ -373,7 +380,8 @@ public final class GatewayKeyGenerationUi extends Composite {
         if (value.get("closedAttempts")!=null) {
             JSONArray attempts=value.get("closedAttempts").isArray(); if (attempts==null || attempts.size()>32) { throw new IllegalArgumentException(); }
             for (int i=0;i<attempts.size();i++) {
-                JSONObject closed=attempts.get(i).isObject(); if (closed==null || closed.size()!=6 || !java.util.Set.of("preparationId","verificationId","handoffId","revokedHandoff").contains(text(closed,"step"))) { throw new IllegalArgumentException(); }
+                JSONObject closed=attempts.get(i).isObject(); if (closed==null || (closed.size()!=6 && !(closed.size()==7 && "ROOT_ADMISSION_CLOSED".equals(text(closed,"resultSource"))))
+                        || !java.util.Set.of("preparationId","verificationId","handoffId","revokedHandoff","closedHandoff").contains(text(closed,"step"))) { throw new IllegalArgumentException(); }
                 java.util.Set<String> ids=new java.util.HashSet<>();
                 for (String name:IDS) { String id=text(closed,name); if (!GatewayKeyInputs.id(id) || !ids.add(id)) { throw new IllegalArgumentException(); } }
             }

@@ -212,6 +212,29 @@ try {
     assert.equal((await metrics(page)).writes,2);if(scenario!=='reissue')assert.equal((await metrics(page)).issued,1);
     await context.close();cases.push(scenario+': only positive unused revocation permits fresh handoff IDs; preparation/verification and original history retained, no automatic issuer');
   }
+  for(const step of ['preparationId','verificationId','handoffId']){
+    const {context,page}=await open();const mode=value=>page.evaluate(value=>fetch('/fixture/mode',{method:'POST',body:value}),value);let raw;
+    if(step==='preparationId'){await mode('before-intake');await prepare(page);}
+    else{
+      await prepare(page);raw=await downloaded(page);await upload(page,raw);
+      if(step==='verificationId'){await mode('before-intake');await page.getByRole('button',{name:'Verify uploaded backup',exact:true}).click();}
+      else{await verified(page);await page.getByRole('button',{name:'Review publication readiness',exact:true}).click();await expect(page.getByRole('button',{name:'Issue fixed handoff credential',exact:true})).toBeEnabled();await page.getByRole('checkbox').check();await mode('before-intake');await page.getByRole('button',{name:'Issue fixed handoff credential',exact:true}).click();}
+    }
+    await expect(page.getByRole('status')).toContainText('original outcome is uncertain');const original=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE),before=await metrics(page);
+    const replace=page.getByRole('button',{name:'Create a new request for the unconsumed step',exact:true});await expect(replace).toHaveCount(0);
+    await mode('close-unconsumed');await page.getByRole('button',{name:'Query my original workflow',exact:true}).click();await expect(replace).toBeEnabled();
+    await expect(page.getByRole('status')).toContainText('original request was not admitted');await replace.focus();await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toContainText(step==='handoffId'?'Fresh handoff and operation IDs are ready':'closed original identifiers are kept');
+    const next=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),STORAGE);assert.notEqual(next[step],original[step]);assert.equal(next.closedAttempts[0].resultSource,'ROOT_ADMISSION_CLOSED');
+    for(const key of ['preparationId','verificationId','handoffId','publicationId','startOperationId'])assert.equal(next.closedAttempts[0][key],original[key]);
+    if(step==='handoffId')for(const key of ['publicationId','startOperationId'])assert.notEqual(next[key],original[key]);
+    assert.equal((await metrics(page)).writes,before.writes);assert.equal((await metrics(page)).issued,before.issued);await mode('healthy');
+    if(step==='preparationId'){await prepare(page);await downloaded(page);}
+    else if(step==='verificationId'){await upload(page,raw);await verified(page);}
+    else{await page.getByRole('button',{name:'Review publication readiness',exact:true}).click();await expect(page.getByRole('button',{name:'Issue fixed handoff credential',exact:true})).toBeEnabled();await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Issue fixed handoff credential',exact:true}).click();await expect(page.getByRole('button',{name:'Read my original handoff credential',exact:true})).toBeEnabled();}
+    assert.equal((await metrics(page)).writes,before.writes+(step==='handoffId'?0:1));assert.equal((await metrics(page)).issued,before.issued+(step==='handoffId'?1:0));await context.close();
+    cases.push(step+': retained private intent settles through the production Root-admission closure path before manual fresh-ID workflow continuation');
+  }
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({tests:cases.length,cases,productionWidget:true,actualGwtRpc:true,actualHttps:true,rootReplies:'synthetic',humanMainSessionAcceptance:false}));
 } finally {

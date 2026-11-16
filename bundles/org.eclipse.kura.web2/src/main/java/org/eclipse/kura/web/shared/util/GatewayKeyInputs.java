@@ -14,6 +14,10 @@ public final class GatewayKeyInputs {
         return value != null && value.matches("[0-9a-f]{64}");
     }
 
+    public static boolean originalAdmissionClosed(String state,String source,String error) {
+        return "NOT_ADMITTED".equals(state) && "ROOT_ADMISSION_CLOSED".equals(source) && "ORIGINAL_ADMISSION_CLOSED".equals(error);
+    }
+
     public static boolean password(String value) {
         if (value == null || value.length() > 512 || value.indexOf('\0') >= 0) {
             return false;

@@ -27,10 +27,10 @@ public final class AdmissionUiFixtureServer {
         final GatewayKeySenderAdmissionTest.Root root=new GatewayKeySenderAdmissionTest.Root();
         final GatewayKeySenderNamespaceTest.Root namespace=new GatewayKeySenderNamespaceTest.Root();
         final String identity=UUID.randomUUID().toString();final GatewayKeyWorkflowAdmission.Kind kind;
+        final JsonObject request;
         int keyWriters;
         Fixture(String value) throws Exception {
             directory=state.resolve(session);Files.createDirectory(directory);kind=GatewayKeyWorkflowAdmission.Kind.valueOf(value);
-            JsonObject request;
             if(kind==GatewayKeyWorkflowAdmission.Kind.LEGACY) {
                 request=GatewayKeyProtocol.request("backup-create");request.addProperty("operationId",identity);request.addProperty("passphrase","synthetic-browser-unused-password");
             } else if(kind==GatewayKeyWorkflowAdmission.Kind.GENERATION) {
@@ -58,7 +58,13 @@ public final class AdmissionUiFixtureServer {
             root.loseClose=value.equals("lose-close");
             if(value.equals("unknown")) { root.records.values().forEach(r->r.addProperty("state","INTAKE")); }
             if(value.equals("bad-proof")) { root.records.values().forEach(r->r.addProperty("nativeAction","foreign")); }
-            if(value.equals("owning")) { new GatewayKeyJournal(directory.resolve("gateway-key-operations")).submit(identity,"backup-create",USER,null,null,()->{throw new IOException("synthetic uncertain private intent");},GatewayKeyJournalTest::absent); }
+            if(value.equals("owning")) {
+                if(kind==GatewayKeyWorkflowAdmission.Kind.LEGACY)new GatewayKeyJournal(directory.resolve("gateway-key-operations")).submit(identity,"backup-create",USER,null,null,()->{throw new IOException("synthetic uncertain private intent");},GatewayKeyJournalTest::absent);
+                else{
+                    Path path=GatewayKeyRetainedIntent.path(directory,kind,identity);Files.createDirectory(path.getParent(),java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")));
+                    Files.writeString(path,GatewayKeyNoDispatchJournal.metadata(kind,request,USER).toString(),StandardOpenOption.CREATE_NEW);Files.setPosixFilePermissions(path,java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+                }
+            }
         }
     }
     public static void main(String[] args) throws Exception {
@@ -84,6 +90,10 @@ public final class AdmissionUiFixtureServer {
             if (path.equals("/fixture/state")) {
                 JsonObject v=new JsonObject();v.addProperty("keyWriters",fixture.keyWriters);v.addProperty("reservations",fixture.root.reservations);v.addProperty("closes",fixture.root.closes);v.addProperty("reads",fixture.root.reads);v.addProperty("identity",fixture.identity);v.addProperty("kind",fixture.kind.name());
                 v.addProperty("state",fixture.root.records.values().iterator().next().get("state").getAsString());
+                try(var files=Files.walk(fixture.directory.resolve("gateway-key-admissions"))){v.addProperty("retainedClosures",files.filter(p->p.getFileName().toString().equals("closed.json")).count());}
+                JsonObject metadata=GatewayKeyNoDispatchJournal.metadata(fixture.kind,fixture.request,USER);
+                if(Files.exists(GatewayKeyRetainedIntent.path(fixture.directory,fixture.kind,fixture.identity),LinkOption.NOFOLLOW_LINKS))v.add("privateIntent",GatewayKeyRetainedIntent.snapshot(fixture.directory,fixture.kind,fixture.identity,metadata));
+                else v.add("privateIntent",new JsonObject());
                 respond(exchange,200,"application/json",bytes(v));return;
             }
             if (path.equals("/fixture/mode") && exchange.getRequestMethod().equals("POST")) {

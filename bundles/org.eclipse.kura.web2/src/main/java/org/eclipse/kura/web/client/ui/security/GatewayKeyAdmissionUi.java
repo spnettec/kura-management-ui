@@ -109,8 +109,9 @@ public final class GatewayKeyAdmissionUi extends Composite {
                 service.closeAdmission(token,kind,id,new AsyncCallback<Void>() {
                     @Override public void onFailure(Throwable error) { failed(current); }
                     @Override public void onSuccess(Void ignored) {
-                        if(!live(current)) { return; }busy=false;for(var row:rows) { row.closeAllowed=false; }render();
+                        if(!live(current)) { return; }busy=false;for(var row:rows) { row.closeAllowed=false;if(id.equals(row.operationId) && kind.equals(row.kind))row.state="NOT_ADMITTED"; }render();
                         notice.setText(M.gatewayKeyAdmissionClosed());
+                        read.setFocus(true);
                     }
                 });
             }

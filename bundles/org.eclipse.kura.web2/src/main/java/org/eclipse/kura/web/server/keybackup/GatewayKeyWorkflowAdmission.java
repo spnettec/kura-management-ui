@@ -24,19 +24,24 @@ import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
 /** Admission shared by the three Core-owned GWT senders. Cross-UID recovery is a separate gate. */
 public final class GatewayKeyWorkflowAdmission {
     public enum Kind { LEGACY, GENERATION, HANDOFF }
-    /** This sender did not dispatch. It is never a Root operation result or a resend permit. */
+    /** Positive original non-admission, never key-operation success or an old-ID resend permit. */
     public static final class NotDispatched extends IOException {
         private static final long serialVersionUID = 1L;
         private final Kind kind;
         private final JsonObject request;
-        NotDispatched(Kind kind,JsonObject request) { super("ADMISSION_BLOCKED"); this.kind=kind; this.request=request.deepCopy(); }
+        private final boolean closed;
+        NotDispatched(Kind kind,JsonObject request) { this(kind,request,false); }
+        NotDispatched(Kind kind,JsonObject request,boolean closed) { super(closed?"ORIGINAL_ADMISSION_CLOSED":"ADMISSION_BLOCKED"); this.kind=kind; this.request=request.deepCopy(); this.closed=closed; }
+        private String state(){return closed?"NOT_ADMITTED":"NOT_DISPATCHED";}
+        private String source(){return closed?"ROOT_ADMISSION_CLOSED":"SERVER_NO_DISPATCH";}
+        private String error(){return closed?"ORIGINAL_ADMISSION_CLOSED":"ADMISSION_BLOCKED";}
         private String text(String key) { return GatewayKeyProtocol.string(this.request,key); }
         public GwtGatewayKeyResult legacyResult() {
-            GwtGatewayKeyResult r=new GwtGatewayKeyResult(); r.state="NOT_DISPATCHED"; r.resultSource="SERVER_NO_DISPATCH"; r.error="ADMISSION_BLOCKED";
+            GwtGatewayKeyResult r=new GwtGatewayKeyResult(); r.state=state(); r.resultSource=source(); r.error=error();
             r.operationId=text("operationId"); r.action=text("action"); if (this.request.has("expectedKeySha256")) { r.keySha256=text("expectedKeySha256"); } return r;
         }
         public GwtGatewayKeyGeneration generationResult() {
-            GwtGatewayKeyGeneration r=new GwtGatewayKeyGeneration(); r.state="NOT_DISPATCHED"; r.resultSource="SERVER_NO_DISPATCH"; r.error="ADMISSION_BLOCKED";
+            GwtGatewayKeyGeneration r=new GwtGatewayKeyGeneration(); r.state=state(); r.resultSource=source(); r.error=error();
             r.operationId=text("operationId"); r.action=text("action");
             if (this.request.has("preparationId")) { r.preparationId=text("preparationId"); r.ringSha256=text("expectedRingSha256"); r.backupSha256=text("backupSha256"); }
             else { JsonObject source=this.request.getAsJsonObject("expectedSource"); r.sourceKeySha256=GatewayKeyProtocol.string(source,"keySha256");
@@ -44,13 +49,14 @@ public final class GatewayKeyWorkflowAdmission {
             return r;
         }
         public GwtGatewayKeyHandoff handoffResult() {
-            GwtGatewayKeyHandoff r=new GwtGatewayKeyHandoff(); r.state="NOT_DISPATCHED"; r.resultSource="SERVER_NO_DISPATCH"; r.error="ADMISSION_BLOCKED";
+            GwtGatewayKeyHandoff r=new GwtGatewayKeyHandoff(); r.state=state(); r.resultSource=source(); r.error=error();
             r.scope="ORIGINAL_AUTHORIZATION_ONLY"; r.handoffId=text("handoffId"); r.operator=text("operator");
             r.preparationId=text("preparationId"); r.verificationId=text("verificationId"); r.publicationId=text("publicationId"); r.startOperationId=text("startOperationId");
             r.ringSha256=text("expectedRingSha256"); r.cohortSha256=text("expectedCohortSha256"); return r;
         }
     }
     private static final ConcurrentHashMap<Path, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
+    private static final ThreadLocal<GatewayKeyWorkflowAdmission> ACTIVE = new ThreadLocal<>();
     private final Path data;
     private final GatewayKeyJournal.OriginalReader legacy;
     private final GatewayKeyGenerationJournal.Caller generation;
@@ -126,7 +132,12 @@ public final class GatewayKeyWorkflowAdmission {
         return locked(()->{
             List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> rows=this.sender.list(operator);
             for(var row:rows) {
-                try { requireNoOwningIntent(row.operationId);if(receiptLocked(Kind.valueOf(row.kind),row.operationId,operator)!=null) { row.closeAllowed=false; } }
+                try {
+                    Kind kind=Kind.valueOf(row.kind);
+                    if(receiptLocked(kind,row.operationId,operator)!=null){row.closeAllowed=false;continue;}
+                    retainedFiles(kind,row.operationId,this.sender.metadata(kind,row.operationId,operator));
+                    requireMissingOriginal(kind,row.operationId);
+                }
                 catch(Exception failure) { row.closeAllowed=false; }
             }
             return rows;
@@ -135,8 +146,14 @@ public final class GatewayKeyWorkflowAdmission {
     public void closeSenderAdmission(Kind kind,String id,String operator) throws Exception {
         if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
         locked(()->{
-            requireNoOwningIntent(id);requireMissingOriginal(kind,id);
+            JsonObject expected=this.sender.metadata(kind,id,operator);JsonObject files=retainedFiles(kind,id,expected);
+            requireMissingOriginal(kind,id);
             JsonObject metadata=this.sender.close(kind,id,operator);
+            if(!expected.equals(metadata))throw new IOException("CONFLICT");
+            if(files!=null){
+                if(new GatewayKeyNoDispatchJournal(this.data.toRealPath()).read(id)!=null)throw new IOException("CONFLICT");
+                requireMissingOriginal(kind,id);this.sender.retainClosed(kind,id,operator,files);return null;
+            }
             NotDispatched previous=receiptLocked(kind,id,operator);
             if(previous==null) { new GatewayKeyNoDispatchJournal(this.data.toRealPath()).record(kind,id,metadata); }
             else if(!previous.request.equals(metadata)) { throw new IOException("CONFLICT"); }
@@ -150,16 +167,33 @@ public final class GatewayKeyWorkflowAdmission {
                 String id=receipt.text(receipt.kind==Kind.HANDOFF?"handoffId":"operationId");
                 if (receipt.kind==kind && (operator==null || operator.equals(receipt.text("operator")))) { result.add(receiptLocked(kind,id,operator)); }
             }
+            if(this.sender!=null)for(var row:this.sender.retained(operator)){
+                if(kind==Kind.valueOf(row.kind)){NotDispatched receipt=closedReceipt(kind,row.operationId,operator);if(receipt!=null)result.add(receipt);}
+            }
             return result;
         });
     }
     private NotDispatched receiptLocked(Kind kind,String id,String operator) throws Exception {
         NotDispatched receipt=new GatewayKeyNoDispatchJournal(this.data.toRealPath()).read(id);
-        if (receipt==null) { return null; }
+        if (receipt==null) { return closedReceipt(kind,id,operator); }
         // Never let a denial receipt conceal a dispatched or damaged owning intent, even of another kind.
         requireNoOwningIntent(id);
         if (receipt.kind!=kind || (operator!=null && !operator.equals(receipt.text("operator")))) { throw new IOException("CONFLICT"); }
         return receipt;
+    }
+    private JsonObject retainedFiles(Kind kind,String id,JsonObject metadata) throws Exception {
+        try{requireNoOwningIntent(id);return null;}
+        catch(IOException owning){return GatewayKeyRetainedIntent.snapshot(this.data,kind,id,metadata);}
+    }
+    private NotDispatched closedReceipt(Kind kind,String id,String operator) throws Exception {
+        if(this.sender==null)return null;JsonObject metadata=this.sender.closed(kind,id,operator);
+        if(metadata==null)return null;
+        if(new GatewayKeyNoDispatchJournal(this.data.toRealPath()).read(id)!=null)throw new IOException("CONFLICT");
+        requireMissingOriginal(kind,id);return new NotDispatched(kind,metadata,true);
+    }
+    /** Journal history may ignore only a positively closed original under this exact common lock. */
+    static boolean closedOriginal(Kind kind,String id) throws Exception {
+        GatewayKeyWorkflowAdmission current=ACTIVE.get();return current!=null && current.closedReceipt(kind,id,null)!=null;
     }
     private void requireNoOwningIntent(String id) throws IOException {
         for (Kind candidate:Kind.values()) {
@@ -191,7 +225,8 @@ public final class GatewayKeyWorkflowAdmission {
                 if (!info.isRegularFile() || info.size() != 0 || !info.owner().equals(directory.owner())
                         || !info.permissions().equals(PosixFilePermissions.fromString("rw-------"))
                         || ((Number)Files.getAttribute(lock,"unix:nlink",LinkOption.NOFOLLOW_LINKS)).longValue() != 1) { throw new IOException("UNSAFE_JOURNAL"); }
-                return action.call();
+                if(ACTIVE.get()!=null)throw new IOException("BUSY");ACTIVE.set(this);
+                try{return action.call();}finally{ACTIVE.remove();}
             }
         } finally { local.unlock(); }
     }

@@ -107,7 +107,9 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
         authorize(token); String user = operator();
         try {
             Path directory=dataDirectory(); List<GwtGatewayKeyGeneration> rows=new java.util.ArrayList<>(generationJournal(directory).list(user));
-            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.GENERATION,user)) { rows.add(receipt.generationResult()); }
+            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.GENERATION,user)) {
+                GwtGatewayKeyGeneration value=receipt.generationResult();rows.removeIf(row->java.util.Objects.equals(row.operationId,value.operationId));rows.add(value);
+            }
             return rows;
         }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
@@ -172,7 +174,9 @@ public class GwtGatewayKeyHandoffServiceImpl extends OsgiRemoteServiceServlet im
         authorize(token);
         try {
             Path directory=dataDirectory(); List<GwtGatewayKeyHandoff> rows=new java.util.ArrayList<>(journal(directory).list());
-            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.HANDOFF,null)) { rows.add(receipt.handoffResult()); }
+            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.HANDOFF,null)) {
+                GwtGatewayKeyHandoff value=receipt.handoffResult();rows.removeIf(row->java.util.Objects.equals(row.handoffId,value.handoffId));rows.add(value);
+            }
             return rows;
         }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }

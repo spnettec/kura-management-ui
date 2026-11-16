@@ -170,7 +170,8 @@ public final class GatewayKeyTabUi extends Composite {
             if ("backup-create".equals(result.action)) { return downloadable(); }
             return GatewayKeyInputs.digest(result.keySha256) && result.keySha256.equals(text(intent, "expectedKeySha256"));
         }
-        if ("NOT_DISPATCHED".equals(result.state) && "SERVER_NO_DISPATCH".equals(result.resultSource) && "ADMISSION_BLOCKED".equals(result.error)) {
+        if (("NOT_DISPATCHED".equals(result.state) && "SERVER_NO_DISPATCH".equals(result.resultSource) && "ADMISSION_BLOCKED".equals(result.error))
+                || GatewayKeyInputs.originalAdmissionClosed(result.state,result.resultSource,result.error)) {
             return "backup-create".equals(result.action) || text(intent,"expectedKeySha256").equals(result.keySha256);
         }
         return "REJECTED".equals(result.state) && "SERVER_PREFLIGHT".equals(result.resultSource)
@@ -281,6 +282,7 @@ public final class GatewayKeyTabUi extends Composite {
         operation.setText(MSGS.gatewayKeyOperation() + " " + id);
         boolean matches = intent == null || (pendingId().equals(id) && terminalForIntent());
         if (matches && result != null && "SUCCEEDED".equals(result.state) && "ROOT_ORIGINAL".equals(result.resultSource)) { notice.setText(MSGS.gatewayKeySuccess()); }
+        else if(matches && result!=null && GatewayKeyInputs.originalAdmissionClosed(result.state,result.resultSource,result.error)){notice.setText(MSGS.gatewayKeyOriginalAdmissionClosed());}
         else if (matches && result != null && "NOT_DISPATCHED".equals(result.state) && "SERVER_NO_DISPATCH".equals(result.resultSource)) { notice.setText(MSGS.gatewayGenerationUnsent()); }
         else if (matches && result != null && "REJECTED".equals(result.state)
                 && "SERVER_PREFLIGHT".equals(result.resultSource)) { notice.setText(MSGS.gatewayKeyRejected()); }

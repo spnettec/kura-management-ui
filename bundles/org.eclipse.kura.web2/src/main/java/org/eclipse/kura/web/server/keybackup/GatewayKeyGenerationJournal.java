@@ -54,6 +54,7 @@ public final class GatewayKeyGenerationJournal {
             List<JsonObject> prior = intents(); if (prior.size() >= LIMIT) { throw new IOException("CAPACITY"); }
             // A new ID cannot sidestep a lost prepare/verification response, even if Root reports absence.
             for (JsonObject previous : prior) {
+                if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.GENERATION,text(previous,"operationId")))continue;
                 if (!"SUCCEEDED".equals(original(previous, caller).state)) { throw new IOException("UNRESOLVED_OPERATION"); }
                 if ("generation-backup-verify".equals(action) && "generation-backup-verify".equals(text(previous, "action"))
                         && text(previous, "preparationId").equals(text(intent, "preparationId"))) { throw new IOException("ALREADY_VERIFIED"); }
@@ -89,6 +90,7 @@ public final class GatewayKeyGenerationJournal {
         if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return; }
         locked(() -> {
             for (JsonObject intent : intents()) {
+                if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.GENERATION,text(intent,"operationId")))continue;
                 GwtGatewayKeyGeneration result = original(intent,caller);
                 if (!"SUCCEEDED".equals(result.state) || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }
             }

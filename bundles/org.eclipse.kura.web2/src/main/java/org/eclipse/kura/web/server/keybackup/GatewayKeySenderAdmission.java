@@ -50,7 +50,8 @@ public final class GatewayKeySenderAdmission {
         GatewayKeyProtocol.id(id);directory(this.root);Path slot=this.root.resolve(id);directory(slot);
         Set<String> names;
         try(Stream<Path> files=Files.list(slot)) { names=files.map(p->p.getFileName().toString()).collect(java.util.stream.Collectors.toSet()); }
-        if(!names.equals(Set.of("intent.json","complete")) && !names.equals(Set.of("intent.json","complete","namespace.json"))) { throw new IOException("UNSAFE_JOURNAL"); }
+        if(!names.equals(Set.of("intent.json","complete")) && !names.equals(Set.of("intent.json","complete","namespace.json"))
+                && !names.equals(Set.of("intent.json","complete","namespace.json","closed.json"))) { throw new IOException("UNSAFE_JOURNAL"); }
         byte[] raw=read(slot.resolve("intent.json"),12288);
         if(!new String(read(slot.resolve("complete"),65),StandardCharsets.US_ASCII).equals(GatewayKeyJournal.hash(raw)+"\n")) { throw new IOException("UNSAFE_JOURNAL"); }
         JsonObject value=GatewayKeyGenerationProtocol.strict(raw);
@@ -98,7 +99,7 @@ public final class GatewayKeySenderAdmission {
         directory(this.root);List<Path> paths;
         try(Stream<Path> files=Files.list(this.root)) { paths=files.sorted().collect(java.util.stream.Collectors.toList()); }
         if(paths.size()>256) { throw new IOException("CAPACITY"); }
-        for(Path path:paths) { Attempt value=attempt(path.getFileName().toString());if(operator.equals(text(value.metadata,"operator"))) { result.add(inspect(value,false)); } }
+        for(Path path:paths) { Attempt value=attempt(path.getFileName().toString());if(operator==null || operator.equals(text(value.metadata,"operator"))) { result.add(inspect(value,false)); } }
         return result;
     }
     JsonObject close(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator) throws Exception {
@@ -107,6 +108,52 @@ public final class GatewayKeySenderAdmission {
         if(!inspect(value,false).closeAllowed) { throw new IOException("ADMISSION_PENDING"); }
         if(!"NOT_ADMITTED".equals(inspect(value,true).state)) { throw new IOException("ADMISSION_PENDING"); }
         return value.metadata.deepCopy();
+    }
+
+    JsonObject metadata(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator) throws Exception {
+        Attempt value=attempt(id);
+        if(value.kind!=kind || operator!=null && !operator.equals(text(value.metadata,"operator")))throw new IOException("FORBIDDEN");
+        return value.metadata.deepCopy();
+    }
+    List<GwtGatewayKeyAdmission> retained(String operator) throws Exception {
+        List<GwtGatewayKeyAdmission> rows=new ArrayList<>();
+        try{directory(this.root);}catch(java.nio.file.NoSuchFileException absent){return rows;}
+        List<Path> paths;try(Stream<Path> files=Files.list(this.root)){paths=files.sorted().collect(java.util.stream.Collectors.toList());}
+        if(paths.size()>256)throw new IOException("CAPACITY");
+        for(Path slot:paths){
+            Attempt value=attempt(slot.getFileName().toString());
+            if(operator!=null && !operator.equals(text(value.metadata,"operator")))continue;
+            try{Files.readAttributes(slot.resolve("closed.json"),PosixFileAttributes.class,LinkOption.NOFOLLOW_LINKS);}
+            catch(java.nio.file.NoSuchFileException absent){continue;}
+            GwtGatewayKeyAdmission row=new GwtGatewayKeyAdmission();row.kind=value.kind.name();row.operationId=value.id;rows.add(row);
+        }
+        return rows;
+    }
+    JsonObject closed(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator) throws Exception {
+        Path path=this.root.resolve(id).resolve("closed.json");GatewayKeyProtocol.id(id);
+        try { Files.readAttributes(path,PosixFileAttributes.class,LinkOption.NOFOLLOW_LINKS); }
+        catch(java.nio.file.NoSuchFileException absent){return null;}
+        Attempt value=attempt(id);JsonObject metadata=metadata(kind,id,operator);
+        JsonObject receipt=GatewayKeyGenerationProtocol.strict(read(path,12288));
+        GatewayKeyProtocol.keys(receipt,"schema","purpose","admissionId","kind","nativeOperationId","namespaceSha256","files");
+        if(!receipt.get("schema").isJsonPrimitive() || !receipt.getAsJsonPrimitive("schema").isNumber() || !"1".equals(receipt.get("schema").getAsString())
+                || !"yofc.kura.gwt-unconsumed-intent.v1".equals(text(receipt,"purpose")) || !id.equals(text(receipt,"nativeOperationId"))
+                || !kind.name().equals(text(receipt,"kind")) || !value.admission.equals(text(receipt,"admissionId"))
+                || value.namespace==null || !value.namespace.get("namespaceSha256").equals(receipt.get("namespaceSha256"))
+                || !"NOT_ADMITTED".equals(inspect(value,false).state))throw new IOException("UNRESOLVED_OPERATION");
+        if(!GatewayKeyRetainedIntent.snapshot(this.data,kind,id,metadata).equals(GatewayKeyGenerationProtocol.object(receipt,"files")))throw new IOException("UNSAFE_JOURNAL");
+        return metadata;
+    }
+    void retainClosed(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator,JsonObject files) throws Exception {
+        Attempt value=attempt(id);metadata(kind,id,operator);
+        if(value.namespace==null || !"NOT_ADMITTED".equals(inspect(value,false).state)
+                || !files.equals(GatewayKeyRetainedIntent.snapshot(this.data,kind,id,value.metadata)))throw new IOException("UNRESOLVED_OPERATION");
+        JsonObject receipt=new JsonObject();receipt.addProperty("schema",1);receipt.addProperty("purpose","yofc.kura.gwt-unconsumed-intent.v1");
+        receipt.addProperty("admissionId",value.admission);receipt.addProperty("kind",kind.name());receipt.addProperty("nativeOperationId",id);
+        receipt.add("namespaceSha256",value.namespace.get("namespaceSha256"));receipt.add("files",files.deepCopy());Path path=this.root.resolve(id).resolve("closed.json");
+        try { Files.readAttributes(path,PosixFileAttributes.class,LinkOption.NOFOLLOW_LINKS); }
+        catch(java.nio.file.NoSuchFileException absent){write(path,receipt.toString().getBytes(StandardCharsets.UTF_8));sync(path.getParent());}
+        if(closed(kind,id,operator)==null)throw new IOException("UNRESOLVED_OPERATION");
     }
 
     public <T> T submit(GatewayKeyWorkflowAdmission.Kind kind,String id,JsonObject request,String user,Callable<T> callback) throws Exception {

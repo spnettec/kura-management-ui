@@ -53,6 +53,7 @@ import base64,hashlib,json,os,secrets,socket,sys,uuid
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,sys.argv[1]);import kura_key_service as service
+import kura_key_generation as generation
 root,data,cold,expected,ready,stop=map(Path,sys.argv[2:8]);cipher=list(service.CIPHER);cipher[0]=sys.argv[9];cipher[-1]=sys.argv[10]
 manager=service.Manager(root,cipher=cipher)
 class ModeledMain:
@@ -62,6 +63,7 @@ class ModeledMain:
     @staticmethod
     def process_group(pid):return '/system.slice/kura.service'
 manager.generation_module=lambda:(SimpleNamespace(Generations=ModeledMain),None)
+manager.handoff_component=lambda:generation.Handoffs(manager)
 def recovery_owner(pid,uid):
     service.require(uid==65533 and pid==json.loads(expected.read_bytes())['recovery'] and manager.writer_process(pid)[0]==uid,'FORBIDDEN')
 manager.recovery_sender_owner=recovery_owner
@@ -108,7 +110,7 @@ with socket.socket(fileno=int(sys.argv[8])) as server:
             try:response,descriptor=service.serve_request(manager,request,pid,uid,65534,65533,None);assert descriptor is None
             except service.Failure as error:response=dict(schema=1,error=error.reason)
             service.send_frame(connection,response)
-records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE']+['NOT_ADMITTED']*7
+records=manager.sender_admissions.records();assert sorted(v['state'] for v in records)==['INTAKE']+['NOT_ADMITTED']*10
 assert not list(manager.operations.iterdir()) and not (manager.state/'startups').exists() and dispatches==['restore']
 assert not manager.store.path(service.KEY_PATH).exists() and receipt_path.read_bytes()==receipt_bytes and receipt_path.stat()==receipt_stat
 assert not any(password.encode() in p.read_bytes() for p in manager.sender_admissions.directory.iterdir())
@@ -233,9 +235,15 @@ try:
         receiverPrivateStartupIntentClosedAndRetained=True,receiverClosedStartupAdmissionReleasedReadOnly=True,
         receiverPrivateRestoreAndEarlyPendingRetired=True,receiverColdRestoreBackupAuthorizationActual=True,
         receiverStartupBackupAuthorizationActual=False,actualCipherJarSha256=hashlib.sha256(cipher_jar.read_bytes()).hexdigest(),
+        gwtRetainedPrivateIntentsClosedAcrossActualUdsKinds=['LEGACY','GENERATION','HANDOFF'],
+        gwtLateOriginalSenderCommandsRefused=3,newGwtGrantCreated=False,
         receiverJournalStoresBackupOrPassphrase=False,
-        testedNativeSourceSha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (native/'kura_key_service.py',native/'kura_key_service_lifecycle.py',native/'kura_key_recovery.py')},
-        testedInputClassSha256={str(p.relative_to(classes)):hashlib.sha256(p.read_bytes()).hexdigest() for p in classes.rglob('*.class') if any(n in p.name for n in ('GatewayKeySenderAdmission','GatewayKeySenderNamespace','GatewayKeyRootTransport','GatewayKeyClient','GatewayKeyWorkflowAdmission','GatewayKeyNoDispatchJournal','GwtGatewayKeyAdmission'))})
+        testedNativeSourceSha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (native/'kura_key_service.py',native/'kura_key_service_lifecycle.py',native/'kura_key_recovery.py',native/'kura_key_generation.py')},
+        testedInputClassSha256={str(p.relative_to(classes)):hashlib.sha256(p.read_bytes()).hexdigest() for p in classes.rglob('*.class') if any(n in p.name for n in (
+            'GatewayKeySenderAdmission','GatewayKeySenderNamespace','GatewayKeyRootTransport','GatewayKeyClient','GatewayKeyWorkflowAdmission',
+            'GatewayKeyNoDispatchJournal','GatewayKeyRetainedIntent','GatewayKeyJournal','GatewayKeyGenerationJournal','GatewayKeyHandoffJournal',
+            'GatewayKeyGenerationClient','GatewayKeyHandoffClient','GatewayKeyGenerationProtocol','GatewayKeyHandoffProtocol','GatewayKeyProtocol','GatewayKeyInputs',
+            'GwtGatewayKeyAdmission','GwtGatewayKeyResult','GwtGatewayKeyGeneration','GwtGatewayKeyHandoff'))})
     print(json.dumps(result))
 finally:
     for child in children:

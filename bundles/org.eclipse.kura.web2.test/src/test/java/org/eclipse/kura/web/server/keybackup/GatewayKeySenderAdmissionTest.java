@@ -144,11 +144,15 @@ class GatewayKeySenderAdmissionTest {
         var row=gate.senderAdmissions("admin").get(0);assertEquals("UNKNOWN",row.state);assertFalse(row.closeAllowed);
         assertThrows(IOException.class,()->gate.closeSenderAdmission(GatewayKeyWorkflowAdmission.Kind.LEGACY,row.operationId,"admin"));assertNull(gate.originalReceipt(GatewayKeyWorkflowAdmission.Kind.LEGACY,row.operationId,"admin"));
     }
-    @Test void existingPrivateKeyIntentCannotBeClosedOrConvertedToNoDispatch() throws Exception {
+    @Test void existingPrivateIntentCanOnlyBeRetainedWithPositiveOriginalRootNonAdmission() throws Exception {
         Root root=new Root();var sender=lostReservation(root);var gate=gate(sender);String id=GatewayKeySenderNamespaceTest.ID;
         new GatewayKeyJournal(temporary.resolve("gateway-key-operations")).submit(id,"backup-create","admin",null,null,()->{throw new IOException("uncertain writer");},GatewayKeyJournalTest::absent);
-        assertFalse(gate.senderAdmissions("admin").get(0).closeAllowed);
-        assertThrows(IOException.class,()->gate.closeSenderAdmission(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,"admin"));assertEquals(0,root.closes);
+        var before=GatewayKeyJournalTest.files(temporary.resolve("gateway-key-operations"));
+        assertTrue(gate.senderAdmissions("admin").get(0).closeAllowed);
+        gate.closeSenderAdmission(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,"admin");assertEquals(1,root.closes);
+        var proof=gate.originalReceipt(GatewayKeyWorkflowAdmission.Kind.LEGACY,id,"admin").legacyResult();
+        assertEquals("NOT_ADMITTED",proof.state);assertEquals("ROOT_ADMISSION_CLOSED",proof.resultSource);
+        assertEquals(before,GatewayKeyJournalTest.files(temporary.resolve("gateway-key-operations")));
         assertFalse(Files.exists(temporary.resolve("gateway-key-not-dispatched")));
     }
     @Test void missingNamespaceOrMalformedRootProofCannotEnableClose() throws Exception {

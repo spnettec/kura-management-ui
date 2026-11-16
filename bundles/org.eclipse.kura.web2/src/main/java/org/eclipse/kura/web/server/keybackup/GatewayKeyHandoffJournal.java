@@ -53,6 +53,11 @@ public final class GatewayKeyHandoffJournal {
             List<JsonObject> prior = intents();
             if (prior.size() >= LIMIT) { throw new IOException("CAPACITY"); }
             for (JsonObject previous : prior) {
+                  if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.HANDOFF,text(previous,"handoffId"))){
+                      Set<String> old=Set.of(text(previous,"handoffId"),text(previous,"preparationId"),text(previous,"verificationId"),text(previous,"publicationId"),text(previous,"startOperationId"));
+                      if(old.contains(text(intent,"handoffId")) || old.contains(text(intent,"publicationId")) || old.contains(text(intent,"startOperationId")))throw new IOException("HANDOFF_EXISTS");
+                      continue;
+                  }
                   if (Set.of(text(previous,"handoffId"), text(previous,"preparationId"), text(previous,"verificationId"),
                           text(previous,"publicationId"), text(previous,"startOperationId")).stream().anyMatch(value ->
                               value.equals(text(intent,"handoffId")) || value.equals(text(intent,"publicationId")) || value.equals(text(intent,"startOperationId")))) {
@@ -107,6 +112,7 @@ public final class GatewayKeyHandoffJournal {
         if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return; }
         locked(() -> {
             for (JsonObject intent : intents()) {
+                  if(GatewayKeyWorkflowAdmission.closedOriginal(GatewayKeyWorkflowAdmission.Kind.HANDOFF,text(intent,"handoffId")))continue;
                 GwtGatewayKeyHandoff result = original(intent,false,caller);
                   if (!Set.of("GRANT_RECORDED","GRANT_REVOKED").contains(result.state)
                           || !"ROOT_ORIGINAL".equals(result.resultSource)) { throw new IOException("UNRESOLVED_OPERATION"); }

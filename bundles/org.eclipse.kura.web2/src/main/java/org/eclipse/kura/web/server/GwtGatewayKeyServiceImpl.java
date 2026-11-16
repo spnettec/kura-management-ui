@@ -102,7 +102,9 @@ public class GwtGatewayKeyServiceImpl extends OsgiRemoteServiceServlet implement
         authorize(token);
         try {
             Path directory=dataDirectory(); List<GwtGatewayKeyResult> rows=new java.util.ArrayList<>(journal(directory).list());
-            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.LEGACY,null)) { rows.add(receipt.legacyResult()); }
+            for (GatewayKeyWorkflowAdmission.NotDispatched receipt:admission(directory).receipts(GatewayKeyWorkflowAdmission.Kind.LEGACY,null)) {
+                GwtGatewayKeyResult value=receipt.legacyResult();rows.removeIf(row->java.util.Objects.equals(row.operationId,value.operationId));rows.add(value);
+            }
             return rows;
         }
         catch (Exception failure) { throw new GwtKuraException(GwtKuraErrorCode.CONNECTION_FAILURE); }
