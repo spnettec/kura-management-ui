@@ -123,6 +123,7 @@ try{
       }else await route.continue();
     });
     await submit(page,'late-reply');
+    await expect(read(page)).toBeEnabled({timeout:20000});
     await expect(page.getByRole('status')).toContainText('result is unknown',{timeout:20000});
     assert.ok(held);await expect(fresh(page)).toBeDisabled();const before=await metrics(page);
     await read(page).click();await expect(page.getByRole('status')).toContainText('CSR has been verified');
