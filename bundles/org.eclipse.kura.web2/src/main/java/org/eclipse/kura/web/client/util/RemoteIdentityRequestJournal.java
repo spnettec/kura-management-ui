@@ -1,5 +1,6 @@
 package org.eclipse.kura.web.client.util;
 
+import org.eclipse.kura.web.shared.model.RemoteIdentityRequest;
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.storage.client.Storage;
 

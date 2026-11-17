@@ -1,4 +1,4 @@
-package org.eclipse.kura.web.client.util;
+package org.eclipse.kura.web.shared.model;
 
 /** Public correlation metadata only. No CSR, key, certificate, token or credentials. */
 public final class RemoteIdentityRequest {

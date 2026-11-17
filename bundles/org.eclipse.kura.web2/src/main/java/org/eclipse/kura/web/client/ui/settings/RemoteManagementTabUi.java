@@ -5,7 +5,7 @@ import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.Tab;
 import org.eclipse.kura.web.client.util.FailureHandler;
 import org.eclipse.kura.web.client.util.PublicPemFiles;
-import org.eclipse.kura.web.client.util.RemoteIdentityRequest;
+import org.eclipse.kura.web.shared.model.RemoteIdentityRequest;
 import org.eclipse.kura.web.client.util.RemoteIdentityRequestJournal;
 import org.eclipse.kura.web.shared.model.GwtRemoteIdentity;
 import org.eclipse.kura.web.shared.model.GwtRemoteStatus;
@@ -106,12 +106,13 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         });panel.add(this.requests);
         this.readRequests.setText(MSGS.remoteManagementReadRequests());this.readRequests.addClickHandler(e -> loadRequests());panel.add(this.readRequests);
         this.newRequest.setText(MSGS.remoteManagementNewRequest());this.newRequest.addClickHandler(e -> newIdentityRequest());panel.add(this.newRequest);
-        FormPanel requestForm=new FormPanel();requestForm.getElement().setAttribute("aria-label",MSGS.remoteManagementGenerate());
+        FormPanel requestForm=new FormPanel();requestForm.setWidth("100%");requestForm.getElement().setAttribute("aria-label",MSGS.remoteManagementGenerate());
         requestForm.setAction(GWT.getModuleBaseURL()+"remoteManagement");requestForm.setMethod(FormPanel.METHOD_POST);
         FlowPanel requestFields=new FlowPanel();requestFields.getElement().getStyle().setProperty("display","grid");
         requestFields.getElement().getStyle().setProperty("gap","8px");requestForm.setWidget(requestFields);panel.add(requestForm);
         requestForm.addSubmitHandler(event->{event.cancel();prepare();});
         label(requestFields,this.gateway,MSGS.remoteManagementGateway());
+        this.gateway.getElement().getStyle().setProperty("minHeight","48px");
         this.gateway.setMaxLength(128);this.gateway.setName("gatewayId");requestFields.add(this.gateway);
         this.gateway.getElement().setAttribute("required","");
         this.gateway.getElement().setAttribute("pattern","[A-Za-z0-9][A-Za-z0-9_.\\-]{0,127}");
@@ -121,7 +122,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         this.gateway.addKeyUpHandler(e -> { if("true".equals(gateway.getElement().getAttribute("aria-invalid"))) {
             gateway.getElement().removeAttribute("aria-invalid");originalRequestStatus.setText("");
         }});
-        this.prepare.setText(MSGS.remoteManagementGenerate());this.prepare.getElement().setAttribute("type","submit");requestFields.add(this.prepare);
+        this.prepare.setText(MSGS.remoteManagementGenerate());this.prepare.getElement().setAttribute("type","submit");this.prepare.getElement().getStyle().setProperty("minHeight","48px");requestFields.add(this.prepare);
         label(requestFields,this.originalRequestId,MSGS.remoteManagementOriginalRequest());
         this.originalRequestId.setReadOnly(true);this.originalRequestId.setName("requestId");this.originalRequestId.setWidth("100%");requestFields.add(this.originalRequestId);
         this.originalRequestStatus.getElement().setId(HTMLPanel.createUniqueId());

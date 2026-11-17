@@ -2,7 +2,7 @@ package org.eclipse.kura.web.server.remote;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.UUID;
-import org.eclipse.kura.web.client.util.RemoteIdentityRequest;
+import org.eclipse.kura.web.shared.model.RemoteIdentityRequest;
 import org.junit.jupiter.api.Test;
 
 class RemoteIdentityRequestTest {
