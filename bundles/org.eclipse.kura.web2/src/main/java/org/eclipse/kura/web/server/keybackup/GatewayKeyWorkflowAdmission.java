@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import com.google.gson.JsonObject;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyGeneration;
@@ -90,11 +91,11 @@ public final class GatewayKeyWorkflowAdmission {
     }
     public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchivePage listArchives(String operator,String cursor)throws Exception{
         requireArchiveOperator(operator);if(!org.eclipse.kura.web.shared.util.GatewayKeyArchiveInputs.cursor(cursor))throw new IllegalArgumentException();
-        return locked(()->this.archives.list(operator,cursor));
+        return readLocked(()->this.archives.list(operator,cursor));
     }
     public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive reviewArchive(String kind,String id,String operator)throws Exception{
         requireArchiveOperator(operator);requireArchiveSelector(kind,id);
-        return locked(()->{if("NOT_DISPATCHED".equals(kind))requireNoOwningIntent(id);return this.archives.review(kind,id,operator);});
+        return readLocked(()->{if("NOT_DISPATCHED".equals(kind))requireNoOwningIntent(id);return this.archives.review(kind,id,operator);});
     }
     public org.eclipse.kura.web.shared.model.GwtGatewayKeyArchive archiveRecord(String kind,String id,String operator,String expectedReview,boolean continuation)throws Exception{
         requireArchiveOperator(operator);requireArchiveSelector(kind,id);GatewayKeyProtocol.hash(expectedReview);
@@ -155,7 +156,7 @@ public final class GatewayKeyWorkflowAdmission {
     }
     public List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> senderAdmissions(String operator) throws Exception {
         if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
-        return locked(()->{
+        return readLocked(()->{
             List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> rows=this.sender.list(operator);
             for(var row:rows) {
                 try {
@@ -187,7 +188,7 @@ public final class GatewayKeyWorkflowAdmission {
         });
     }
     public List<NotDispatched> receipts(Kind kind,String operator) throws Exception {
-        return locked(() -> {
+        return readLocked(() -> {
             List<NotDispatched> result=new ArrayList<>();
             for (NotDispatched receipt:new GatewayKeyNoDispatchJournal(this.data.toRealPath()).list()) {
                 String id=receipt.text(receipt.kind==Kind.HANDOFF?"handoffId":"operationId");
@@ -259,10 +260,20 @@ public final class GatewayKeyWorkflowAdmission {
         }
     }
     private <T> T locked(Callable<T> action) throws Exception {
+        return locked(action,false);
+    }
+    private <T> T readLocked(Callable<T> action) throws Exception {
+        return locked(action,true);
+    }
+    private <T> T locked(Callable<T> action,boolean readOnly) throws Exception {
         Path canonical = this.data.toRealPath();
         ReentrantLock local = LOCKS.computeIfAbsent(canonical, ignored -> new ReentrantLock());
         // Do not open a second FD in this JVM: closing it could release the first POSIX lock.
-        if (local.isHeldByCurrentThread() || !local.tryLock()) { throw new IOException("BUSY"); }
+        // Queue simultaneous page reads before opening any descriptor. Native
+        // writes still fail immediately on contention; cross-process kernel
+        // locks remain nonblocking and no Root request is retried.
+        if (local.isHeldByCurrentThread()
+                || !(readOnly ? local.tryLock(1,TimeUnit.SECONDS) : local.tryLock())) { throw new IOException("BUSY"); }
         try {
             PosixFileAttributes directory = Files.readAttributes(this.data, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             if (!directory.isDirectory()) { throw new IOException("UNSAFE_JOURNAL"); }

@@ -103,4 +103,20 @@ class GatewayKeyWorkflowAdmissionTest {
         Files.setPosixFilePermissions(lock,PosixFilePermissions.fromString("rw-------")); Path extra = data().resolve("extra"); Files.createLink(extra,lock);
         blocked(GatewayKeyWorkflowAdmission.Kind.HANDOFF); Files.delete(extra);
     }
+    @Test void historyReadWaitsForLocalOwnerWhileAnotherMutationRemainsBlocked() throws Exception {
+        CountDownLatch entered=new CountDownLatch(1),finish=new CountDownLatch(1),reading=new CountDownLatch(1);
+        ExecutorService executor=Executors.newFixedThreadPool(2);AtomicInteger writes=new AtomicInteger();
+        try {
+            Future<?> writer=executor.submit(()->admission().submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,GatewayKeyProtocolTest.id(),()->{
+                writes.incrementAndGet();entered.countDown();assertTrue(finish.await(5,TimeUnit.SECONDS));return null;
+            }));
+            assertTrue(entered.await(5,TimeUnit.SECONDS));
+            Future<?> reader=executor.submit(()->{reading.countDown();return admission().receipts(GatewayKeyWorkflowAdmission.Kind.LEGACY,null);});
+            assertTrue(reading.await(5,TimeUnit.SECONDS));
+            assertThrows(TimeoutException.class,()->reader.get(50,TimeUnit.MILLISECONDS));
+            blocked(GatewayKeyWorkflowAdmission.Kind.GENERATION,GatewayKeyWorkflowAdmission.Kind.HANDOFF);
+            finish.countDown();writer.get(5,TimeUnit.SECONDS);assertEquals(java.util.List.of(),reader.get(5,TimeUnit.SECONDS));
+            assertEquals(1,writes.get());
+        } finally {finish.countDown();executor.shutdownNow();}
+    }
 }
