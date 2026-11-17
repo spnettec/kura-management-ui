@@ -120,6 +120,7 @@ public class LoginUi extends Composite {
     public LoginUi() {
         initWaitModal();
         initWidget(uiBinder.createAndBindUi(this));
+        this.loginDialog.addShownHandler(e -> this.loginDialog.getElement().removeAttribute("aria-hidden"));
         String currentLocale = LocaleInfo.getCurrentLocale().getLocaleName();
         String[] localeNames = LocaleInfo.getAvailableLocaleNames();
         for (String localeName : localeNames) {
@@ -375,17 +376,20 @@ public class LoginUi extends Composite {
 
         @Override
         public void authenticate(final Callback<String, String> callback) {
-            LoginUi.this.pwdAutenticationService.authenticate(this.usernameInput.getValue(),
-                    this.passwordInput.getValue(), new AsyncCallback<GwtPasswordAuthenticationResult>() {
+            final String username = this.usernameInput.getValue();
+            final String password = this.passwordInput.getValue();
+            LoginUi.this.pwdAutenticationService.authenticate(username,
+                    password, new AsyncCallback<GwtPasswordAuthenticationResult>() {
 
                         @Override
                         public void onSuccess(final GwtPasswordAuthenticationResult result) {
+                            PasswordAuthenticationHandler.this.passwordInput.setValue("");
                             if (!result.isPasswordUpdateRequired()) {
                                 callback.onSuccess(result.redirectPath());
                                   return;
                             }
 
-                            changePassword(ok -> callback.onSuccess(result.redirectPath()), e -> {
+                            changePassword(username, password, ok -> callback.onSuccess(result.redirectPath()), e -> {
                                 final String message;
 
                                 if ((e instanceof GwtKuraException) && ((GwtKuraException) e)
@@ -401,6 +405,7 @@ public class LoginUi extends Composite {
 
                         @Override
                         public void onFailure(final Throwable caught) {
+                            PasswordAuthenticationHandler.this.passwordInput.setValue("");
 
                             if (caught instanceof GwtKuraException) {
                                 callback.onFailure(MSGS.loginWrongCredentials());
@@ -430,9 +435,11 @@ public class LoginUi extends Composite {
 
         }
 
-        private void changePassword(final Consumer<Void> onSuccess, final Consumer<Throwable> onFailure) {
+        private void changePassword(final String username, final String authenticatedPassword,
+                final Consumer<Void> onSuccess, final Consumer<Throwable> onFailure) {
 
-            getGwtConsoleUserOptions(options -> this.passwordChangeModal.pickPassword(Optional.of(this.usernameInput.getValue()), options,
+            getGwtConsoleUserOptions(options -> this.passwordChangeModal.pickPasswordAfterAuthentication(
+                    Optional.of(username), options, authenticatedPassword,
                     (oldPass, newPass) -> setNewPassword(oldPass, newPass, onSuccess, onFailure)), onFailure);
         }
 

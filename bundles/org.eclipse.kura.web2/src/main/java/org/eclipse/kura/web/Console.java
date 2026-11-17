@@ -544,7 +544,8 @@ public class Console implements SelfConfiguringComponent {
 
     private SecurityHandler createSessionHandlerChain() {
 
-        final Set<String> eventPaths = new HashSet<>(Arrays.asList(DENALI_MODULE_PATH + EVENT_PATH, "/sse"));
+        final Set<String> eventPaths = new HashSet<>(
+                Arrays.asList(DENALI_MODULE_PATH + EVENT_PATH, ADMIN_ROOT + "/sse", "/sse"));
 
         final SecurityHandler baseHandler = chain(new BaseSecurityHandler());
         final SecurityHandler sessionAuthHandler = new SessionAutorizationSecurityHandler();
@@ -566,9 +567,9 @@ public class Console implements SelfConfiguringComponent {
                 chain(baseHandler, new CreateSessionSecurityHandler()));
 
         // exception on event paths, activity on these paths does not count towards
-        // session expiration
+        // session expiration. Forced-password sessions still cannot read events.
         routingHandler.addRouteHandler(eventPaths::contains,
-                chain(baseHandler, sessionAuthHandler).sendErrorOnFailure(401));
+                chain(baseHandler, sessionAuthHandler, sessionLockedSecurityHandler).sendErrorOnFailure(401));
 
         // exception on admin console path, redirect to login page on failure instead of
         // sending 401 status
