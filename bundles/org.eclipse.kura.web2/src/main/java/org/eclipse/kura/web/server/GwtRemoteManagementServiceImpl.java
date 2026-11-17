@@ -13,19 +13,32 @@ import org.eclipse.kura.web.shared.service.GwtRemoteManagementService;
 public class GwtRemoteManagementServiceImpl extends OsgiRemoteServiceServlet implements GwtRemoteManagementService {
     private static final long serialVersionUID = 1L;
     protected boolean agentInstalled() { return org.eclipse.kura.web.server.remote.AgentInstallation.isInstalled(); }
-    protected RemoteIdentityStore identityStore() {
-        String data=System.getProperty("kura.data");
-        if (data==null || data.isBlank()) { throw new IllegalStateException(); }
-        return new RemoteIdentityStore(Path.of(data,"management-enrollment"));
+    protected org.eclipse.kura.system.SystemService systemService() throws Exception {
+        return org.eclipse.kura.web.server.util.ServiceLocator.getInstance().getService(org.eclipse.kura.system.SystemService.class);
+    }
+    private Path dataDirectory() throws Exception {
+        // Installed launchers load kura.properties through SystemService, not
+        // necessarily JVM -D flags. Never guess a home or relocate old records.
+        String configured=systemService().getKuraDataDirectory();
+        if (configured==null || configured.isBlank()) { throw new IllegalStateException(); }
+        Path data=Path.of(configured).normalize();
+        if (!data.isAbsolute()) { throw new IllegalStateException(); }
+        String legacy=System.getProperty("kura.data");
+        if (legacy!=null && !legacy.isBlank() && !data.equals(Path.of(legacy).normalize())) {
+            throw new IllegalStateException();
+        }
+        return data;
+    }
+    protected RemoteIdentityStore identityStore() throws Exception {
+        return new RemoteIdentityStore(dataDirectory().resolve("management-enrollment"));
     }
     protected org.eclipse.kura.management.RemoteManagementService remoteService() throws Exception {
         return org.eclipse.kura.web.server.util.ServiceLocator.getInstance().getService(org.eclipse.kura.management.RemoteManagementService.class);
     }
-    protected org.eclipse.kura.web.server.remote.RemoteRenewalJournal renewalJournal() {
-        String data=System.getProperty("kura.data");if(data==null || data.isBlank()) { throw new IllegalStateException(); }
-        return new org.eclipse.kura.web.server.remote.RemoteRenewalJournal(Path.of(data,"management-renewals"));
+    protected org.eclipse.kura.web.server.remote.RemoteRenewalJournal renewalJournal() throws Exception {
+        return new org.eclipse.kura.web.server.remote.RemoteRenewalJournal(dataDirectory().resolve("management-renewals"));
     }
-    private org.eclipse.kura.web.server.remote.RemoteRenewalService renewals() throws GwtKuraException {
+    private org.eclipse.kura.web.server.remote.RemoteRenewalService renewals() throws Exception {
         String operator=enrollmentOperator();
         return new org.eclipse.kura.web.server.remote.RemoteRenewalService(identityStore(),renewalJournal(),()->remoteService(),operator);
     }
