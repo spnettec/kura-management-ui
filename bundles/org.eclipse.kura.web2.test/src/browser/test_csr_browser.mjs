@@ -89,7 +89,7 @@ try{
   }
   {
     const {context,page}=await open();await mode(page,'lose');
-    const other=await context.newPage();other.on('pageerror',error=>errors.push(error.message));await other.goto(base+'/');await expect(other.locator('form')).toHaveCount(1);
+    const other=await context.newPage();other.on('pageerror',error=>errors.push(error.message));await other.goto(base+'/?locale=en');await expect(other.locator('form')).toHaveCount(1);
     await page.getByLabel('Gateway identifier',{exact:true}).fill('race-a');await other.getByLabel('Gateway identifier',{exact:true}).fill('race-b');
     await Promise.all([generate(page).click(),generate(other).click()]);
     await expect.poll(async()=>(await metrics(page)).attempts).toBe(1);
@@ -113,6 +113,25 @@ try{
     await expect(page.getByRole('status')).toContainText('cannot be safely saved');await expect(generate(page)).toBeDisabled();await expect(fresh(page)).toBeDisabled();
     assert.equal((await metrics(page)).attempts,0);assert.equal((await references(page))[0].value,'retained malformed reference');
     cases.push('malformed original metadata is retained and blocks replacement');await context.close();
+  }
+  {
+    const {context,page}=await open();let release,held;
+    const gate=new Promise(resolve=>{release=resolve;});
+    await page.route('**/csrfixture/remoteManagement',async route=>{
+      if((route.request().postData()||'').includes('prepareIdentityInContext')){
+        const response=await route.fetch();held=true;await gate;await route.fulfill({response});
+      }else await route.continue();
+    });
+    await submit(page,'late-reply');
+    await expect(page.getByRole('status')).toContainText('result is unknown',{timeout:20000});
+    assert.ok(held);await expect(fresh(page)).toBeDisabled();const before=await metrics(page);
+    await read(page).click();await expect(page.getByRole('status')).toContainText('CSR has been verified');
+    await fresh(page).click();await expect(page.getByLabel('Original request ID',{exact:true})).toHaveValue('');
+    const late=page.waitForResponse(response=>(response.request().postData()||'').includes('prepareIdentityInContext'));late.catch(()=>{});
+    release();await late;await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await expect(page.getByLabel('Original request ID',{exact:true})).toHaveValue('');
+    assert.deepEqual(await references(page),[]);assert.equal((await metrics(page)).attempts,1);assert.equal((await metrics(page)).keySha256,before.keySha256);
+    cases.push('timeout retains original; readonly observation permits explicit acknowledgment; late callback is ignored');await context.close();
   }
   {
     const {context,page}=await open('zh_CN');await page.setViewportSize({width:390,height:900});

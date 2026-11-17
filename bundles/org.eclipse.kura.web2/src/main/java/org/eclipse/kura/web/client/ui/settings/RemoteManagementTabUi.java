@@ -112,6 +112,8 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         requestFields.getElement().getStyle().setProperty("gap","8px");requestForm.setWidget(requestFields);panel.add(requestForm);
         requestForm.addSubmitHandler(event->{event.cancel();prepare();});
         label(requestFields,this.gateway,MSGS.remoteManagementGateway());
+        Label gatewayHelp=new Label(MSGS.remoteManagementGatewayFormat());gatewayHelp.getElement().setId(HTMLPanel.createUniqueId());
+        requestFields.add(gatewayHelp);
         this.gateway.getElement().getStyle().setProperty("minHeight","48px");
         this.gateway.setMaxLength(128);this.gateway.setName("gatewayId");requestFields.add(this.gateway);
         this.gateway.getElement().setAttribute("required","");
@@ -125,12 +127,14 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         this.prepare.setText(MSGS.remoteManagementGenerate());this.prepare.getElement().setAttribute("type","submit");this.prepare.getElement().getStyle().setProperty("minHeight","48px");requestFields.add(this.prepare);
         label(requestFields,this.originalRequestId,MSGS.remoteManagementOriginalRequest());
         this.originalRequestId.setReadOnly(true);this.originalRequestId.setName("requestId");this.originalRequestId.setWidth("100%");requestFields.add(this.originalRequestId);
+        this.originalRequestId.getElement().getStyle().setProperty("boxSizing","border-box");
         this.originalRequestStatus.getElement().setId(HTMLPanel.createUniqueId());
         this.originalRequestStatus.getElement().setAttribute("role","status");
         this.originalRequestStatus.getElement().setAttribute("aria-atomic","true");
-        this.gateway.getElement().setAttribute("aria-describedby",this.originalRequestStatus.getElement().getId());
+        this.gateway.getElement().setAttribute("aria-describedby",gatewayHelp.getElement().getId()+" "+this.originalRequestStatus.getElement().getId());
         requestFields.add(this.originalRequestStatus);
         this.csr.setReadOnly(true); this.csr.setVisibleLines(10); this.csr.setWidth("100%");
+        this.csr.getElement().getStyle().setProperty("boxSizing","border-box");
         this.csr.getElement().setAttribute("aria-label", MSGS.remoteManagementCsr()); panel.add(this.csr);
         this.downloadCsr.setText(MSGS.remoteManagementDownloadCsr());
         this.downloadCsr.addClickHandler(e -> {
