@@ -28,6 +28,10 @@ public interface GwtRemoteManagementService extends RemoteService {
     org.eclipse.kura.web.shared.model.GwtRemoteEnrollment bindIdentity(GwtXSRFToken token,String expectedRevision,
             String requestId,String expectedStageSha256) throws GwtKuraException;
     boolean isAgentInstalled(GwtXSRFToken token) throws GwtKuraException;
+    String getIdentityRequestContext(GwtXSRFToken token) throws GwtKuraException;
+    @Audit(componentName = "UI Remote Management", description = "Prepare CSR in the original gateway request context")
+    GwtRemoteIdentity prepareIdentityInContext(GwtXSRFToken token,String contextId,String requestId,String gatewayId) throws GwtKuraException;
+    java.util.List<GwtRemoteIdentity> listIdentityRequestsInContext(GwtXSRFToken token,String contextId) throws GwtKuraException;
     @Audit(componentName = "UI Remote Management", description = "Prepare independent remote identity CSR")
     GwtRemoteIdentity prepareIdentity(GwtXSRFToken token, String requestId, String gatewayId) throws GwtKuraException;
     java.util.List<GwtRemoteIdentity> listIdentityRequests(GwtXSRFToken token) throws GwtKuraException;

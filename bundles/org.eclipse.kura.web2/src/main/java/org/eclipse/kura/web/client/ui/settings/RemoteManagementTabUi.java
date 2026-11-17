@@ -5,6 +5,8 @@ import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.Tab;
 import org.eclipse.kura.web.client.util.FailureHandler;
 import org.eclipse.kura.web.client.util.PublicPemFiles;
+import org.eclipse.kura.web.client.util.RemoteIdentityRequest;
+import org.eclipse.kura.web.client.util.RemoteIdentityRequestJournal;
 import org.eclipse.kura.web.shared.model.GwtRemoteIdentity;
 import org.eclipse.kura.web.shared.model.GwtRemoteStatus;
 import org.eclipse.kura.web.shared.model.GwtRemoteEnrollment;
@@ -17,13 +19,17 @@ import org.eclipse.kura.web.shared.service.GwtSecurityTokenServiceAsync;
 import org.gwtbootstrap3.client.ui.Button;
 import org.gwtbootstrap3.client.ui.html.Paragraph;
 import com.google.gwt.core.client.GWT;
-import com.google.gwt.user.client.Random;
+import com.google.gwt.user.client.Timer;
+import com.google.gwt.dom.client.Document;
+import com.google.gwt.dom.client.LabelElement;
+import com.google.gwt.user.client.ui.HTMLPanel;
 import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.TextArea;
 import com.google.gwt.user.client.ui.TextBox;
-import com.google.gwt.user.client.ui.VerticalPanel;
+import com.google.gwt.user.client.ui.FlowPanel;
+import com.google.gwt.user.client.ui.FormPanel;
 import com.google.gwt.user.client.ui.ListBox;
 import com.google.gwt.user.client.ui.FileUpload;
 import java.util.List;
@@ -70,9 +76,19 @@ public class RemoteManagementTabUi extends Composite implements Tab {
     private int enrollmentEpoch;
     private RemoteIdentityRenewalUi renewal;
     private boolean renewalLocked;
+    private final RemoteIdentityRequestJournal requestJournal=new RemoteIdentityRequestJournal();
+    private RemoteIdentityRequest retainedRequest;
+    private final TextBox originalRequestId=new TextBox();
+    private final Label originalRequestStatus=new Label();
+    private boolean requestStorageBlocked,requestObservedHere;
+    private int csrEpoch;
 
     public RemoteManagementTabUi() {
-        VerticalPanel panel = new VerticalPanel(); panel.setWidth("100%"); panel.setSpacing(8);
+        FlowPanel panel = new FlowPanel(); panel.setWidth("100%");
+        panel.getElement().getStyle().setProperty("display","grid");
+        panel.getElement().getStyle().setProperty("gridTemplateColumns","minmax(0,1fr)");
+        panel.getElement().getStyle().setProperty("rowGap","8px");
+        panel.getElement().getStyle().setProperty("justifyItems","start");
         this.readState.setText(MSGS.remoteManagementReadStatus());
         this.readState.addClickHandler(e -> loadRemote(false,true));panel.add(this.readState);panel.add(this.remoteState);
         this.confirmRemote.setText(MSGS.remoteManagementConfirmSwitch());
@@ -89,12 +105,30 @@ public class RemoteManagementTabUi extends Composite implements Tab {
             else { clearIdentity(); }
         });panel.add(this.requests);
         this.readRequests.setText(MSGS.remoteManagementReadRequests());this.readRequests.addClickHandler(e -> loadRequests());panel.add(this.readRequests);
-        this.newRequest.setText(MSGS.remoteManagementNewRequest());this.newRequest.addClickHandler(e -> clearIdentity());panel.add(this.newRequest);
-        Label label = new Label(MSGS.remoteManagementGateway()); panel.add(label);
-        this.gateway.getElement().setAttribute("aria-label", MSGS.remoteManagementGateway());
-        this.gateway.setMaxLength(128); panel.add(this.gateway);
-        this.gateway.addValueChangeHandler(e -> clearIdentity());
-        this.prepare.setText(MSGS.remoteManagementGenerate()); this.prepare.addClickHandler(e -> prepare()); panel.add(this.prepare);
+        this.newRequest.setText(MSGS.remoteManagementNewRequest());this.newRequest.addClickHandler(e -> newIdentityRequest());panel.add(this.newRequest);
+        FormPanel requestForm=new FormPanel();requestForm.getElement().setAttribute("aria-label",MSGS.remoteManagementGenerate());
+        requestForm.setAction(GWT.getModuleBaseURL()+"remoteManagement");requestForm.setMethod(FormPanel.METHOD_POST);
+        FlowPanel requestFields=new FlowPanel();requestFields.getElement().getStyle().setProperty("display","grid");
+        requestFields.getElement().getStyle().setProperty("gap","8px");requestForm.setWidget(requestFields);panel.add(requestForm);
+        requestForm.addSubmitHandler(event->{event.cancel();prepare();});
+        label(requestFields,this.gateway,MSGS.remoteManagementGateway());
+        this.gateway.setMaxLength(128);this.gateway.setName("gatewayId");requestFields.add(this.gateway);
+        this.gateway.getElement().setAttribute("required","");
+        this.gateway.getElement().setAttribute("pattern","[A-Za-z0-9][A-Za-z0-9_.\\-]{0,127}");
+        this.gateway.getElement().setAttribute("autocorrect","off");this.gateway.getElement().setAttribute("autocapitalize","none");
+        this.gateway.getElement().setAttribute("spellcheck","false");
+        this.gateway.addValueChangeHandler(e -> { if(retainedRequest==null)clearIdentity();else gateway.setText(retainedRequest.gateway()); });
+        this.gateway.addKeyUpHandler(e -> { if("true".equals(gateway.getElement().getAttribute("aria-invalid"))) {
+            gateway.getElement().removeAttribute("aria-invalid");originalRequestStatus.setText("");
+        }});
+        this.prepare.setText(MSGS.remoteManagementGenerate());this.prepare.getElement().setAttribute("type","submit");requestFields.add(this.prepare);
+        label(requestFields,this.originalRequestId,MSGS.remoteManagementOriginalRequest());
+        this.originalRequestId.setReadOnly(true);this.originalRequestId.setName("requestId");this.originalRequestId.setWidth("100%");requestFields.add(this.originalRequestId);
+        this.originalRequestStatus.getElement().setId(HTMLPanel.createUniqueId());
+        this.originalRequestStatus.getElement().setAttribute("role","status");
+        this.originalRequestStatus.getElement().setAttribute("aria-atomic","true");
+        this.gateway.getElement().setAttribute("aria-describedby",this.originalRequestStatus.getElement().getId());
+        requestFields.add(this.originalRequestStatus);
         this.csr.setReadOnly(true); this.csr.setVisibleLines(10); this.csr.setWidth("100%");
         this.csr.getElement().setAttribute("aria-label", MSGS.remoteManagementCsr()); panel.add(this.csr);
         this.downloadCsr.setText(MSGS.remoteManagementDownloadCsr());
@@ -125,38 +159,102 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         panel.add(this.renewal);
         Paragraph pending = new Paragraph(); pending.setText(MSGS.remoteManagementPending()); panel.add(pending);
         initWidget(panel);
+        this.requestJournal.listen(()->restoreRequestReference(true));restoreRequestReference(false);
         updateStage();
     }
 
+    private static void label(FlowPanel panel,TextBox input,String text) {
+        String id=HTMLPanel.createUniqueId();input.getElement().setId(id);
+        LabelElement element=Document.get().createLabelElement();element.setHtmlFor(id);element.setInnerText(text);
+        HTMLPanel wrapper=new HTMLPanel("");wrapper.getElement().appendChild(element);panel.add(wrapper);
+    }
+
+    private void restoreRequestReference(boolean changed) {
+        if(changed){this.csrEpoch++;this.requestsEpoch++;this.requestObservedHere=false;}
+        try {
+            RemoteIdentityRequest stored=this.requestJournal.read();
+            if(stored==null && this.retainedRequest!=null && !this.requestObservedHere)throw new IllegalStateException();
+            this.retainedRequest=stored;
+            if(stored!=null){this.requestId=stored.id();this.requestGateway=stored.gateway();this.gateway.setText(stored.gateway());
+                this.originalRequestId.setText(stored.id());this.originalRequestStatus.setText(MSGS.remoteManagementOriginalUnknown());}
+            certificateBusy(false);
+        } catch(RuntimeException unavailable){requestReferenceUnavailable();}
+    }
+
+    private void requestReferenceUnavailable() {
+        this.requestStorageBlocked=true;this.requestObservedHere=false;
+        this.originalRequestStatus.setText(MSGS.remoteManagementReferenceUnavailable());certificateBusy(false);
+    }
+
+    private void newIdentityRequest() {
+        if(this.certificateBusy || this.requestStorageBlocked)return;
+        if(this.retainedRequest==null){clearIdentity();return;}
+        if(!this.requestObservedHere || !this.retainedRequest.observed())return;
+        this.requestJournal.withLock(()->{
+            try {this.requestJournal.acknowledgeObserved(this.retainedRequest);this.retainedRequest=null;this.requestObservedHere=false;
+                this.originalRequestId.setText("");this.originalRequestStatus.setText("");clearIdentity();certificateBusy(false);
+            }catch(RuntimeException uncertain){requestReferenceUnavailable();}
+        },()->requestReferenceUnavailable());
+    }
+
     private void prepare() {
-        String value = this.gateway.getText();
+        if(this.certificateBusy || this.retainedRequest!=null || this.requestStorageBlocked)return;
+        final String value = this.gateway.getText();
         if (!value.matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")) {
-            this.fingerprint.setText(MSGS.remoteManagementInvalidGateway()); return;
-        }
-        if (!value.equals(this.requestGateway)) {
-            StringBuilder hex = new StringBuilder();
-            for (int i = 0; i < 32; i++) { hex.append("0123456789abcdef".charAt(Random.nextInt(16))); }
-            String id = hex.toString();
-            this.requestId = id.substring(0, 8) + "-" + id.substring(8, 12) + "-" + id.substring(12, 16)
-                    + "-" + id.substring(16, 20) + "-" + id.substring(20);
-            this.requestGateway = value;
+            this.originalRequestStatus.setText(MSGS.remoteManagementInvalidGateway());
+            this.gateway.getElement().setAttribute("aria-invalid","true");this.gateway.setFocus(true);return;
         }
         this.preparedRequest=null;this.stagedIdentity=null;this.confirmEnrollment.setValue(false);
-        this.requestsEpoch++;certificateBusy(true);
+        this.requestsEpoch++;final int epoch=++this.csrEpoch;certificateBusy(true);
+        Timer deadline=new Timer(){@Override public void run(){if(epoch==csrEpoch){csrEpoch++;csrUnknown();}}};deadline.schedule(15000);
         tokens.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
-            @Override public void onFailure(Throwable e) { failed(e); }
+            @Override public void onFailure(Throwable e) { if(epoch==csrEpoch){deadline.cancel();csrUnknown();} }
             @Override public void onSuccess(GwtXSRFToken token) {
-                service.prepareIdentity(token, requestId, requestGateway, new AsyncCallback<GwtRemoteIdentity>() {
-                    @Override public void onFailure(Throwable e) { failed(e); }
-                    @Override public void onSuccess(GwtRemoteIdentity result) {
-                        showIdentity(result);certificateBusy(false);loadRequests();
+                if(epoch!=csrEpoch)return;
+                service.getIdentityRequestContext(token,new AsyncCallback<String>() {
+                    @Override public void onFailure(Throwable error){if(epoch==csrEpoch){deadline.cancel();csrUnknown();}}
+                    @Override public void onSuccess(String context){
+                        if(epoch!=csrEpoch)return;
+                        requestJournal.withLock(()->{
+                            if(epoch!=csrEpoch)return;
+                            try {
+                                RemoteIdentityRequest original=new RemoteIdentityRequest(context==null?RemoteIdentityRequestJournal.newId():context,
+                                        RemoteIdentityRequestJournal.newId(),value);
+                                requestJournal.reserve(original);retainedRequest=original;requestId=original.id();requestGateway=original.gateway();
+                                originalRequestId.setText(original.id());originalRequestStatus.setText(MSGS.remoteManagementOriginalUnknown());certificateBusy(true);
+                                // Only this original click retains a submission closure. Reload/recovery never sends it.
+                                service.prepareIdentityInContext(token,original.context(),original.id(),original.gateway(),new AsyncCallback<GwtRemoteIdentity>() {
+                                    @Override public void onFailure(Throwable error){if(epoch==csrEpoch){deadline.cancel();csrUnknown();}}
+                                    @Override public void onSuccess(GwtRemoteIdentity result){if(epoch==csrEpoch){deadline.cancel();observeOriginal(result,()->{showIdentity(result);certificateBusy(false);});}}
+                                });
+                            }catch(RuntimeException unavailable){deadline.cancel();requestReferenceUnavailable();}
+                        },()->{deadline.cancel();requestReferenceUnavailable();});
                     }
                 });
             }
         });
     }
+
+    private void csrUnknown() {
+        certificateBusy(false);this.requestObservedHere=false;
+        this.originalRequestStatus.setText(this.retainedRequest==null?MSGS.remoteManagementRequestPreflightFailed():MSGS.remoteManagementOriginalUnknown());
+    }
+
+    private void observeOriginal(GwtRemoteIdentity result,Runnable observed) {
+        final RemoteIdentityRequest original=this.retainedRequest;
+        if(original==null){csrUnknown();return;}
+        try {
+            RemoteIdentityRequest next=original.observe(result.getRequestContext(),result.getRequestId(),result.getGatewayId(),
+                    result.getPublicKeySha256(),PublicPemFiles.isPublicCsr(result.getCsrPem()) && !"RECOVERY_REQUIRED".equals(result.getStageState()));
+            this.requestJournal.withLock(()->{
+                try {this.requestJournal.observe(original,next);this.retainedRequest=next;this.requestObservedHere=true;
+                    this.originalRequestStatus.setText(MSGS.remoteManagementOriginalObserved());observed.run();
+                }catch(RuntimeException changed){requestReferenceUnavailable();}
+            },()->requestReferenceUnavailable());
+        }catch(RuntimeException mismatch){csrUnknown();}
+    }
     private void failed(Throwable e) { certificateBusy(false);FailureHandler.handle(e); }
-    private void certificateField(VerticalPanel panel,TextArea field,String label) {
+    private void certificateField(FlowPanel panel,TextArea field,String label) {
         panel.add(new Label(label));field.setVisibleLines(5);field.setWidth("100%");
         FileUpload file=new FileUpload();file.setWidth("100%");
         file.getElement().setAttribute("aria-label",MSGS.remoteManagementChoosePublicFile(label));
@@ -201,6 +299,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         return MSGS.remoteManagementCertificatesStaged()+" · "+view.getEndpoint()+" · "+view.getClientCertificateSha256()+" · "+view.getNotAfter();
     }
     private void clearIdentity() {
+        if(this.retainedRequest!=null || this.certificateBusy)return;
         if(this.renewal!=null) {this.renewal.identityChanged();}
         cancelPublicFileRead();
         this.requestsEpoch++;this.readRequests.setEnabled(true);
@@ -235,8 +334,11 @@ public class RemoteManagementTabUi extends Composite implements Tab {
     }
     private void certificateBusy(boolean value) {
         this.certificateBusy=value;boolean available=!value && !this.renewalLocked;
-        this.prepare.setEnabled(available);this.gateway.setEnabled(available);
-        this.requests.setEnabled(available);this.readRequests.setEnabled(available);this.newRequest.setEnabled(available);
+        boolean fresh=available && this.retainedRequest==null && !this.requestStorageBlocked;
+        this.prepare.setEnabled(fresh);this.gateway.setEnabled(fresh);
+        this.requests.setEnabled(available && this.retainedRequest==null);this.readRequests.setEnabled(available && !this.requestStorageBlocked);
+        this.newRequest.setEnabled(available && !this.requestStorageBlocked
+                && (this.retainedRequest==null || this.requestObservedHere && this.retainedRequest.observed()));
         this.endpoint.setEnabled(available);this.clientChain.setEnabled(available);this.issuerCa.setEnabled(available);this.consoleCa.setEnabled(available);updateStage();
     }
     private void renewalLockChanged() {
@@ -246,26 +348,54 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         if(wasLocked && !this.renewalLocked && !this.enrollmentBusy) {loadRemote(false);}
     }
     private void loadRequests() {
-        if (this.certificateBusy) { return; }
+        if (this.certificateBusy || this.requestStorageBlocked) { return; }
         final int epoch=++this.requestsEpoch;this.readRequests.setEnabled(false);
         this.tokens.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
-            @Override public void onFailure(Throwable error) { if(epoch==requestsEpoch) { readRequests.setEnabled(true);FailureHandler.handle(error); } }
+            @Override public void onFailure(Throwable error) { requestReadFailed(epoch); }
             @Override public void onSuccess(GwtXSRFToken token) {
-                service.listIdentityRequests(token,new AsyncCallback<List<GwtRemoteIdentity>>() {
-                    @Override public void onFailure(Throwable error) { if(epoch==requestsEpoch) { readRequests.setEnabled(true);FailureHandler.handle(error); } }
-                    @Override public void onSuccess(List<GwtRemoteIdentity> values) {
-                          if(epoch!=requestsEpoch || certificateBusy || renewalLocked) { return; }
-                        identities=values;requests.clear();requests.addItem(MSGS.remoteManagementSelectRequest());int selected=0;
-                        for(int i=0;i<values.size();i++) {
-                            GwtRemoteIdentity v=values.get(i);requests.addItem((v.getGatewayId()==null ? MSGS.remoteManagementRequestRecovery() : v.getGatewayId())+" · "+v.getRequestId().substring(0,8));
-                            if(v.getRequestId().equals(requestId)) { selected=i+1; }
+                if(epoch!=requestsEpoch)return;
+                service.getIdentityRequestContext(token,new AsyncCallback<String>() {
+                    @Override public void onFailure(Throwable error){requestReadFailed(epoch);}
+                    @Override public void onSuccess(String context) {
+                        if(epoch!=requestsEpoch || certificateBusy || renewalLocked)return;
+                        if(retainedRequest!=null && !retainedRequest.sameContext(context)) {
+                            requestObservedHere=false;certificateBusy(false);
+                            originalRequestStatus.setText(context==null?MSGS.remoteManagementOriginalUnknown():MSGS.remoteManagementRequestContextMismatch());
+                            return; // Never send the old request identity to another gateway context.
                         }
-                        requests.setSelectedIndex(selected);readRequests.setEnabled(true);
-                        if(selected>0) { showIdentity(values.get(selected-1)); }
+                        AsyncCallback<List<GwtRemoteIdentity>> callback=new AsyncCallback<List<GwtRemoteIdentity>>() {
+                            @Override public void onFailure(Throwable error){requestReadFailed(epoch);}
+                            @Override public void onSuccess(List<GwtRemoteIdentity> values){showRequests(epoch,values);}
+                        };
+                        if(context==null)service.listIdentityRequests(token,callback);
+                        else service.listIdentityRequestsInContext(token,context,callback);
                     }
                 });
             }
         });
+    }
+
+    private void requestReadFailed(int epoch) {
+        if(epoch!=this.requestsEpoch)return;
+        this.requestObservedHere=false;certificateBusy(false);
+        this.originalRequestStatus.setText(MSGS.remoteManagementRequestPreflightFailed());
+    }
+
+    private void showRequests(int epoch,List<GwtRemoteIdentity> values) {
+        if(epoch!=this.requestsEpoch || this.certificateBusy || this.renewalLocked)return;
+        this.identities=values;this.requests.clear();this.requests.addItem(MSGS.remoteManagementSelectRequest());int selected=0;
+        for(int i=0;i<values.size();i++) {
+            GwtRemoteIdentity value=values.get(i);this.requests.addItem((value.getGatewayId()==null?MSGS.remoteManagementRequestRecovery():value.getGatewayId())+" · "+value.getRequestId().substring(0,8));
+            if(value.getRequestId().equals(this.requestId))selected=i+1;
+        }
+        this.requests.setSelectedIndex(selected);certificateBusy(false);
+        if(selected>0) {
+            GwtRemoteIdentity value=values.get(selected-1);
+            if(this.retainedRequest!=null)observeOriginal(value,()->{showIdentity(value);certificateBusy(false);});
+            else showIdentity(value);
+        } else if(this.retainedRequest!=null) {
+            this.requestObservedHere=false;this.originalRequestStatus.setText(MSGS.remoteManagementOriginalUnknown());certificateBusy(false);
+        }
     }
     private void stageCertificates() {
         if(!this.stage.isEnabled()) { return; }

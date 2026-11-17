@@ -32,6 +32,38 @@ public class GwtRemoteManagementServiceImpl extends OsgiRemoteServiceServlet imp
     protected RemoteIdentityStore identityStore() throws Exception {
         return new RemoteIdentityStore(dataDirectory().resolve("management-enrollment"));
     }
+    protected org.eclipse.kura.web.server.remote.RemoteIdentityRequestContext identityRequestContext() throws Exception {
+        return new org.eclipse.kura.web.server.remote.RemoteIdentityRequestContext(dataDirectory());
+    }
+    @Override public String getIdentityRequestContext(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        try { return identityRequestContext().read(); }
+        catch (Exception error) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+    }
+    @Override public GwtRemoteIdentity prepareIdentityInContext(GwtXSRFToken token,String contextId,
+            String requestId,String gatewayId) throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        if (!canonicalUuid(contextId) || !canonicalUuid(requestId) || gatewayId==null
+                || !gatewayId.matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
+        try {
+            identityRequestContext().requireOrCreate(contextId);
+            GwtRemoteIdentity result=identityStore().prepare(requestId,gatewayId);
+            result.set("requestContext",contextId);return result;
+        } catch (Exception error) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+    }
+    @Override public java.util.List<GwtRemoteIdentity> listIdentityRequestsInContext(GwtXSRFToken token,String contextId)
+            throws GwtKuraException {
+        checkXSRFToken(token);requireInstallation();
+        if (!canonicalUuid(contextId)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+        try {
+            identityRequestContext().require(contextId);
+            var result=new java.util.ArrayList<GwtRemoteIdentity>(identityStore().list());
+            for (GwtRemoteIdentity row:result) { row.set("requestContext",contextId); }
+            return result;
+        } catch (Exception error) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+    }
     protected org.eclipse.kura.management.RemoteManagementService remoteService() throws Exception {
         return org.eclipse.kura.web.server.util.ServiceLocator.getInstance().getService(org.eclipse.kura.management.RemoteManagementService.class);
     }

@@ -5,6 +5,7 @@ package org.eclipse.kura.web.shared.model;
 public class GwtRemoteIdentity extends GwtBaseModel {
     private static final long serialVersionUID = 1L;
     public String getRequestId() { return get("requestId"); }
+    public String getRequestContext() { return get("requestContext"); }
     public String getGatewayId() { return get("gatewayId"); }
     public String getCsrPem() { return get("csrPem"); }
     public String getPublicKeySha256() { return get("publicKeySha256"); }
