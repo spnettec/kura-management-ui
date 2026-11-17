@@ -89,6 +89,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         panel.getElement().getStyle().setProperty("gridTemplateColumns","minmax(0,1fr)");
         panel.getElement().getStyle().setProperty("rowGap","8px");
         panel.getElement().getStyle().setProperty("justifyItems","start");
+        panel.getElement().getStyle().setProperty("overflowWrap","anywhere");
         this.readState.setText(MSGS.remoteManagementReadStatus());
         this.readState.addClickHandler(e -> loadRemote(false,true));panel.add(this.readState);panel.add(this.remoteState);
         this.confirmRemote.setText(MSGS.remoteManagementConfirmSwitch());
@@ -142,7 +143,7 @@ public class RemoteManagementTabUi extends Composite implements Tab {
                 this.fingerprint.setText(MSGS.remoteManagementPublicFileFailed());
             }
         });panel.add(this.downloadCsr);
-        panel.add(this.fingerprint);
+        this.fingerprint.setWidth("100%");panel.add(this.fingerprint);
         panel.add(new Label(MSGS.remoteManagementEndpoint()));this.endpoint.setMaxLength(512);
         this.endpoint.getElement().setAttribute("aria-label",MSGS.remoteManagementEndpoint());panel.add(this.endpoint);
         certificateField(panel,this.clientChain,MSGS.remoteManagementClientChain());

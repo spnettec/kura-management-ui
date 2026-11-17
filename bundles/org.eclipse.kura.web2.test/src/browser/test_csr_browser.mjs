@@ -141,6 +141,7 @@ try{
     await page.getByLabel('网关标识',{exact:true}).fill('bilingual-fixture');await page.getByRole('button',{name:'生成密钥与证书申请',exact:true}).click();
     await expect(page.getByRole('status')).toContainText('已在原网关核验原 CSR');
     await expect(page.getByLabel('原请求 ID',{exact:true})).not.toHaveValue('');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'narrow view must not overflow horizontally on a SHA256 fingerprint');
     await page.screenshot({path:join(work,'csr-zh-mobile.png'),fullPage:true});
     cases.push('Chinese labels, native identifier validation and mobile rendering');await context.close();
   }
