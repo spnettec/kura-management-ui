@@ -23,6 +23,8 @@ import java.util.function.IntConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.google.gwt.core.client.Scheduler;
+
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.AlertDialog;
 import org.eclipse.kura.web.client.ui.RestrictedComponentServiceUi;
@@ -172,7 +174,14 @@ public class SecurityPanelUi extends Composite {
             this.certificateList.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.certificateListPanel)));
             this.ssl.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.sslPanel)));
             this.keystore.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.keystorePanel)));
-            this.gatewayKey.addClickHandler(addDirtyCheck(e -> this.gatewayKeyPanel.refresh()));
+            // Bootstrap reveals the pane after click handlers return. Initialize
+            // visible-only workflows after that transition, and ignore a stale
+            // callback when another tab has already been selected.
+            this.gatewayKey.addClickHandler(addDirtyCheck(e -> Scheduler.get().scheduleDeferred(() -> {
+                if (this.gatewayKey.isActive()) {
+                    this.gatewayKeyPanel.refresh();
+                }
+            })));
             this.httpService.addClickHandler(
                     addDirtyCheck(e -> this.loadServiceConfig("org.eclipse.kura.http.server.manager.HttpService", //
                             httpServicePanel, //
