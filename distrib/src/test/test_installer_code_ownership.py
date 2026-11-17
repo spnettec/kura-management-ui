@@ -71,6 +71,7 @@ class InstallerCodeOwnershipTest(unittest.TestCase):
         destination = Path('/opt/eclipse/kura/libexec/addons/management-ui')
         destination.mkdir(parents=True)
         shutil.copyfile('/installer.sh', destination / 'kura_management_ui_install.sh')
+        shutil.copyfile('/sibling_registry.sh', destination / 'sibling_registry.sh')
         self.registry.symlink_to(self.target)
         result = subprocess.run(['bash', '/postinst', 'configure'], capture_output=True)
         self.assertNotEqual(0, result.returncode)

@@ -203,6 +203,17 @@
                                     </mapper>
                                 </data>
                                 <data>
+                                    <src>${project.basedir}/src/main/resources/scripts/sibling_registry.sh</src>
+                                    <type>file</type>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/opt/eclipse/kura/libexec/addons/management-ui</prefix>
+                                        <user>root</user>
+                                        <group>root</group>
+                                        <filemode>755</filemode>
+                                    </mapper>
+                                </data>
+                                <data>
                                     <src>${project.basedir}/src/main/resources/scripts/kura_management_ui_uninstall.sh</src>
                                     <type>file</type>
                                     <mapper>
