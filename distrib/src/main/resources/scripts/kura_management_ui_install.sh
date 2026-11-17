@@ -12,12 +12,30 @@
 #  YOFC IOT
 #
 
+set -euo pipefail
+
 STATUS=$1
 BASE_DIR=$2
 KURA_SYMLINK=$3
 
+[ "${STATUS}" = install ] && [ "${BASE_DIR}" = /opt/eclipse ] && [ "${KURA_SYMLINK}" = kura ] || exit 1
+
 SIBLING_NAME="management-ui"
-REGISTRY="${BASE_DIR}/${KURA_SYMLINK}/framework/sibling-install-order"
+FRAMEWORK="${BASE_DIR}/${KURA_SYMLINK}/framework"
+REGISTRY="${FRAMEWORK}/sibling-install-order"
+
+# Core owns this directory. A legacy registry may be owned by kurad, but a
+# sibling installer must never append through a symlink or a multiply linked
+# file, then leave the registry writable by the application account.
+[ -d "${FRAMEWORK}" ] && [ ! -L "${FRAMEWORK}" ] && [ "$(stat -c '%u' -- "${FRAMEWORK}")" = 0 ] || exit 1
+framework_mode=$(stat -c '%a' -- "${FRAMEWORK}")
+(( (8#${framework_mode} & 8#022) == 0 )) || exit 1
+[ ! -L "${REGISTRY}" ] || exit 1
+if [ -e "${REGISTRY}" ]; then
+    [ -f "${REGISTRY}" ] && [ "$(stat -c '%h' -- "${REGISTRY}")" = 1 ] || exit 1
+    registry_owner=$(stat -c '%u' -- "${REGISTRY}")
+    [ "${registry_owner}" = 0 ] || [ "${registry_owner}" = "$(id -u kurad)" ] || exit 1
+fi
 
 echo "Installing Kura Management UI addon..."
 echo "  Status: ${STATUS}"
@@ -34,10 +52,9 @@ if [ -f "${REGISTRY}" ]; then
     fi
 else
     echo "  Creating sibling-install-order registry"
-    mkdir -p "${BASE_DIR}/${KURA_SYMLINK}/framework" 2>/dev/null || true
     echo "${SIBLING_NAME}" > "${REGISTRY}"
-    chown kurad:kurad "${REGISTRY}" 2>/dev/null || true
-    chmod 664 "${REGISTRY}" 2>/dev/null || true
 fi
+chown root:root "${REGISTRY}"
+chmod 644 "${REGISTRY}"
 
 echo "Kura Management UI addon installation completed."

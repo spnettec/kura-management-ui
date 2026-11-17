@@ -162,9 +162,9 @@
                                     <mapper>
                                         <type>perm</type>
                                         <prefix>${addon.installation.dir}/6s</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
-                                        <filemode>600</filemode>
+                                        <user>root</user>
+                                        <group>root</group>
+                                        <filemode>644</filemode>
                                     </mapper>
                                 </data>
                                 <data>
@@ -173,9 +173,9 @@
                                     <mapper>
                                         <type>perm</type>
                                         <prefix>${addon.installation.dir}/6s</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
-                                        <filemode>600</filemode>
+                                        <user>root</user>
+                                        <group>root</group>
+                                        <filemode>644</filemode>
                                     </mapper>
                                 </data>
                                 <data>
@@ -190,15 +190,15 @@
                                         <filemode>600</filemode>
                                     </mapper>
                                 </data>
-                                <!-- .data scripts for postinst/postrm -->
+                                <!-- Root maintainer code must stay outside daemon-writable .data. -->
                                 <data>
                                     <src>${project.basedir}/src/main/resources/scripts/kura_management_ui_install.sh</src>
                                     <type>file</type>
                                     <mapper>
                                         <type>perm</type>
-                                        <prefix>/opt/eclipse/kura/.data</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
+                                        <prefix>/opt/eclipse/kura/libexec/addons/management-ui</prefix>
+                                        <user>root</user>
+                                        <group>root</group>
                                         <filemode>755</filemode>
                                     </mapper>
                                 </data>
@@ -207,9 +207,9 @@
                                     <type>file</type>
                                     <mapper>
                                         <type>perm</type>
-                                        <prefix>/opt/eclipse/kura/.data</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
+                                        <prefix>/opt/eclipse/kura/libexec/addons/management-ui</prefix>
+                                        <user>root</user>
+                                        <group>root</group>
                                         <filemode>755</filemode>
                                     </mapper>
                                 </data>
