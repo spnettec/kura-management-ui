@@ -12,8 +12,6 @@
  *******************************************************************************/
 package org.eclipse.kura.web.server.servlet;
 
-import static java.util.Objects.isNull;
-
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -28,6 +26,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -39,9 +38,6 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.eclipse.kura.executor.Command;
-import org.eclipse.kura.executor.CommandStatus;
-import org.eclipse.kura.executor.PrivilegedExecutorService;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.web.server.KuraRemoteServiceServlet;
 import org.eclipse.kura.web.server.RequiredPermissions.Mode;
@@ -57,9 +53,9 @@ public class LogServlet extends AuditServlet {
     private static final long serialVersionUID = 3969980124054250070L;
 
     private static Logger logger = LoggerFactory.getLogger(LogServlet.class);
-    private static final String KURA_JOURNAL_LOG_FILE = "/tmp/kura_journal.log";
-    private static final String SYSTEM_JOURNAL_LOG_FILE = "/tmp/system_journal.log";
-    private static final String JOURNALCTL_CMD = "journalctl";
+    private static final String KURA_JOURNAL_LOG_FILE = "kura_journal.log";
+    private static final String SYSTEM_JOURNAL_LOG_FILE = "system_journal.log";
+    private static final String JOURNAL_EXPORT = "/opt/eclipse/kura/bin/kura_journal_export.py";
 
     public LogServlet() {
         super("UI Log Download", "Download device logs");
@@ -89,14 +85,6 @@ public class LogServlet extends AuditServlet {
             return;
         }
 
-        PrivilegedExecutorService pes = null;
-        try {
-            pes = locator.getService(PrivilegedExecutorService.class);
-        } catch (GwtKuraException e1) {
-            logger.warn("Unable to get service");
-            return;
-        }
-
         List<String> paths = new ArrayList<>();
 
         String logSourcesVal = ss.getProperties().getProperty("kura.log.download.sources", "/var/log");
@@ -118,21 +106,28 @@ public class LogServlet extends AuditServlet {
         String outputFields = ss.getProperties().getProperty("kura.log.download.journal.fields",
                 "SYSLOG_IDENTIFIER,PRIORITY,MESSAGE,STACKTRACE");
 
-        if (writeJournalLog(pes, outputFields, KURA_JOURNAL_LOG_FILE, "kura")) {
-            fileList.add(new File(KURA_JOURNAL_LOG_FILE));
-        } else {
-            logger.warn("Error producing: {}", KURA_JOURNAL_LOG_FILE);
-        }
-
-        if (writeJournalLog(pes, outputFields, SYSTEM_JOURNAL_LOG_FILE)) {
-            fileList.add(new File(SYSTEM_JOURNAL_LOG_FILE));
-        } else {
-            logger.warn("Error producing: {}", SYSTEM_JOURNAL_LOG_FILE);
-        }
-
         String nonce = httpServletRequest.getParameter("nonce");
-        createReply(httpServletResponse, fileList, nonce);
-        removeTmpFiles();
+        Path staging;
+        try {
+            staging = Files.createTempDirectory("kura-journal-export-");
+        } catch (IOException e) {
+            logger.warn("Unable to stage the journal export", e);
+            createReply(httpServletResponse, fileList, nonce);
+            return;
+        }
+        Path kuraJournal = staging.resolve(KURA_JOURNAL_LOG_FILE);
+        Path systemJournal = staging.resolve(SYSTEM_JOURNAL_LOG_FILE);
+        try {
+            if (writeJournalLog("kura", outputFields, kuraJournal)) {
+                fileList.add(kuraJournal.toFile());
+            }
+            if (writeJournalLog("system", outputFields, systemJournal)) {
+                fileList.add(systemJournal.toFile());
+            }
+            createReply(httpServletResponse, fileList, nonce);
+        } finally {
+            removeTemporaryFiles(kuraJournal, systemJournal, staging);
+        }
     }
 
     private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce) {
@@ -205,45 +200,37 @@ public class LogServlet extends AuditServlet {
         return candidate;
     }
 
-    private boolean writeJournalLog(PrivilegedExecutorService pes, String outputFields, String outputFile) {
-        return writeJournalLog(pes, outputFields, outputFile, null);
-    }
-
-    private boolean writeJournalLog(PrivilegedExecutorService pes, String outputFields, String outputFile,
-            String unit) {
-
-        List<String> commandSequence = new ArrayList<>();
-
-        commandSequence.add(JOURNALCTL_CMD);
-        commandSequence.add("--no-pager");
-
-        if (!isNull(unit)) {
-            commandSequence.add("-u");
-            commandSequence.add(unit);
-        }
-
-        commandSequence.add("-o");
-        commandSequence.add("verbose");
-        commandSequence.add("--output-fields=" + outputFields);
-        commandSequence.add(">");
-        commandSequence.add(outputFile);
-
-        Command command = new Command(commandSequence.toArray(new String[commandSequence.size()]));
-        if (logger.isDebugEnabled()) {
-            logger.debug("Executing command: {}", String.join(" ", command.getCommandLine()));
-        }
-        command.setExecuteInAShell(true);
-        CommandStatus status = pes.execute(command);
-
-        return status.getExitStatus().isSuccessful();
-    }
-
-    private void removeTmpFiles() {
+    private boolean writeJournalLog(String scope, String fields, Path output) {
+        ProcessBuilder export = new ProcessBuilder("/usr/bin/python3", "-I", "-B", JOURNAL_EXPORT, "client",
+                scope, fields);
+        export.environment().clear();
+        export.redirectOutput(output.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
+        Process process = null;
         try {
-            Files.deleteIfExists(new File(KURA_JOURNAL_LOG_FILE).toPath());
-            Files.deleteIfExists(new File(SYSTEM_JOURNAL_LOG_FILE).toPath());
+            process = export.start();
+            if (process.waitFor(50, TimeUnit.SECONDS) && process.exitValue() == 0) {
+                return true;
+            }
         } catch (IOException e) {
-            logger.warn("Unable to delete temporary log files", e);
+            logger.debug("Unable to reach the journal export helper", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
+        }
+        logger.warn("Unable to export the {} journal", scope);
+        return false;
+    }
+
+    private void removeTemporaryFiles(Path... paths) {
+        for (Path path : paths) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException e) {
+                logger.warn("Unable to discard staged journal output", e);
+            }
         }
     }
 }
