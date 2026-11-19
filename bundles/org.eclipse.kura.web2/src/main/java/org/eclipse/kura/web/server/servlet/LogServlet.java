@@ -13,14 +13,16 @@
 package org.eclipse.kura.web.server.servlet;
 
 import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -63,7 +65,7 @@ public class LogServlet extends AuditServlet {
 
     @Override
     protected void doGet(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse)
-            throws ServletException {
+            throws ServletException, IOException {
         KuraRemoteServiceServlet.requirePermissions(httpServletRequest, Mode.ALL,
                 new String[] { KuraPermission.DEVICE });
 
@@ -112,11 +114,12 @@ public class LogServlet extends AuditServlet {
             staging = Files.createTempDirectory("kura-journal-export-");
         } catch (IOException e) {
             logger.warn("Unable to stage the journal export", e);
-            createReply(httpServletResponse, fileList, nonce);
+            httpServletResponse.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             return;
         }
         Path kuraJournal = staging.resolve(KURA_JOURNAL_LOG_FILE);
         Path systemJournal = staging.resolve(SYSTEM_JOURNAL_LOG_FILE);
+        Path archive = staging.resolve("Kura_Logs.zip");
         try {
             if (writeJournalLog("kura", outputFields, kuraJournal)) {
                 fileList.add(kuraJournal.toFile());
@@ -124,45 +127,48 @@ public class LogServlet extends AuditServlet {
             if (writeJournalLog("system", outputFields, systemJournal)) {
                 fileList.add(systemJournal.toFile());
             }
-            createReply(httpServletResponse, fileList, nonce);
+            createReply(httpServletResponse, fileList, nonce, archive);
         } finally {
-            removeTemporaryFiles(kuraJournal, systemJournal, staging);
+            removeTemporaryFiles(kuraJournal, systemJournal, archive, staging);
         }
     }
 
-    private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce) {
+    private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce, Path archive)
+            throws IOException {
+        long length;
         try {
-            byte[] zip = zipFiles(fileList);
-            ServletOutputStream sos = httpServletResponse.getOutputStream();
+            zipFiles(fileList, archive);
+            length = Files.size(archive);
+        } catch (IOException e) {
+            logger.warn("Unable to stage the completed log archive", e);
+            httpServletResponse.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            return;
+        }
 
+        // Complete the archive before sending the download headers or completion cookie.
+        try (InputStream source = Files.newInputStream(archive)) {
+            ServletOutputStream output = httpServletResponse.getOutputStream();
             Cookie downloadedCookie = new Cookie("LogsDownload-" + nonce, "finished");
             downloadedCookie.setPath("/");
             httpServletResponse.addCookie(downloadedCookie);
             httpServletResponse.setContentType("application/zip");
             httpServletResponse.setHeader("Content-Disposition", "attachment; filename=\"Kura_Logs.zip\"");
-
-            sos.write(zip);
-            sos.flush();
-        } catch (IOException e) {
-            logger.warn("Unable to create zip file containing log resources");
+            httpServletResponse.setContentLengthLong(length);
+            source.transferTo(output);
+            output.flush();
         }
     }
 
-    private byte[] zipFiles(List<File> files) throws IOException {
-        byte[] bytes = new byte[2048];
+    private void zipFiles(List<File> files, Path archive) throws IOException {
+        byte[] bytes = new byte[8192];
         Set<String> usedEntryNames = new HashSet<>();
 
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                ZipOutputStream zos = new ZipOutputStream(baos);) {
+        try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(
+                Files.newOutputStream(archive, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)))) {
             for (File file : files) {
                 zipFile(bytes, zos, file, usedEntryNames);
             }
-            zos.flush();
-            zos.close();
-            baos.flush();
-            return baos.toByteArray();
         }
-
     }
 
     private void zipFile(byte[] bytes, ZipOutputStream zos, File file, Set<String> usedEntryNames) throws IOException {
