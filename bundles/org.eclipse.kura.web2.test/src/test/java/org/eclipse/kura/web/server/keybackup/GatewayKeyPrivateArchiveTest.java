@@ -120,9 +120,11 @@ class GatewayKeyPrivateArchiveTest {
         assertEquals(0,late.get());for(var item:before.entrySet())assertEquals(item.getValue(),GatewayKeyJournalTest.files(temporary.resolve("gateway-key-operations")).get(item.getKey()));
     }
     @Test void handoffCapacityRetainsAllFiveIdCollisionsAndCompletedPreparationOwnership()throws Exception{
-        String id=handoffRecord();for(int i=1;i<32;i++)handoffRecord();assertThrows(IOException.class,this::handoffRecord);history().archive(GatewayKeyPrivateArchive.Kind.HANDOFF,id,false);handoffRecord();
+        String id=handoffRecord();
+        String second=handoffRecord();
+        for(int i=2;i<32;i++)handoffRecord();assertThrows(IOException.class,this::handoffRecord);history().archive(GatewayKeyPrivateArchive.Kind.HANDOFF,id,false);handoffRecord();
         var journal=new GatewayKeyHandoffJournal(temporary.resolve("gateway-key-handoffs"),point->{},history());assertEquals(33,journal.list().size());
-        String second=handoffs.keySet().stream().filter(k->!k.equals(id)).findFirst().orElseThrow();history().archive(GatewayKeyPrivateArchive.Kind.HANDOFF,second,false);
+        history().archive(GatewayKeyPrivateArchive.Kind.HANDOFF,second,false);
         JsonObject prior=correlations.get("handoffs:"+id).getAsJsonObject("request");
         for(String key:new String[]{"handoffId","preparationId","verificationId","publicationId","startOperationId"}){
             JsonObject next=GatewayKeyHandoffProtocolTest.intent();next.add("handoffId",prior.get(key));assertThrows(Exception.class,()->journal.submit(next,r->{
