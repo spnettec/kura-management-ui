@@ -6,6 +6,8 @@ import org.eclipse.kura.web.client.ui.Tab;
 import org.eclipse.kura.web.client.util.FailureHandler;
 import org.eclipse.kura.web.client.util.PublicPemFiles;
 import org.eclipse.kura.web.shared.model.RemoteIdentityRequest;
+import org.eclipse.kura.web.shared.GwtKuraException;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.client.util.RemoteIdentityRequestJournal;
 import org.eclipse.kura.web.shared.model.GwtRemoteIdentity;
 import org.eclipse.kura.web.shared.model.GwtRemoteStatus;
@@ -442,10 +444,10 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         final int epoch=++this.enrollmentEpoch;this.enrollment=null;this.confirmEnrollment.setValue(false);
         this.readEnrollment.setEnabled(false);updateBind();
         tokens.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
-            @Override public void onFailure(Throwable error) { receiptFailure(error,epoch); }
+            @Override public void onFailure(Throwable error) { receiptFailure(error,epoch,explicit); }
             @Override public void onSuccess(GwtXSRFToken token) {
                 service.getEnrollmentStatus(token,new AsyncCallback<GwtRemoteEnrollment>() {
-                    @Override public void onFailure(Throwable error) { receiptFailure(error,epoch); }
+                    @Override public void onFailure(Throwable error) { receiptFailure(error,epoch,explicit); }
                     @Override public void onSuccess(GwtRemoteEnrollment result) {
                         if(epoch!=enrollmentEpoch) {return;}
                         enrollment=result;if(explicit) {enrollmentReadRequired=false;}
@@ -455,9 +457,10 @@ public class RemoteManagementTabUi extends Composite implements Tab {
             }
         });
     }
-    private void receiptFailure(Throwable error,int epoch) {
+    private void receiptFailure(Throwable error,int epoch,boolean explicit) {
         if(epoch!=this.enrollmentEpoch) {return;}
-        this.enrollment=null;this.readEnrollment.setEnabled(true);enrollmentText();updateBind();FailureHandler.handle(error);
+        this.enrollment=null;this.readEnrollment.setEnabled(true);enrollmentText();updateBind();
+        reportAgentFailure(error, explicit);
     }
     private void bindIdentity() {
         if(!this.bind.isEnabled() || this.current==null || this.stagedIdentity==null) {return;}
@@ -510,10 +513,10 @@ public class RemoteManagementTabUi extends Composite implements Tab {
         this.current=null;this.confirmRemote.setValue(false);this.confirmRemote.setEnabled(false);
         this.switchRemote.setEnabled(false);this.readState.setEnabled(false);updateBind();
         tokens.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
-            @Override public void onFailure(Throwable error) { remoteFailure(error,mutation); }
+            @Override public void onFailure(Throwable error) { remoteFailure(error,mutation,explicit); }
             @Override public void onSuccess(GwtXSRFToken token) {
                 AsyncCallback<GwtRemoteStatus> callback = new AsyncCallback<GwtRemoteStatus>() {
-                    @Override public void onFailure(Throwable error) { remoteFailure(error,mutation); }
+                    @Override public void onFailure(Throwable error) { remoteFailure(error,mutation,explicit); }
                     @Override public void onSuccess(GwtRemoteStatus status) {
                         current=status;if(explicit) {enrollmentStatusReadRequired=false;}
                         readState.setEnabled(true);confirmRemote.setEnabled(!renewalLocked && status.canControl() && !status.isRecoveryRequired());
@@ -529,9 +532,17 @@ public class RemoteManagementTabUi extends Composite implements Tab {
             }
         });
     }
-    private void remoteFailure(Throwable error,boolean mutation) {
+    private void remoteFailure(Throwable error,boolean mutation,boolean explicit) {
         this.readState.setEnabled(true);this.remoteState.setText(mutation ? MSGS.remoteManagementSwitchUnknown() : MSGS.remoteManagementUnavailable());
-        // No retry and no inferred outcome. An explicit status read is required.
+        reportAgentFailure(error, mutation || explicit);
+    }
+
+    private static void reportAgentFailure(Throwable error, boolean requestedByUser) {
+        // Automatic refresh already shows an unavailable agent inline.
+        if (!requestedByUser && error instanceof GwtKuraException
+                && ((GwtKuraException) error).getCode() == GwtKuraErrorCode.CONNECTION_FAILURE) {
+            return;
+        }
         FailureHandler.handle(error);
     }
     private String stateText(String state) {
