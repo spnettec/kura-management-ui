@@ -29,7 +29,9 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SecureDirectoryStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +39,7 @@ import java.util.Random;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -192,11 +195,31 @@ class LogServletTest {
         }
     }
 
+    @Test
+    void exportsOnlyNamedRegularRollingArchives() throws Exception {
+        Path dir = Files.createDirectories(this.folder.resolve("kura/archives"));
+        String app = "kura-11-21-26-08-06-35-1.log.gz";
+        String audit = "kura-audit-11-21-26-08-06-35-1.log.gz";
+        Files.writeString(dir.resolve(app), "application");
+        Files.writeString(dir.resolve(audit), "audit");
+        Files.writeString(dir.resolve("diagnostic.txt"), "diagnostic");
+        Files.createSymbolicLink(dir.resolve("kura-11-21-26-08-06-35-2.log.gz"), Path.of(app));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            this.logServlet.zipRolledLogs(this.folder, zip, new HashSet<>());
+        }
+        try (var stream = Files.newDirectoryStream(this.folder)) {
+            Map<String, String> expected = stream instanceof SecureDirectoryStream<?>
+                    ? Map.of(app, "application", audit, "audit") : Map.of();
+            assertEquals(expected, readEntries(out.toByteArray()));
+        }
+    }
+
     private void reply(HttpServletResponse response, List<File> files, Path archive) throws Exception {
         Method method = LogServlet.class.getDeclaredMethod("createReply", HttpServletResponse.class, List.class,
-                String.class, Path.class);
+                String.class, Path.class, boolean.class);
         method.setAccessible(true);
-        method.invoke(this.logServlet, response, files, "test", archive);
+        method.invoke(this.logServlet, response, files, "test", archive, false);
     }
 
     private File givenFile(String directory, String name, String content) throws Exception {
@@ -215,9 +238,9 @@ class LogServletTest {
     }
 
     private static void writeZip(List<File> files, Path archive) throws Exception {
-        Method method = LogServlet.class.getDeclaredMethod("zipFiles", List.class, Path.class);
+        Method method = LogServlet.class.getDeclaredMethod("zipFiles", List.class, Path.class, boolean.class);
         method.setAccessible(true);
-        method.invoke(new LogServlet(), files, archive);
+        method.invoke(new LogServlet(), files, archive, false);
     }
 
     private Map<String, String> readEntries(byte[] bytes) throws Exception {

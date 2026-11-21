@@ -19,7 +19,13 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.Channels;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.SecureDirectoryStream;
+import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
@@ -29,6 +35,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -57,6 +64,8 @@ public class LogServlet extends AuditServlet {
     private static Logger logger = LoggerFactory.getLogger(LogServlet.class);
     private static final String KURA_JOURNAL_LOG_FILE = "kura_journal.log";
     private static final String SYSTEM_JOURNAL_LOG_FILE = "system_journal.log";
+    private static final Path SYSTEM_LOG_DIRECTORY = Paths.get("/var/log");
+    private static final Pattern ROLLED_LOG = Pattern.compile("kura-(?:audit-)?(?:[0-9]{2}-){6}[0-9]+\\.log\\.gz");
     private static final String JOURNAL_EXPORT = "/opt/eclipse/kura/bin/kura_journal_export.py";
 
     public LogServlet() {
@@ -127,17 +136,20 @@ public class LogServlet extends AuditServlet {
             if (writeJournalLog("system", outputFields, systemJournal)) {
                 fileList.add(systemJournal.toFile());
             }
-            createReply(httpServletResponse, fileList, nonce, archive);
+            boolean includeRolledLogs = paths.stream().map(Paths::get).map(Path::normalize)
+                    .anyMatch(SYSTEM_LOG_DIRECTORY::equals);
+            createReply(httpServletResponse, fileList, nonce, archive, includeRolledLogs);
         } finally {
             removeTemporaryFiles(kuraJournal, systemJournal, archive, staging);
         }
     }
 
-    private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce, Path archive)
+    private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce, Path archive,
+            boolean includeRolledLogs)
             throws IOException {
         long length;
         try {
-            zipFiles(fileList, archive);
+            zipFiles(fileList, archive, includeRolledLogs);
             length = Files.size(archive);
         } catch (IOException e) {
             logger.warn("Unable to stage the completed log archive", e);
@@ -159,7 +171,7 @@ public class LogServlet extends AuditServlet {
         }
     }
 
-    private void zipFiles(List<File> files, Path archive) throws IOException {
+    private void zipFiles(List<File> files, Path archive, boolean includeRolledLogs) throws IOException {
         byte[] bytes = new byte[8192];
         Set<String> usedEntryNames = new HashSet<>();
 
@@ -168,6 +180,64 @@ public class LogServlet extends AuditServlet {
             for (File file : files) {
                 zipFile(bytes, zos, file, usedEntryNames);
             }
+            if (includeRolledLogs) {
+                zipRolledLogs(SYSTEM_LOG_DIRECTORY, zos, usedEntryNames);
+            }
+        }
+    }
+
+    void zipRolledLogs(Path logRoot, ZipOutputStream zip, Set<String> names) throws IOException {
+        try (DirectoryStream<Path> root = Files.newDirectoryStream(logRoot)) {
+            if (!(root instanceof SecureDirectoryStream<?>)) {
+                return;
+            }
+            SecureDirectoryStream<Path> directory = (SecureDirectoryStream<Path>) root;
+            try (SecureDirectoryStream<Path> kura = openLogDirectory(directory, "kura");
+                    SecureDirectoryStream<Path> archives = kura == null ? null : openLogDirectory(kura, "archives")) {
+                if (archives == null) {
+                    return;
+                }
+                for (Path entry : archives) {
+                    Path name = entry.getFileName();
+                    if (ROLLED_LOG.matcher(name.toString()).matches()) {
+                        zipRolledLog(archives, name, zip, names);
+                    }
+                }
+            }
+        }
+    }
+
+    private SecureDirectoryStream<Path> openLogDirectory(SecureDirectoryStream<Path> parent, String name) {
+        try {
+            return parent.newDirectoryStream(Paths.get(name), LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException e) {
+            return null;
+        } catch (IOException e) {
+            logger.warn("Skipping unavailable rolling log directory {}", name, e);
+            return null;
+        }
+    }
+
+    private void zipRolledLog(SecureDirectoryStream<Path> directory, Path name, ZipOutputStream zip,
+            Set<String> names) throws IOException {
+        // Main writes this directory. Keep each lookup relative to the open directory.
+        BasicFileAttributeView view = directory.getFileAttributeView(name, BasicFileAttributeView.class,
+                LinkOption.NOFOLLOW_LINKS);
+        InputStream input;
+        try {
+            if (!view.readAttributes().isRegularFile()) {
+                return;
+            }
+            input = Channels.newInputStream(directory.newByteChannel(name,
+                    Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)));
+        } catch (IOException e) {
+            logger.debug("Skipping unavailable rolling log {}", name, e);
+            return;
+        }
+        try (InputStream source = input) {
+            zip.putNextEntry(new ZipEntry(uniqueEntryName(names, name.toString())));
+            source.transferTo(zip);
+            zip.closeEntry();
         }
     }
 
