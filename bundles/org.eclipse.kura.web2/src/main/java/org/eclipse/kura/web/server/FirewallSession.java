@@ -38,6 +38,7 @@ public final class FirewallSession implements Serializable {
         final Map<String, Object> change;
         String id;
         String token;
+        boolean actionAvailable;
         String state = "UNKNOWN";
         String error;
         Pending(String requestId, Map<String, Object> change) { this.requestId = requestId; this.change = change; }
@@ -142,13 +143,16 @@ public final class FirewallSession implements Serializable {
     public synchronized GwtNetworkTransaction action(FirewallTransactionService service, String id, boolean confirm)
             throws FirewallTransactionException {
         Pending pending = this.latest == null ? null : this.requests.get(this.latest);
-        if (pending == null || id == null || !id.equals(pending.id) || pending.token == null
+        if (pending == null || id == null || !id.equals(pending.id) || pending.token == null || !pending.actionAvailable
                 || !Set.of("WAIT_CONFIRM", "PREPARED").contains(pending.state)
                 || (confirm && !"WAIT_CONFIRM".equals(pending.state))) { throw error("FORBIDDEN"); }
+        String token = pending.token;
+        pending.token = null;
+        pending.actionAvailable = false;
         pending.state = "UNKNOWN"; // Includes a lost confirmation/rollback reply.
         try {
-            Map<String, Object> result = confirm ? service.confirmFirewallChange(id, this.ownerKey, pending.token)
-                    : service.rollbackFirewallChange(id, this.ownerKey, pending.token);
+            Map<String, Object> result = confirm ? service.confirmFirewallChange(id, this.ownerKey, token)
+                    : service.rollbackFirewallChange(id, this.ownerKey, token);
             return accept(result, pending);
         } catch (FirewallTransactionException e) { pending.error = e.getCode(); return unknown(pending); }
         catch (RuntimeException e) { pending.error = "PROTOCOL_MISMATCH"; return unknown(pending); }
@@ -162,9 +166,16 @@ public final class FirewallSession implements Serializable {
         if (!Set.of("PREPARED", "APPLYING", "WAIT_CONFIRM", "CONFIRMING", "COMMITTED", "ROLLING_BACK", "ROLLED_BACK", "RECOVERY_REQUIRED").contains(state)) {
             throw error("PROTOCOL_MISMATCH");
         }
+        if (pending.id == null) {
+            // Only the first associated receipt can grant the right to send an action.
+            pending.actionAvailable = true;
+        } else if (!pending.actionAvailable && ("WAIT_CONFIRM".equals(state) || "PREPARED".equals(state))) {
+            // A pre-action receipt cannot resolve an already dispatched confirmation or rollback.
+            return unknown(pending);
+        }
         pending.id = id; pending.state = state; pending.error = null;
-        if (value.get("confirmationToken") instanceof String) { pending.token = (String) value.get("confirmationToken"); }
-        if (!active(state)) { pending.token = null; }
+        if (pending.actionAvailable && value.get("confirmationToken") instanceof String) { pending.token = (String) value.get("confirmationToken"); }
+        if (!active(state)) { pending.token = null; pending.actionAvailable = false; }
         return project(value, pending);
     }
     private static GwtNetworkTransaction project(Map<String, Object> value, Pending pending) throws FirewallTransactionException {

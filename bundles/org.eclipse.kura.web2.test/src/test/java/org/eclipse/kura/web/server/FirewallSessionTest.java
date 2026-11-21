@@ -101,6 +101,41 @@ class FirewallSessionTest {
         String serialized=new Gson().toJson(result);assertFalse(serialized.contains("secret-token"));assertFalse(serialized.contains("ownerKey"));
         session.current(service,"lost");verify(service,times(1)).prepareFirewallChange(anyString(),anyMap());
     }
+    @Test void ambiguousConfirmationKeepsActionsClosedUntilTheOriginalOutcomeIsTerminal() throws Exception {
+        checkAmbiguousAction(true, "COMMITTED");
+    }
+
+    @Test void ambiguousRollbackKeepsActionsClosedUntilTheOriginalOutcomeIsTerminal() throws Exception {
+        checkAmbiguousAction(false, "ROLLED_BACK");
+    }
+
+    private void checkAmbiguousAction(boolean confirm, String terminal) throws Exception {
+        String request = "original-change";
+        session.prepare(service, request, edit(session.read(service)));
+        FirewallTransactionException lost = new FirewallTransactionException("UNKNOWN", "action-call");
+        if (confirm) {
+            when(service.confirmFirewallChange(anyString(), anyString(), anyString())).thenThrow(lost);
+        } else {
+            when(service.rollbackFirewallChange(anyString(), anyString(), anyString())).thenThrow(lost);
+        }
+        assertEquals("UNKNOWN", session.action(service, "fw-original", confirm).getState());
+        when(service.getFirewallOutcome(eq(request), anyMap()))
+                .thenReturn(receipt(request, "WAIT_CONFIRM", true), receipt(request, "PREPARED", true),
+                        receipt(request, terminal, false));
+        for (int poll = 0; poll < 2; poll++) {
+            GwtNetworkTransaction observed = session.current(service, request);
+            assertEquals("UNKNOWN", observed.getState());
+            assertFalse(observed.isControllable());
+            assertEquals(Boolean.FALSE, observed.get("canRollback"));
+            assertThrows(FirewallTransactionException.class, () -> session.action(service, "fw-original", true));
+            assertThrows(FirewallTransactionException.class, () -> session.action(service, "fw-original", false));
+        }
+        assertEquals(terminal, session.current(service, request).getState());
+        verify(service, times(1)).prepareFirewallChange(eq(request), anyMap());
+        verify(service, times(confirm ? 1 : 0)).confirmFirewallChange(anyString(), anyString(), anyString());
+        verify(service, times(confirm ? 0 : 1)).rollbackFirewallChange(anyString(), anyString(), anyString());
+    }
+
     @Test void missingOriginalEvidenceRemainsUnknownAndBlocksNewWrites() throws Exception {
         GwtFirewallEdit base=session.read(service);when(service.prepareFirewallChange(anyString(),anyMap())).thenThrow(new FirewallTransactionException("UNKNOWN","lost"));
         session.prepare(service,"lost",edit(base));when(service.getFirewallOutcome(anyString(),anyMap())).thenThrow(new FirewallTransactionException("OUTCOME_UNKNOWN","read"));
