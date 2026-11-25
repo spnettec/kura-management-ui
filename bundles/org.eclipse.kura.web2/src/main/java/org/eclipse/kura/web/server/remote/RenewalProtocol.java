@@ -5,6 +5,7 @@ import java.io.StringReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -41,7 +42,11 @@ public final class RenewalProtocol {
         JsonObject receipt=strict(raw,8192);
         Set<String> keys=Set.of("schema","receiptVersion","id","operationId","state","previousCertificateSha256","certificateSha256","certificatePemSha256",
                 "previousBindingGeneration","bindingGeneration","revision","bundleRequested","identityBundleTokenRecoverable");
-        if(!receipt.keySet().equals(keys) || !"yofc.console.gateway-certificate-rotation.v2".equals(string(receipt,"schema"))
+        Set<String> actualKeys = new HashSet<>(receipt.keySet());
+        actualKeys.remove("rejectionCode");
+        JsonElement rejectionCode = receipt.get("rejectionCode");
+        if (!actualKeys.equals(keys) || (rejectionCode != null && !rejectionCode.isJsonNull())
+                || !"yofc.console.gateway-certificate-rotation.v2".equals(string(receipt,"schema"))
                 || numeric(receipt,"receiptVersion",2,2)!=2 || !"APPLIED".equals(string(receipt,"state"))
                 || booleanField(receipt,"bundleRequested") || booleanField(receipt,"identityBundleTokenRecoverable")) { throw invalid(); }
         String center=string(receipt,"operationId"),previous=string(receipt,"previousCertificateSha256"),next=string(receipt,"certificateSha256");

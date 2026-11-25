@@ -4,6 +4,7 @@ package org.eclipse.kura.web.server.remote;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*;
 import java.util.function.Consumer;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import org.eclipse.kura.web.shared.model.GwtRemoteIdentity;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,29 @@ class RenewalProtocolTest {
         // The original PEM hash is not the staged chain's DER hash; they identify different public objects.
         assertEquals(hash('f'),receipt().get("certificatePemSha256").getAsString());
     }
+    @Test
+    void appliedCenterReceiptAcceptsTheSerializedNullRejectionCode() throws Exception {
+        JsonObject applied = receipt();
+        applied.add("rejectionCode", JsonNull.INSTANCE);
+        assertEquals(fields(), RenewalProtocol.review(applied.toString(), staged(), status(), "session-admin"));
+    }
+
+    @Test
+    void appliedCenterReceiptRejectsNonNullRejectionCodeOrOtherFields() {
+        for (Consumer<JsonObject> contradict : List.<Consumer<JsonObject>>of(
+                value -> value.addProperty("rejectionCode", "CONFLICT"),
+                value -> value.addProperty("rejectionCode", ""),
+                value -> value.addProperty("rejectionCode", false),
+                value -> value.addProperty("rejectionCode", 0),
+                value -> value.add("otherField", JsonNull.INSTANCE))) {
+            JsonObject applied = receipt();
+            applied.add("rejectionCode", JsonNull.INSTANCE);
+            contradict.accept(applied);
+            assertThrows(IllegalArgumentException.class,
+                    () -> RenewalProtocol.review(applied.toString(), staged(), status(), "session-admin"));
+        }
+    }
+
     @Test void duplicateKeysPrivateFieldsAndNonCanonicalNumbersAreRejected() {
         String original=receipt().toString();
         for(String raw:List.of(original.replace("\"state\":\"APPLIED\"","\"state\":\"REJECTED\",\"state\":\"APPLIED\""),

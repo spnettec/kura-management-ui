@@ -35,7 +35,10 @@ class GwtRemoteRenewalServiceTest {
         return servlet.stageCertificates(null,id,"https://center.invalid:28444",leaf,ca,ca);
     }
     private static String receipt(GwtRemoteIdentity identity) {
-        var value=RenewalProtocolTest.receipt();value.addProperty("certificateSha256",identity.getClientCertificateSha256());return value.toString();
+        var value = RenewalProtocolTest.receipt();
+        value.addProperty("certificateSha256", identity.getClientCertificateSha256());
+        value.add("rejectionCode", com.google.gson.JsonNull.INSTANCE);
+        return value.toString();
     }
     @Test void missingSessionRejectedXsrfAndAbsentAgentCannotReachJournalOrIdentityMaterial() throws Exception {
         var remote=mock(RemoteManagementService.class);Servlet servlet=servlet(remote);String operation=UUID.randomUUID().toString();
