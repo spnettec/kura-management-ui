@@ -40,13 +40,15 @@ public final class RenewalProtocol {
         Map<String,String> current=eligibility(status);text(operator,128);
         if(!bool(current,"canRenew") || !"CERTIFICATES_STAGED".equals(staged.getStageState())) { throw new java.io.IOException("CONFLICT"); }
         JsonObject receipt=strict(raw,8192);
-        Set<String> keys=Set.of("schema","receiptVersion","id","operationId","state","previousCertificateSha256","certificateSha256","certificatePemSha256",
+        Set<String> keys=Set.of("receiptVersion","id","operationId","state","previousCertificateSha256","certificateSha256","certificatePemSha256",
                 "previousBindingGeneration","bindingGeneration","revision","bundleRequested","identityBundleTokenRecoverable");
         Set<String> actualKeys = new HashSet<>(receipt.keySet());
+        boolean tagged = actualKeys.remove("schema");
         actualKeys.remove("rejectionCode");
         JsonElement rejectionCode = receipt.get("rejectionCode");
+        // The certificate-operation API emits a nullable rejectionCode but does not wrap the body in a schema.
         if (!actualKeys.equals(keys) || (rejectionCode != null && !rejectionCode.isJsonNull())
-                || !"yofc.console.gateway-certificate-rotation.v2".equals(string(receipt,"schema"))
+                || (tagged ? !"yofc.console.gateway-certificate-rotation.v2".equals(string(receipt,"schema")) : rejectionCode == null)
                 || numeric(receipt,"receiptVersion",2,2)!=2 || !"APPLIED".equals(string(receipt,"state"))
                 || booleanField(receipt,"bundleRequested") || booleanField(receipt,"identityBundleTokenRecoverable")) { throw invalid(); }
         String center=string(receipt,"operationId"),previous=string(receipt,"previousCertificateSha256"),next=string(receipt,"certificateSha256");

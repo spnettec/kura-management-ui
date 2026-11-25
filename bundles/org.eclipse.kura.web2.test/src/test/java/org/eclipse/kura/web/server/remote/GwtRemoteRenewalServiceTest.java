@@ -37,6 +37,7 @@ class GwtRemoteRenewalServiceTest {
     private static String receipt(GwtRemoteIdentity identity) {
         var value = RenewalProtocolTest.receipt();
         value.addProperty("certificateSha256", identity.getClientCertificateSha256());
+        value.remove("schema");
         value.add("rejectionCode", com.google.gson.JsonNull.INSTANCE);
         return value.toString();
     }

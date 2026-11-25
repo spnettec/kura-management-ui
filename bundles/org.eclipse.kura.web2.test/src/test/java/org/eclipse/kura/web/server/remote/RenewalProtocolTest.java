@@ -51,6 +51,29 @@ class RenewalProtocolTest {
     }
 
     @Test
+    void appliedCenterReceiptAcceptsTheUnwrappedCertificateOperationResponse() throws Exception {
+        JsonObject response = receipt();
+        response.remove("schema");
+        response.add("rejectionCode", JsonNull.INSTANCE);
+        assertEquals(fields(), RenewalProtocol.review(response.toString(), staged(), status(), "session-admin"));
+    }
+
+    @Test
+    void missingOrMismatchedSchemaCannotConcealAMalformedResponse() {
+        JsonObject response = receipt();
+        response.remove("schema");
+        assertThrows(IllegalArgumentException.class,
+                () -> RenewalProtocol.review(response.toString(), staged(), status(), "session-admin"));
+        response.add("rejectionCode", JsonNull.INSTANCE);
+        response.addProperty("schema", "yofc.console.gateway-certificate-rotation.v1");
+        assertThrows(IllegalArgumentException.class,
+                () -> RenewalProtocol.review(response.toString(), staged(), status(), "session-admin"));
+        response.add("schema", JsonNull.INSTANCE);
+        assertThrows(IllegalArgumentException.class,
+                () -> RenewalProtocol.review(response.toString(), staged(), status(), "session-admin"));
+    }
+
+    @Test
     void appliedCenterReceiptRejectsNonNullRejectionCodeOrOtherFields() {
         for (Consumer<JsonObject> contradict : List.<Consumer<JsonObject>>of(
                 value -> value.addProperty("rejectionCode", "CONFLICT"),
