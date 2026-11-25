@@ -19,8 +19,19 @@ public final class PublicJsonFiles {
     public static boolean isPublicReceiptDraft(String text) {
         if(text==null || text.length()>8192 || text.contains("PRIVATE KEY") || text.contains("-----BEGIN")){return false;}
         try {
-            JSONObject value=JSONParser.parseStrict(text).isObject();if(value==null || value.size()!=13){return false;}
-            if(!"yofc.console.gateway-certificate-rotation.v2".equals(string(value,"schema")) || !"APPLIED".equals(string(value,"state"))
+            JSONObject value = JSONParser.parseStrict(text).isObject();
+            if (value == null) {
+                return false;
+            }
+            JSONValue schema = value.get("schema");
+            JSONValue rejectionCode = value.get("rejectionCode");
+            if (value.size() != 12 + (schema == null ? 0 : 1) + (rejectionCode == null ? 0 : 1)
+                    || (rejectionCode != null && rejectionCode.isNull() == null)
+                    || (schema == null ? rejectionCode == null
+                            : !"yofc.console.gateway-certificate-rotation.v2".equals(string(value, "schema")))) {
+                return false;
+            }
+            if(!"APPLIED".equals(string(value,"state"))
                     || !string(value,"id").matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
                     || !string(value,"operationId").matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")){return false;}
             for(String key:new String[]{"previousCertificateSha256","certificateSha256","certificatePemSha256"}){if(!string(value,key).matches("[0-9a-f]{64}")){return false;}}
