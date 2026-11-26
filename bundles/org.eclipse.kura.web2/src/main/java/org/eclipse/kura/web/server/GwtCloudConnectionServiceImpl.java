@@ -28,6 +28,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Collections;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -49,6 +51,7 @@ import org.eclipse.kura.cloudconnection.publisher.CloudPublisher;
 import org.eclipse.kura.cloudconnection.subscriber.CloudSubscriber;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.ConfigurationRevisionService;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.data.DataService;
 import org.eclipse.kura.locale.LocaleContextHolder;
@@ -61,6 +64,7 @@ import org.eclipse.kura.web.shared.FilterUtil;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.model.GwtCloudComponentFactories;
+import org.eclipse.kura.web.shared.model.GwtCloudStackConfiguration;
 import org.eclipse.kura.web.shared.model.GwtCloudConnectionEntry;
 import org.eclipse.kura.web.shared.model.GwtCloudConnectionEntry.GwtCloudConnectionType;
 import org.eclipse.kura.web.shared.model.GwtCloudEntry;
@@ -210,33 +214,102 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
     public void createCloudServiceFromFactory(GwtXSRFToken xsrfToken, String factoryPid, String cloudServicePid,
             String name, String description) throws GwtKuraException {
         checkXSRFToken(xsrfToken);
-        if (factoryPid == null || factoryPid.trim().isEmpty()) {
-            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_NULL_ARGUMENT);
+        requireCloudFactoryArguments(factoryPid, cloudServicePid == null || cloudServicePid.trim().isEmpty()
+                ? factoryPid : cloudServicePid);
+        final String pid = cloudServicePid == null || cloudServicePid.trim().isEmpty()
+                ? factoryPid + "-Cloud-" + UUID.randomUUID() : cloudServicePid;
+        final boolean[] dispatched = { false };
+        try {
+            withUniqueCloudConnectionFactory(factoryPid, factory -> {
+                dispatched[0] = true;
+                Set<String> created = factory.createConfigurationIfAbsent(pid, name, description);
+                if (created == null || !created.contains(pid)) {
+                    throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+                }
+                GwtComponentServiceInternal.observeCreatedFactoryComponents(created);
+                return null;
+            });
+        } catch (ConfigurationRevisionService.Rejected e) { throw cloudRejection(e); }
+        catch (KuraException | RuntimeException e) {
+            throw new GwtKuraException(dispatched[0] ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+        } catch (GwtKuraException e) {
+            if (dispatched[0]) { throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN); }
+            throw e;
         }
-        if (cloudServicePid == null || cloudServicePid.trim().isEmpty()) {
-            cloudServicePid = factoryPid + "-Component-" + new Date().getTime();
-        }
-        final String pid = cloudServicePid;
-        withAllCloudConnectionFactories(service -> {
-            if (service.getFactoryPid().equals(factoryPid)) {
-                service.createConfiguration(pid, name, description);
-            }
-        });
     }
 
     @Override
     public void deleteCloudServiceFromFactory(GwtXSRFToken xsrfToken, String factoryPid, String cloudServicePid)
             throws GwtKuraException {
-        if (factoryPid == null || factoryPid.trim().isEmpty() || cloudServicePid == null
-                || cloudServicePid.trim().isEmpty()) {
+        checkXSRFToken(xsrfToken);
+        throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+    }
+
+    @Override
+    public GwtCloudStackConfiguration getCloudStackForEditing(String factoryPid, String cloudServicePid)
+            throws GwtKuraException {
+        requireCloudFactoryArguments(factoryPid, cloudServicePid);
+        try {
+            return withUniqueCloudConnectionFactory(factoryPid, factory -> {
+                Map<String, ConfigurationRevisionService.ReadView> views = factory.readConfigurationForEditing(cloudServicePid);
+                if (views == null || views.isEmpty() || views.size() > 512 || !views.containsKey(cloudServicePid)) {
+                    throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+                }
+                List<GwtConfigComponent> configurations = new ArrayList<>();
+                Map<String, String> revisions = new HashMap<>();
+                for (Map.Entry<String, ConfigurationRevisionService.ReadView> entry : views.entrySet()) {
+                    GwtConfigComponent configuration = GwtComponentServiceInternal.createPairedGwtComponentConfiguration(entry.getValue());
+                    if (!entry.getKey().equals(configuration.getComponentId())) {
+                        throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+                    }
+                    configurations.add(configuration); revisions.put(entry.getKey(), configuration.getConfigurationRevision());
+                }
+                GwtCloudStackConfiguration result = new GwtCloudStackConfiguration();
+                result.setFactoryPid(factoryPid); result.setRootPid(cloudServicePid);
+                result.setConfigurations(configurations); result.setRevisions(revisions);
+                return result;
+            });
+        } catch (ConfigurationRevisionService.Rejected e) { throw cloudRejection(e); }
+        catch (KuraException | RuntimeException e) { throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED); }
+    }
+
+    @Override
+    public void deleteCloudServiceFromFactoryIfUnchanged(GwtXSRFToken token, String factoryPid,
+            String cloudServicePid, Map<String, String> revisions) throws GwtKuraException {
+        checkXSRFToken(token); requireCloudFactoryArguments(factoryPid, cloudServicePid);
+        if (revisions == null || revisions.isEmpty() || revisions.size() > 512 || !revisions.containsKey(cloudServicePid)) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+        }
+        final Map<String, String> expected = new HashMap<>(revisions);
+        for (String revision : expected.values()) {
+            if (revision == null || !revision.matches("[0-9a-f]{64}")) {
+                throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+            }
+        }
+        final boolean[] dispatched = { false };
+        try {
+            withUniqueCloudConnectionFactory(factoryPid, factory -> {
+                dispatched[0] = true; factory.deleteConfigurationIfUnchanged(cloudServicePid, expected); return null;
+            });
+        } catch (ConfigurationRevisionService.Rejected e) { throw cloudRejection(e); }
+        catch (KuraException | RuntimeException e) {
+            throw new GwtKuraException(dispatched[0] ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+        }
+    }
+
+    private static GwtKuraException cloudRejection(ConfigurationRevisionService.Rejected error) {
+        return new GwtKuraException(error.getReason() == ConfigurationRevisionService.Reason.CONFLICT
+                ? GwtKuraErrorCode.CONFIGURATION_CONFLICT
+                : error.getReason() == ConfigurationRevisionService.Reason.UNSUPPORTED
+                        ? GwtKuraErrorCode.OPERATION_NOT_SUPPORTED : GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+    }
+
+    private static void requireCloudFactoryArguments(String factoryPid, String pid) throws GwtKuraException {
+        if (factoryPid == null || factoryPid.trim().isEmpty() || pid == null || pid.trim().isEmpty()) {
             throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_NULL_ARGUMENT);
         }
-
-        withAllCloudConnectionFactories(service -> {
-            if (service.getFactoryPid().equals(factoryPid)) {
-                service.deleteConfiguration(cloudServicePid);
-            }
-        });
     }
 
     @Override
@@ -287,55 +360,71 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
     }
 
     @Override
-    public void createPubSubInstance(final GwtXSRFToken token, String pid, final String factoryPid,
-            final String cloudConnectionPid, String name, String description) throws GwtKuraException {
+    public void createPubSubInstance(GwtXSRFToken token, String pid, String factoryPid,
+            String cloudConnectionPid, String name, String description) throws GwtKuraException {
         checkXSRFToken(token);
-        if (pid == null || pid.trim().isEmpty()) {
-            pid = factoryPid + "-Component-" + new Date().getTime();
+        throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+    }
+
+    @Override
+    public void createPubSubInstanceIfUnchanged(GwtXSRFToken token, String pid, String factoryPid,
+            String cloudConnectionPid, String name, String description, String endpointRevision) throws GwtKuraException {
+        checkXSRFToken(token); requireCloudFactoryArguments(factoryPid, cloudConnectionPid);
+        if (endpointRevision == null || !endpointRevision.matches("[0-9a-f]{64}")) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
         }
-        final String pubSubPid = pid;
-
-        requireIsPubSubFactory(factoryPid);
-
-        ServiceLocator.applyToServiceOptionally(ConfigurationService.class, cs -> {
-            Map<String, Object> properties = new HashMap<>();
-            properties.put(CloudConnectionConstants.CLOUD_ENDPOINT_SERVICE_PID_PROP_NAME.value(), cloudConnectionPid);
-            properties.put(ConfigurationService.KURA_SERVICE_NAME, name);
-            properties.put(ConfigurationService.KURA_SERVICE_DESC, description);
-            cs.createFactoryConfiguration(factoryPid, pubSubPid, properties, true);
-
-            return null;
-        });
+        if (!GwtServerUtil.providesService(cloudConnectionPid, CloudEndpoint.class)
+                && !GwtServerUtil.providesService(cloudConnectionPid, CloudService.class)) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
+        try {
+            ConfigurationRevisionService.ReadView root = ServiceLocator.getInstance()
+                    .getService(ConfigurationRevisionService.class).readRevisionView(cloudConnectionPid);
+            if (!endpointRevision.equals(root.revision())) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.CONFLICT);
+            }
+            Object rootFactory = root.configuration().getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID);
+            if (!(rootFactory instanceof String)) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.UNSUPPORTED);
+            }
+            requireIsPubSubFactory(factoryPid, (String) rootFactory);
+        } catch (ConfigurationRevisionService.Rejected e) { throw cloudRejection(e); }
+        catch (KuraException | RuntimeException e) { throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED); }
+        Map<String, Object> properties = new HashMap<>();
+        properties.put(CloudConnectionConstants.CLOUD_ENDPOINT_SERVICE_PID_PROP_NAME.value(), cloudConnectionPid);
+        if (name != null) { properties.put(ConfigurationService.KURA_SERVICE_NAME, name); }
+        if (description != null) { properties.put(ConfigurationService.KURA_SERVICE_DESC, description); }
+        GwtComponentServiceInternal.createFactoryComponentIfDependenciesUnchanged(factoryPid, pid, properties,
+                Collections.singletonMap(cloudConnectionPid, endpointRevision));
     }
 
     @Override
     public void deletePubSubInstance(final GwtXSRFToken token, final String pid) throws GwtKuraException {
         checkXSRFToken(token);
 
-        requireIsPubSub(pid);
-
-        ServiceLocator.applyToServiceOptionally(ConfigurationService.class, cs -> {
-            cs.deleteFactoryConfiguration(pid, true);
-
-            return null;
-        });
+        // A PID alone cannot authorize deletion of a displayed configuration.
+        throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
     }
 
-    private static void requireIsPubSubFactory(final String factoryPid) throws GwtKuraException {
-        final boolean isPubSub = ServiceLocator.applyToServiceOptionally(ServiceComponentRuntime.class,
-                scr -> scr.getComponentDescriptionDTOs().stream().anyMatch(c -> {
-                    final Map<String, Object> properties = c.properties;
+    @Override
+    public void deletePubSubInstanceIfUnchanged(final GwtXSRFToken token, final String pid,
+            final String revision) throws GwtKuraException {
+        checkXSRFToken(token);
+        requireIsPubSub(pid);
+        GwtComponentServiceInternal.deleteFactoryConfigurationIfUnchanged(pid, revision);
+    }
 
-                    if (properties == null) {
-                        return false;
-                    }
-
-                    return Objects.equals(factoryPid, properties.get("service.pid")) && pubSubToGwt(c) != null;
-                }));
-
-        if (!isPubSub) {
-            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
-        }
+    private static void requireIsPubSubFactory(String factoryPid, String rootFactory) throws GwtKuraException {
+        boolean valid = ServiceLocator.applyToServiceOptionally(ServiceComponentRuntime.class, runtime -> {
+            List<ComponentDescriptionDTO> candidates = runtime.getComponentDescriptionDTOs().stream()
+                    .filter(component -> component.properties != null && Objects.equals(factoryPid, GwtServerUtil.getFactoryPid(component))
+                            && component.serviceInterfaces != null && Arrays.stream(component.serviceInterfaces)
+                                    .anyMatch(type -> CLOUD_PUBLISHER.equals(type) || CLOUD_SUBSCRIBER.equals(type)))
+                    .collect(Collectors.toList());
+            return candidates.size() == 1 && rootFactory.equals(candidates.get(0).properties
+                    .get(CloudConnectionConstants.CLOUD_CONNECTION_FACTORY_PID_PROP_NAME.value()));
+        });
+        if (!valid) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
     }
 
     private static boolean isPubSub(final String pid) {
@@ -368,9 +457,10 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
         }
     }
 
-    private static GwtCloudEntry pubSubToGwt(final ComponentDescriptionDTO component) {
+    static GwtCloudEntry pubSubToGwt(final ComponentDescriptionDTO component) {
 
-        if (Arrays.stream(component.serviceInterfaces)
+        if (component == null || component.properties == null || component.serviceInterfaces == null
+                || Arrays.stream(component.serviceInterfaces)
                 .noneMatch(intf -> CLOUD_PUBLISHER.equals(intf) || CLOUD_SUBSCRIBER.equals(intf))) {
             return null;
         }
@@ -378,11 +468,11 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
         final String ccsfFactoryPidPropName = CloudConnectionConstants.CLOUD_CONNECTION_FACTORY_PID_PROP_NAME.value();
 
         final Object ccsfFactoryPid = component.properties.get(ccsfFactoryPidPropName);
-        final Object factoryPid = component.properties.get("service.pid");
+        final String factoryPid = GwtServerUtil.getFactoryPid(component);
         final Object defaultFactoryPid = component.properties.get(KURA_UI_CSF_PID_DEFAULT);
         final Object defaultFactoryPidRegex = component.properties.get(KURA_UI_CSF_PID_REGEX);
 
-        if (!(factoryPid instanceof String)) {
+        if (factoryPid == null) {
             logger.warn(
                     "component {} defines a CloudPublisher or CloudSubscriber but does not specify the service.pid property, ignoring it",
                     component.name);
@@ -397,11 +487,11 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
         }
 
         final GwtCloudEntry entry = new GwtCloudEntry();
-        String name = (String) factoryPid;
+        String name = factoryPid;
         String desc = name;
         try {
             ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
-            ComponentConfiguration cc = cs.getDefaultComponentConfiguration(component.name);
+            ComponentConfiguration cc = cs.getDefaultComponentConfiguration(factoryPid);
             OCD ocd = cc.getLocalizedDefinition(LocaleContextHolder.getLocale().getLanguage());
             if (ocd == null) {
                 return null;
@@ -413,7 +503,7 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
         }
         entry.setName(name);
         entry.setComponentDescription(desc);
-        entry.setPid((String) factoryPid);
+        entry.setPid(factoryPid);
         entry.setFactoryPid((String) ccsfFactoryPid);
         entry.setDefaultFactoryPid((String) defaultFactoryPid);
         entry.setDefaultFactoryPidRegex((String) defaultFactoryPidRegex);
@@ -499,6 +589,40 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
         ServiceLocator.withAllServiceReferences(CLOUD_CONNECTION_FACTORY_FILTER, consumer);
     }
 
+    @FunctionalInterface
+    private interface CloudFactoryOperation<T> {
+        T apply(CloudConnectionFactory factory) throws KuraException, GwtKuraException;
+    }
+
+    private static <T> T withUniqueCloudConnectionFactory(String factoryPid, CloudFactoryOperation<T> operation)
+            throws KuraException, GwtKuraException {
+        BundleContext context = FrameworkUtil.getBundle(GwtCloudConnectionServiceImpl.class).getBundleContext();
+        List<ServiceReference<?>> held = new ArrayList<>();
+        List<CloudConnectionFactory> candidates = new ArrayList<>();
+        try {
+            ServiceReference<?>[] references = context.getAllServiceReferences(null, CLOUD_CONNECTION_FACTORY_FILTER);
+            if (references != null) {
+                for (ServiceReference<?> reference : references) {
+                    Object value = context.getService(reference);
+                    if (value == null) { continue; }
+                    boolean keep = false;
+                    try {
+                        CloudConnectionFactory factory = wrap(value);
+                        if (factory != null && factoryPid.equals(factory.getFactoryPid())) {
+                            candidates.add(factory); held.add(reference); keep = true;
+                        }
+                    } finally { if (!keep) { context.ungetService(reference); } }
+                }
+            }
+            if (candidates.size() != 1) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.UNSUPPORTED);
+            }
+            return operation.apply(candidates.get(0));
+        } catch (InvalidSyntaxException e) {
+            throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.UNSUPPORTED);
+        } finally { for (ServiceReference<?> reference : held) { context.ungetService(reference); } }
+    }
+
     private static void withAllCloudConnectionFactories(final ServiceConsumer<CloudConnectionFactory> consumer)
             throws GwtKuraException {
         withAllServices(CLOUD_CONNECTION_FACTORY_FILTER, o -> consumer.consume(wrap(o)));
@@ -511,6 +635,21 @@ public class GwtCloudConnectionServiceImpl extends OsgiRemoteServiceServlet impl
             final CloudServiceFactory f = (CloudServiceFactory) o;
 
             return new CloudConnectionFactory() {
+
+                @Override
+                public Map<String, ConfigurationRevisionService.ReadView> readConfigurationForEditing(String pid) throws KuraException {
+                    return f.readConfigurationForEditing(pid);
+                }
+
+                @Override
+                public Set<String> createConfigurationIfAbsent(String pid, String name, String description) throws KuraException {
+                    return f.createConfigurationIfAbsent(pid, name, description);
+                }
+
+                @Override
+                public void deleteConfigurationIfUnchanged(String pid, Map<String, String> revisions) throws KuraException {
+                    f.deleteConfigurationIfUnchanged(pid, revisions);
+                }
 
                 @Override
                 public List<String> getStackComponentsPids(String pid) throws KuraException {

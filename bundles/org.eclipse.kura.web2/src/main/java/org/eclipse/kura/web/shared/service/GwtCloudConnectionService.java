@@ -21,6 +21,8 @@ import org.eclipse.kura.web.server.RequiredPermissions;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.KuraPermission;
 import org.eclipse.kura.web.shared.model.GwtCloudComponentFactories;
+import org.eclipse.kura.web.shared.model.GwtCloudStackConfiguration;
+import java.util.Map;
 import org.eclipse.kura.web.shared.model.GwtCloudConnectionEntry;
 import org.eclipse.kura.web.shared.model.GwtCloudEntry;
 import org.eclipse.kura.web.shared.model.GwtConfigComponent;
@@ -126,6 +128,17 @@ public interface GwtCloudConnectionService extends RemoteService {
     public void deleteCloudServiceFromFactory(GwtXSRFToken xsrfToken, String factoryPid, String cloudServicePid)
             throws GwtKuraException;
 
+    public GwtCloudStackConfiguration getCloudStackForEditing(String factoryPid, String cloudServicePid)
+            throws GwtKuraException;
+
+    @Audit(componentName = "UI CloudConnection", description = "Conditionally delete cloud stack")
+    public void deleteCloudServiceFromFactoryIfUnchanged(GwtXSRFToken token, String factoryPid,
+            String cloudServicePid, Map<String, String> revisions) throws GwtKuraException;
+
+    @Audit(componentName = "UI CloudConnection", description = "Conditionally create pub/sub instance")
+    public void createPubSubInstanceIfUnchanged(GwtXSRFToken token, String pid, String factoryPid,
+            String cloudConnectionPid, String name, String description, String endpointRevision) throws GwtKuraException;
+
     public GwtCloudComponentFactories getCloudComponentFactories() throws GwtKuraException;
 
     @Audit(componentName = "UI CloudConnection", description = "Create pub/sub instance")
@@ -134,6 +147,10 @@ public interface GwtCloudConnectionService extends RemoteService {
 
     @Audit(componentName = "UI CloudConnection", description = "Delete pub/sub instance")
     public void deletePubSubInstance(GwtXSRFToken xsrfToken, String pid) throws GwtKuraException;
+
+    @Audit(componentName = "UI CloudConnection", description = "Conditionally delete pub/sub instance")
+    public void deletePubSubInstanceIfUnchanged(GwtXSRFToken xsrfToken, String pid, String revision)
+            throws GwtKuraException;
 
     public GwtConfigComponent getPubSubConfiguration(GwtXSRFToken xsrfToken, String pid) throws GwtKuraException;
 

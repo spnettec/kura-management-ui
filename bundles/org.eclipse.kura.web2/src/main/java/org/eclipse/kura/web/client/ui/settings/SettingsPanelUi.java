@@ -29,6 +29,7 @@ import org.gwtbootstrap3.client.ui.ModalHeader;
 import org.gwtbootstrap3.client.ui.NavTabs;
 import org.gwtbootstrap3.client.ui.TabContent;
 import org.gwtbootstrap3.client.ui.TabListItem;
+import org.gwtbootstrap3.client.ui.TabPane;
 import org.gwtbootstrap3.client.ui.html.Paragraph;
 import org.gwtbootstrap3.client.ui.html.Span;
 
@@ -48,6 +49,11 @@ public class SettingsPanelUi extends Composite {
 
     interface SettingsPanelUiUiBinder extends UiBinder<Widget, SettingsPanelUi> {
     }
+
+    @UiField TabPane remoteManagementPane;
+    private RemoteManagementTabUi remoteManagementPanel;
+    private int loadGeneration;
+    @UiField TabListItem remoteManagement;
 
     GwtSession session;
 
@@ -76,14 +82,45 @@ public class SettingsPanelUi extends Composite {
         this.settingsIntro.add(description);
 
         this.snapshots.setVisible(true);
+        this.remoteManagement.setVisible(false);
 
         this.snapshotsHandler = new Tab.RefreshHandler(this.snapshotsPanel);
-        this.snapshots.addClickHandler(event -> handleEvent(event, this.snapshotsHandler));
+        this.snapshots.addClickHandler(this::handleEvent);
+
+        this.remoteManagement.addClickHandler(this::handleEvent);
 
         this.currentlySelectedTab = this.snapshots;
     }
 
+    @Override
+    protected void onUnload() {
+        this.loadGeneration++;
+        this.remoteManagementPane.clear();
+        super.onUnload();
+    }
+
     public void load() {
+        final int generation = ++this.loadGeneration;
+        this.remoteManagementPane.clear();
+        this.remoteManagement.setVisible(false);
+        org.eclipse.kura.web.shared.service.GwtSecurityTokenServiceAsync tokens = GWT.create(
+                org.eclipse.kura.web.shared.service.GwtSecurityTokenService.class);
+        org.eclipse.kura.web.shared.service.GwtRemoteManagementServiceAsync remote = GWT.create(
+                org.eclipse.kura.web.shared.service.GwtRemoteManagementService.class);
+        tokens.generateSecurityToken(new com.google.gwt.user.client.rpc.AsyncCallback<org.eclipse.kura.web.shared.model.GwtXSRFToken>() {
+            @Override public void onFailure(Throwable error) { /* Keep the optional menu hidden. */ }
+            @Override public void onSuccess(org.eclipse.kura.web.shared.model.GwtXSRFToken token) {
+                if (generation != loadGeneration) { return; }
+                remote.isAgentInstalled(token, new com.google.gwt.user.client.rpc.AsyncCallback<Boolean>() {
+                    @Override public void onFailure(Throwable error) { /* Existing settings remain available. */ }
+                    @Override public void onSuccess(Boolean installed) {
+                        if (generation == loadGeneration) {
+                            remoteManagement.setVisible(Boolean.TRUE.equals(installed));
+                        }
+                    }
+                });
+            }
+        });
         this.currentlySelectedTab = this.snapshots;
         this.snapshotsPanel.refresh();
         this.snapshots.showTab();
@@ -103,7 +140,7 @@ public class SettingsPanelUi extends Composite {
         this.snapshotsPanel.setDirty(b);
     }
 
-    private void showDirtyModal(TabListItem newTabListItem, RefreshHandler newTabRefreshHandler) {
+    private void showDirtyModal(TabListItem newTabListItem) {
         final Modal modal = new Modal();
 
         ModalHeader header = new ModalHeader();
@@ -121,9 +158,7 @@ public class SettingsPanelUi extends Composite {
         yes.addStyleName("fa fa-check");
         yes.addClickHandler(event -> {
             modal.hide();
-            SettingsPanelUi.this.getTab(this.currentlySelectedTab).clear();
-            SettingsPanelUi.this.currentlySelectedTab = newTabListItem;
-            newTabRefreshHandler.onClick(event);
+            selectTab(newTabListItem, event, false);
         });
         Button no = new Button();
         no.addStyleName("fa fa-times");
@@ -140,23 +175,40 @@ public class SettingsPanelUi extends Composite {
         no.setFocus(true);
     }
 
-    private void handleEvent(ClickEvent event, Tab.RefreshHandler handler) {
-        TabListItem newTabListItem = (TabListItem) ((Anchor) event.getSource()).getParent();
-        if (newTabListItem != SettingsPanelUi.this.currentlySelectedTab) {
-            if (getTab(SettingsPanelUi.this.currentlySelectedTab).isDirty()) {
-                showDirtyModal(newTabListItem, handler);
+    private void handleEvent(ClickEvent event) {
+        TabListItem selected = (TabListItem) ((Anchor) event.getSource()).getParent();
+        if (selected != this.currentlySelectedTab) {
+            if (currentTab().isDirty()) {
+                showDirtyModal(selected);
             } else {
-                getTab(SettingsPanelUi.this.currentlySelectedTab).clear();
-                SettingsPanelUi.this.currentlySelectedTab = newTabListItem;
-                getTab(SettingsPanelUi.this.currentlySelectedTab).setDirty(true);
-                handler.onClick(event);
+                selectTab(selected, event, true);
             }
         }
     }
 
-    // This is not very clean...
-    private Tab getTab(TabListItem item) {
-        return this.snapshotsPanel;
+    private Tab currentTab() {
+        return this.currentlySelectedTab == this.remoteManagement ? this.remoteManagementPanel : this.snapshotsPanel;
     }
 
+    private void selectTab(TabListItem selected, ClickEvent event, boolean markDirty) {
+        if (!isAttached() || !selected.isVisible()) {
+            return;
+        }
+        currentTab().clear();
+        this.currentlySelectedTab = selected;
+        RefreshHandler handler = this.snapshotsHandler;
+        if (selected == this.remoteManagement) {
+            if (this.remoteManagementPanel == null) {
+                this.remoteManagementPanel = new RemoteManagementTabUi();
+            }
+            this.remoteManagementPane.add(this.remoteManagementPanel);
+            handler = new RefreshHandler(this.remoteManagementPanel);
+        } else {
+            this.remoteManagementPane.clear();
+        }
+        if (markDirty) {
+            currentTab().setDirty(true);
+        }
+        handler.onClick(event);
+    }
 }

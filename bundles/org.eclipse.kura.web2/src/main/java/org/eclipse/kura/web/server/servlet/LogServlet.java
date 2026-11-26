@@ -12,22 +12,30 @@
  *******************************************************************************/
 package org.eclipse.kura.web.server.servlet;
 
-import static java.util.Objects.isNull;
-
 import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.channels.Channels;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.SecureDirectoryStream;
+import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -39,9 +47,6 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.eclipse.kura.executor.Command;
-import org.eclipse.kura.executor.CommandStatus;
-import org.eclipse.kura.executor.PrivilegedExecutorService;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.web.server.KuraRemoteServiceServlet;
 import org.eclipse.kura.web.server.RequiredPermissions.Mode;
@@ -57,9 +62,11 @@ public class LogServlet extends AuditServlet {
     private static final long serialVersionUID = 3969980124054250070L;
 
     private static Logger logger = LoggerFactory.getLogger(LogServlet.class);
-    private static final String KURA_JOURNAL_LOG_FILE = "/tmp/kura_journal.log";
-    private static final String SYSTEM_JOURNAL_LOG_FILE = "/tmp/system_journal.log";
-    private static final String JOURNALCTL_CMD = "journalctl";
+    private static final String KURA_JOURNAL_LOG_FILE = "kura_journal.log";
+    private static final String SYSTEM_JOURNAL_LOG_FILE = "system_journal.log";
+    private static final Path SYSTEM_LOG_DIRECTORY = Paths.get("/var/log");
+    private static final Pattern ROLLED_LOG = Pattern.compile("kura-(?:audit-)?(?:[0-9]{2}-){6}[0-9]+\\.log\\.gz");
+    private static final String JOURNAL_EXPORT = "/opt/eclipse/kura/bin/kura_journal_export.py";
 
     public LogServlet() {
         super("UI Log Download", "Download device logs");
@@ -67,7 +74,7 @@ public class LogServlet extends AuditServlet {
 
     @Override
     protected void doGet(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse)
-            throws ServletException {
+            throws ServletException, IOException {
         KuraRemoteServiceServlet.requirePermissions(httpServletRequest, Mode.ALL,
                 new String[] { KuraPermission.DEVICE });
 
@@ -84,14 +91,6 @@ public class LogServlet extends AuditServlet {
         ServiceLocator locator = ServiceLocator.getInstance();
         try {
             ss = locator.getService(SystemService.class);
-        } catch (GwtKuraException e1) {
-            logger.warn("Unable to get service");
-            return;
-        }
-
-        PrivilegedExecutorService pes = null;
-        try {
-            pes = locator.getService(PrivilegedExecutorService.class);
         } catch (GwtKuraException e1) {
             logger.warn("Unable to get service");
             return;
@@ -118,56 +117,128 @@ public class LogServlet extends AuditServlet {
         String outputFields = ss.getProperties().getProperty("kura.log.download.journal.fields",
                 "SYSLOG_IDENTIFIER,PRIORITY,MESSAGE,STACKTRACE");
 
-        if (writeJournalLog(pes, outputFields, KURA_JOURNAL_LOG_FILE, "kura")) {
-            fileList.add(new File(KURA_JOURNAL_LOG_FILE));
-        } else {
-            logger.warn("Error producing: {}", KURA_JOURNAL_LOG_FILE);
-        }
-
-        if (writeJournalLog(pes, outputFields, SYSTEM_JOURNAL_LOG_FILE)) {
-            fileList.add(new File(SYSTEM_JOURNAL_LOG_FILE));
-        } else {
-            logger.warn("Error producing: {}", SYSTEM_JOURNAL_LOG_FILE);
-        }
-
         String nonce = httpServletRequest.getParameter("nonce");
-        createReply(httpServletResponse, fileList, nonce);
-        removeTmpFiles();
+        Path staging;
+        try {
+            staging = Files.createTempDirectory("kura-journal-export-");
+        } catch (IOException e) {
+            logger.warn("Unable to stage the journal export", e);
+            httpServletResponse.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            return;
+        }
+        Path kuraJournal = staging.resolve(KURA_JOURNAL_LOG_FILE);
+        Path systemJournal = staging.resolve(SYSTEM_JOURNAL_LOG_FILE);
+        Path archive = staging.resolve("Kura_Logs.zip");
+        try {
+            if (writeJournalLog("kura", outputFields, kuraJournal)) {
+                fileList.add(kuraJournal.toFile());
+            }
+            if (writeJournalLog("system", outputFields, systemJournal)) {
+                fileList.add(systemJournal.toFile());
+            }
+            boolean includeRolledLogs = paths.stream().map(Paths::get).map(Path::normalize)
+                    .anyMatch(SYSTEM_LOG_DIRECTORY::equals);
+            createReply(httpServletResponse, fileList, nonce, archive, includeRolledLogs);
+        } finally {
+            removeTemporaryFiles(kuraJournal, systemJournal, archive, staging);
+        }
     }
 
-    private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce) {
+    private void createReply(HttpServletResponse httpServletResponse, List<File> fileList, String nonce, Path archive,
+            boolean includeRolledLogs)
+            throws IOException {
+        long length;
         try {
-            byte[] zip = zipFiles(fileList);
-            ServletOutputStream sos = httpServletResponse.getOutputStream();
+            zipFiles(fileList, archive, includeRolledLogs);
+            length = Files.size(archive);
+        } catch (IOException e) {
+            logger.warn("Unable to stage the completed log archive", e);
+            httpServletResponse.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            return;
+        }
 
+        // Complete the archive before sending the download headers or completion cookie.
+        try (InputStream source = Files.newInputStream(archive)) {
+            ServletOutputStream output = httpServletResponse.getOutputStream();
             Cookie downloadedCookie = new Cookie("LogsDownload-" + nonce, "finished");
             downloadedCookie.setPath("/");
             httpServletResponse.addCookie(downloadedCookie);
             httpServletResponse.setContentType("application/zip");
             httpServletResponse.setHeader("Content-Disposition", "attachment; filename=\"Kura_Logs.zip\"");
-
-            sos.write(zip);
-            sos.flush();
-        } catch (IOException e) {
-            logger.warn("Unable to create zip file containing log resources");
+            httpServletResponse.setContentLengthLong(length);
+            source.transferTo(output);
+            output.flush();
         }
     }
 
-    private byte[] zipFiles(List<File> files) throws IOException {
-        byte[] bytes = new byte[2048];
+    private void zipFiles(List<File> files, Path archive, boolean includeRolledLogs) throws IOException {
+        byte[] bytes = new byte[8192];
         Set<String> usedEntryNames = new HashSet<>();
 
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                ZipOutputStream zos = new ZipOutputStream(baos);) {
+        try (ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(
+                Files.newOutputStream(archive, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)))) {
             for (File file : files) {
                 zipFile(bytes, zos, file, usedEntryNames);
             }
-            zos.flush();
-            zos.close();
-            baos.flush();
-            return baos.toByteArray();
+            if (includeRolledLogs) {
+                zipRolledLogs(SYSTEM_LOG_DIRECTORY, zos, usedEntryNames);
+            }
         }
+    }
 
+    void zipRolledLogs(Path logRoot, ZipOutputStream zip, Set<String> names) throws IOException {
+        try (DirectoryStream<Path> root = Files.newDirectoryStream(logRoot)) {
+            if (!(root instanceof SecureDirectoryStream<?>)) {
+                return;
+            }
+            SecureDirectoryStream<Path> directory = (SecureDirectoryStream<Path>) root;
+            try (SecureDirectoryStream<Path> kura = openLogDirectory(directory, "kura");
+                    SecureDirectoryStream<Path> archives = kura == null ? null : openLogDirectory(kura, "archives")) {
+                if (archives == null) {
+                    return;
+                }
+                for (Path entry : archives) {
+                    Path name = entry.getFileName();
+                    if (ROLLED_LOG.matcher(name.toString()).matches()) {
+                        zipRolledLog(archives, name, zip, names);
+                    }
+                }
+            }
+        }
+    }
+
+    private SecureDirectoryStream<Path> openLogDirectory(SecureDirectoryStream<Path> parent, String name) {
+        try {
+            return parent.newDirectoryStream(Paths.get(name), LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException e) {
+            return null;
+        } catch (IOException e) {
+            logger.warn("Skipping unavailable rolling log directory {}", name, e);
+            return null;
+        }
+    }
+
+    private void zipRolledLog(SecureDirectoryStream<Path> directory, Path name, ZipOutputStream zip,
+            Set<String> names) throws IOException {
+        // Main writes this directory. Keep each lookup relative to the open directory.
+        BasicFileAttributeView view = directory.getFileAttributeView(name, BasicFileAttributeView.class,
+                LinkOption.NOFOLLOW_LINKS);
+        InputStream input;
+        try {
+            if (!view.readAttributes().isRegularFile()) {
+                return;
+            }
+            input = Channels.newInputStream(directory.newByteChannel(name,
+                    Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)));
+        } catch (IOException e) {
+            logger.debug("Skipping unavailable rolling log {}", name, e);
+            return;
+        }
+        try (InputStream source = input) {
+            zip.putNextEntry(new ZipEntry(uniqueEntryName(names, name.toString())));
+            source.transferTo(zip);
+            zip.closeEntry();
+        }
     }
 
     private void zipFile(byte[] bytes, ZipOutputStream zos, File file, Set<String> usedEntryNames) throws IOException {
@@ -205,45 +276,37 @@ public class LogServlet extends AuditServlet {
         return candidate;
     }
 
-    private boolean writeJournalLog(PrivilegedExecutorService pes, String outputFields, String outputFile) {
-        return writeJournalLog(pes, outputFields, outputFile, null);
-    }
-
-    private boolean writeJournalLog(PrivilegedExecutorService pes, String outputFields, String outputFile,
-            String unit) {
-
-        List<String> commandSequence = new ArrayList<>();
-
-        commandSequence.add(JOURNALCTL_CMD);
-        commandSequence.add("--no-pager");
-
-        if (!isNull(unit)) {
-            commandSequence.add("-u");
-            commandSequence.add(unit);
-        }
-
-        commandSequence.add("-o");
-        commandSequence.add("verbose");
-        commandSequence.add("--output-fields=" + outputFields);
-        commandSequence.add(">");
-        commandSequence.add(outputFile);
-
-        Command command = new Command(commandSequence.toArray(new String[commandSequence.size()]));
-        if (logger.isDebugEnabled()) {
-            logger.debug("Executing command: {}", String.join(" ", command.getCommandLine()));
-        }
-        command.setExecuteInAShell(true);
-        CommandStatus status = pes.execute(command);
-
-        return status.getExitStatus().isSuccessful();
-    }
-
-    private void removeTmpFiles() {
+    private boolean writeJournalLog(String scope, String fields, Path output) {
+        ProcessBuilder export = new ProcessBuilder("/usr/bin/python3", "-I", "-B", JOURNAL_EXPORT, "client",
+                scope, fields);
+        export.environment().clear();
+        export.redirectOutput(output.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
+        Process process = null;
         try {
-            Files.deleteIfExists(new File(KURA_JOURNAL_LOG_FILE).toPath());
-            Files.deleteIfExists(new File(SYSTEM_JOURNAL_LOG_FILE).toPath());
+            process = export.start();
+            if (process.waitFor(50, TimeUnit.SECONDS) && process.exitValue() == 0) {
+                return true;
+            }
         } catch (IOException e) {
-            logger.warn("Unable to delete temporary log files", e);
+            logger.debug("Unable to reach the journal export helper", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
+        }
+        logger.warn("Unable to export the {} journal", scope);
+        return false;
+    }
+
+    private void removeTemporaryFiles(Path... paths) {
+        for (Path path : paths) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException e) {
+                logger.warn("Unable to discard staged journal output", e);
+            }
         }
     }
 }

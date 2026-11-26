@@ -12,6 +12,9 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.firewall;
 
+import org.eclipse.kura.web.shared.model.GwtFirewallEdit;
+import org.eclipse.kura.web.shared.model.GwtFirewallChange;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -185,6 +188,16 @@ public class PortForwardingIPv6TabUi extends Composite implements Tab, ButtonBar
 
     private HandlerRegistration modalHideHandlerRegistration;
 
+    private FirewallDraft firewallDraft;
+    public void setTransactions(FirewallTransactions transactions) {
+        this.firewallDraft = transactions.draft();
+        this.firewallDraft.observe(() -> {
+            this.buttonBar.setTransactionMode(this.firewallDraft.usesTransactions());
+            this.buttonBar.setWriteAllowed(this.firewallDraft.canWrite());
+        });
+        this.buttonBar.setWriteAllowed(false);
+    }
+
     public PortForwardingIPv6TabUi() {
         initWidget(uiBinder.createAndBindUi(this));
         this.selectionModel.addSelectionChangeHandler(event -> PortForwardingIPv6TabUi.this.buttonBar
@@ -211,8 +224,20 @@ public class PortForwardingIPv6TabUi extends Composite implements Tab, ButtonBar
     //
     // Public methods
     //
-    @Override
-    public void refresh() {
+    @Override public void refresh() {
+        if (this.firewallDraft == null) { refreshLegacy(); return; }
+        EntryClassUi.showWaitModal();
+        this.firewallDraft.read(new AsyncCallback<GwtFirewallEdit>() {
+            @Override public void onFailure(Throwable failure) { EntryClassUi.hideWaitModal(); FailureHandler.handle(failure); }
+            @Override public void onSuccess(GwtFirewallEdit value) {
+                if (value == null) { refreshLegacy(); return; }
+                clear();
+                portForwardDataProvider.getList().addAll(value.getForward6());
+                setDirty(false); refreshTable(); setVisibility(); EntryClassUi.hideWaitModal();
+            }
+        });
+    }
+    private void refreshLegacy() {
         EntryClassUi.showWaitModal();
         clear();
         this.notification.setVisible(false);
@@ -435,6 +460,12 @@ public class PortForwardingIPv6TabUi extends Composite implements Tab, ButtonBar
 
     @Override
     public void onApply() {
+        if (this.firewallDraft != null && this.firewallDraft.usesTransactions()) {
+            GwtFirewallChange change = new GwtFirewallChange();
+            change.setCategory("forward6"); change.setForward(new ArrayList<>(this.portForwardDataProvider.getList()));
+            this.firewallDraft.prepare(change, () -> { setDirty(false); this.buttonBar.setApplyResetButtonsDirty(false); });
+            return;
+        }
         List<GwtFirewallPortForwardEntry> intermediateList = PortForwardingIPv6TabUi.this.portForwardDataProvider
                 .getList();
 
@@ -514,6 +545,7 @@ public class PortForwardingIPv6TabUi extends Composite implements Tab, ButtonBar
         replaceModalHideHandler(evt -> {
             if (PortForwardingIPv6TabUi.this.editPortForwardEntry != null) {
                 GwtFirewallPortForwardEntry oldEntry = PortForwardingIPv6TabUi.this.selectionModel.getSelectedObject();
+                PortForwardingIPv6TabUi.this.editPortForwardEntry.setAgentRuleKey(oldEntry.getAgentRuleKey());
                 PortForwardingIPv6TabUi.this.portForwardDataProvider.getList().remove(oldEntry);
                 refreshTable();
                 if (!duplicateEntry(PortForwardingIPv6TabUi.this.editPortForwardEntry)) {

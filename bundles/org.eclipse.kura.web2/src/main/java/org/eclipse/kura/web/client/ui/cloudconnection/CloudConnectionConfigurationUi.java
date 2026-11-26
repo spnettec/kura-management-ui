@@ -25,10 +25,16 @@ public class CloudConnectionConfigurationUi extends ServicesUi {
 
     private static final GwtCloudConnectionServiceAsync gwtCloudService = GWT.create(GwtCloudConnectionService.class);
 
-    public CloudConnectionConfigurationUi(GwtConfigComponent addedItem) {
+    public CloudConnectionConfigurationUi(GwtConfigComponent addedItem,
+            ConfigurationReader reader) {
         super(addedItem);
         this.setDeleteButtonVisible(false);
         this.setBackend(new Backend() {
+
+            @Override
+            public void readComponentConfiguration(GwtXSRFToken token, String pid, AsyncCallback<GwtConfigComponent> callback) {
+                reader.read(token, pid, callback);
+            }
 
             @Override
             public void updateComponentConfiguration(GwtXSRFToken token, GwtConfigComponent component,
@@ -38,10 +44,13 @@ public class CloudConnectionConfigurationUi extends ServicesUi {
             }
 
             @Override
-            public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, AsyncCallback<Void> callback) {
+            public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, String revision, AsyncCallback<Void> callback) {
                 // no need
             }
         });
     }
 
+    public interface ConfigurationReader {
+        void read(GwtXSRFToken token, String pid, AsyncCallback<GwtConfigComponent> callback);
+    }
 }

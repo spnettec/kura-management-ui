@@ -20,6 +20,9 @@ public class GwtFirewallPortForwardEntry extends KuraBaseModel implements Serial
      *
      */
     private static final long serialVersionUID = 5028849108840020090L;
+    private String agentRuleKey;
+    public String getAgentRuleKey() { return this.agentRuleKey; }
+    public void setAgentRuleKey(String value) { this.agentRuleKey = value; }
 
     public GwtFirewallPortForwardEntry() {
     }

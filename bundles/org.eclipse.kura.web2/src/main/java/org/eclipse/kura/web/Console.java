@@ -58,6 +58,10 @@ import org.eclipse.kura.web.server.GwtSecurityServiceImpl;
 import org.eclipse.kura.web.server.GwtSecurityTokenServiceImpl;
 import org.eclipse.kura.web.server.GwtSessionServiceImpl;
 import org.eclipse.kura.web.server.GwtSnapshotServiceImpl;
+import org.eclipse.kura.web.server.GwtRemoteManagementServiceImpl;
+import org.eclipse.kura.web.server.GwtGatewayKeyServiceImpl;
+import org.eclipse.kura.web.server.GwtGatewayKeyHandoffServiceImpl;
+import org.eclipse.kura.web.server.GwtGatewayRecoveryServiceImpl;
 import org.eclipse.kura.web.server.GwtSslManagerServiceImpl;
 import org.eclipse.kura.web.server.GwtStatusServiceImpl;
 import org.eclipse.kura.web.server.GwtUserServiceImpl;
@@ -540,7 +544,8 @@ public class Console implements SelfConfiguringComponent {
 
     private SecurityHandler createSessionHandlerChain() {
 
-        final Set<String> eventPaths = new HashSet<>(Arrays.asList(DENALI_MODULE_PATH + EVENT_PATH, "/sse"));
+        final Set<String> eventPaths = new HashSet<>(
+                Arrays.asList(DENALI_MODULE_PATH + EVENT_PATH, ADMIN_ROOT + "/sse", "/sse"));
 
         final SecurityHandler baseHandler = chain(new BaseSecurityHandler());
         final SecurityHandler sessionAuthHandler = new SessionAutorizationSecurityHandler();
@@ -562,9 +567,9 @@ public class Console implements SelfConfiguringComponent {
                 chain(baseHandler, new CreateSessionSecurityHandler()));
 
         // exception on event paths, activity on these paths does not count towards
-        // session expiration
+        // session expiration. Forced-password sessions still cannot read events.
         routingHandler.addRouteHandler(eventPaths::contains,
-                chain(baseHandler, sessionAuthHandler).sendErrorOnFailure(401));
+                chain(baseHandler, sessionAuthHandler, sessionLockedSecurityHandler).sendErrorOnFailure(401));
 
         // exception on admin console path, redirect to login page on failure instead of
         // sending 401 status
@@ -640,6 +645,14 @@ public class Console implements SelfConfiguringComponent {
                 sessionContextName);
         registerServlet("packageService", DENALI_MODULE_PATH + "/package",
                 new GwtPackageServiceImpl(this.sslManagerService::get), sessionContextName);
+        registerServlet("remoteManagementService", DENALI_MODULE_PATH + "/remoteManagement",
+                new GwtRemoteManagementServiceImpl(), sessionContextName);
+        registerServlet("gatewayKeyService", DENALI_MODULE_PATH + "/gatewayKey",
+                new GwtGatewayKeyServiceImpl(), sessionContextName);
+        registerServlet("gatewayKeyHandoffService", DENALI_MODULE_PATH + "/gatewayKeyHandoff",
+                new GwtGatewayKeyHandoffServiceImpl(), sessionContextName);
+        registerServlet("gatewayRecoveryService", DENALI_MODULE_PATH + "/gatewayRecovery",
+                new GwtGatewayRecoveryServiceImpl(), sessionContextName);
         registerServlet("snapshotServiceImpl", DENALI_MODULE_PATH + "/snapshot", new GwtSnapshotServiceImpl(),
                 sessionContextName);
         registerServlet("certificateService", DENALI_MODULE_PATH + "/certificate", new GwtCertificatesServiceImpl(),

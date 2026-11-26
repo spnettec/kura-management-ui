@@ -28,6 +28,9 @@ import java.util.stream.Collectors;
 
 import org.eclipse.kura.web.client.ui.AlertDialog.ConfirmListener;
 import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.client.util.ConfigurationSave;
+import org.eclipse.kura.web.client.util.ConfigurationBaseline;
+import org.eclipse.kura.web.client.util.ConfigurationOperationsUi;
 import org.eclipse.kura.web.client.util.request.RequestQueue;
 import org.eclipse.kura.web.shared.model.GwtConfigComponent;
 import org.eclipse.kura.web.shared.model.GwtConfigParameter;
@@ -73,7 +76,10 @@ public class ServicesUi extends AbstractServicesUi {
     private final GwtSecurityTokenServiceAsync gwtXSRFService = GWT.create(GwtSecurityTokenService.class);
 
     private boolean dirty;
+    private boolean writeOutcomeUnknown;
     private boolean initialized;
+    private boolean saveInProgress;
+    private boolean baselineUnavailable;
     private GwtConfigComponent originalConfig;
 
     private final Optional<Validator> validator;
@@ -124,6 +130,7 @@ public class ServicesUi extends AbstractServicesUi {
 
     private final Optional<Listener> listener;
     private Optional<Consumer<Optional<Throwable>>> onApply = Optional.empty();
+    private Optional<Consumer<Boolean>> availabilityChanged = Optional.empty();
 
     // Opened after a confirmed Apply to scroll the gateway log "from this moment", so the effect of the change
     // (including any runtime error the just-applied component logs) is visible in-page.
@@ -139,6 +146,8 @@ public class ServicesUi extends AbstractServicesUi {
         this.initialized = false;
         this.listener = listener;
         this.originalConfig = addedItem;
+        this.baselineUnavailable = ConfigurationBaseline.select(addedItem.getComponentId(),
+                Collections.singletonList(addedItem)) == null;
         restoreConfiguration(this.originalConfig);
         this.fields.clear();
 
@@ -169,7 +178,8 @@ public class ServicesUi extends AbstractServicesUi {
         this.apply.setEnabled(false);
         this.applyAndWatch.setEnabled(false);
         this.reset.setEnabled(false);
-        this.delete.setEnabled(this.configurableComponent.isFactoryComponent());
+        this.fields.getElement().setPropertyBoolean("disabled", this.baselineUnavailable);
+        this.delete.setEnabled(isConfigurationWritable() && this.originalConfig.isFactoryComponent());
     }
 
     public ServicesUi(final GwtConfigComponent addedItem, final Optional<Listener> listener) {
@@ -186,10 +196,11 @@ public class ServicesUi extends AbstractServicesUi {
         if (this.initialized) {
             // Drive the buttons both ways: previously only the dirty->enable path existed, so reverting a change back
             // to its original value left Apply enabled but inert (apply() is a no-op when not dirty).
-            this.apply.setEnabled(this.dirty);
-            this.applyAndWatch.setEnabled(this.dirty);
-            this.reset.setEnabled(this.dirty);
+            this.apply.setEnabled(this.dirty && isConfigurationWritable());
+            this.applyAndWatch.setEnabled(this.dirty && isConfigurationWritable());
+            this.reset.setEnabled(this.dirty && isConfigurationWritable());
         }
+        this.availabilityChanged.ifPresent(action -> action.accept(isConfigurationWritable()));
     }
 
     @Override
@@ -199,6 +210,7 @@ public class ServicesUi extends AbstractServicesUi {
 
     @Override
     public void reset() {
+        if (!isConfigurationWritable()) { return; }
         if (isDirty()) {
             // Modal
             this.modal = new Modal();
@@ -253,6 +265,7 @@ public class ServicesUi extends AbstractServicesUi {
     }
 
     public void reloadOriginalConfig() {
+        if (!isConfigurationWritable()) { return; }
         restoreConfiguration(this.originalConfig);
         renderForm();
         this.apply.setEnabled(false);
@@ -269,8 +282,53 @@ public class ServicesUi extends AbstractServicesUi {
         this.backend = backend;
     }
 
+    public void handleConfigurationWriteFailure(Throwable failure) {
+        if (FailureHandler.isConfigurationOutcomeUnknown(failure)) { sealConfigurationWrites(); }
+        FailureHandler.handleConfigurationWriteFailure(failure);
+    }
+
+    public void sealConfigurationWrites() {
+        this.writeOutcomeUnknown = true;
+        this.fields.getElement().setPropertyBoolean("disabled", true);
+        this.apply.setEnabled(false); this.applyAndWatch.setEnabled(false);
+        this.reset.setEnabled(false); this.delete.setEnabled(false);
+        this.availabilityChanged.ifPresent(action -> action.accept(false));
+    }
+
+    public void onWriteAvailabilityChanged(Consumer<Boolean> action) {
+        this.availabilityChanged = Optional.of(action);
+        action.accept(isConfigurationWritable());
+    }
+
+    public boolean isConfigurationWritable() {
+        return !this.writeOutcomeUnknown && !this.saveInProgress && !this.baselineUnavailable
+                && !ConfigurationOperationsUi.hasPending();
+    }
+
+    public GwtConfigComponent getDisplayedConfiguration() {
+        return new GwtConfigComponent(this.originalConfig);
+    }
+
     public void delete() {
-        if (this.configurableComponent.isFactoryComponent()) {
+        if (!isConfigurationWritable()) { return; }
+        if (this.originalConfig.isFactoryComponent()) {
+            final GwtConfigComponent baseline = getDisplayedConfiguration();
+            if(this.backend instanceof GwtComponentServiceBackend) {
+                ConfigurationOperationsUi.begin("DELETE",baseline.getComponentId(),"",operation->{
+                    this.gwtXSRFService.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
+                        @Override public void onFailure(Throwable error){ConfigurationOperationsUi.originalFailed(operation.id());}
+                        @Override public void onSuccess(GwtXSRFToken token) {
+                            ((GwtComponentServiceBackend)ServicesUi.this.backend).gwtComponentService
+                                    .deleteFactoryConfigurationRecorded(token,operation.id(),baseline.getComponentId(),
+                                            baseline.getConfigurationRevision(),new AsyncCallback<Void>() {
+                                                @Override public void onFailure(Throwable error){ConfigurationOperationsUi.originalFailed(operation.id());}
+                                                @Override public void onSuccess(Void result){ConfigurationOperationsUi.originalSucceeded(operation.id());}
+                                            });
+                        }
+                    });
+                });
+                return;
+            }
             EntryClassUi.showWaitModal();
             this.gwtXSRFService.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
 
@@ -283,12 +341,12 @@ public class ServicesUi extends AbstractServicesUi {
                 @Override
                 public void onSuccess(GwtXSRFToken token) {
                     ServicesUi.this.backend.deleteFactoryConfiguration(token,
-                            ServicesUi.this.configurableComponent.getComponentId(), new AsyncCallback<Void>() {
+                            baseline.getComponentId(), baseline.getConfigurationRevision(), new AsyncCallback<Void>() {
 
                                 @Override
                                 public void onFailure(Throwable caught) {
                                     EntryClassUi.hideWaitModal();
-                                    errorLogger.log(Level.SEVERE, caught.getLocalizedMessage());
+                                    ServicesUi.this.handleConfigurationWriteFailure(caught);
                                 }
 
                                 @Override
@@ -309,7 +367,7 @@ public class ServicesUi extends AbstractServicesUi {
     public void renderForm() {
         this.fields.clear();
         for (GwtConfigParameter param : this.configurableComponent.getParameters()) {
-            if (param.getCardinality() == 0 || param.getCardinality() == 1 || param.getCardinality() == -1) {
+            if (!param.isMultiValued()) {
                 FormGroup formGroup = new FormGroup();
                 renderConfigParameter(param, true, formGroup);
             } else {
@@ -347,14 +405,15 @@ public class ServicesUi extends AbstractServicesUi {
     // Private methods
     //
     private void apply(final boolean watchLogs) {
+        if (!isConfigurationWritable()) { return; }
         if (isValid()) {
             if (isDirty()) {
-                this.configurableComponent = getUpdatedConfiguration();
+                final GwtConfigComponent submitted = new GwtConfigComponent(getUpdatedConfiguration());
 
                 final List<String> messages;
 
                 if (this.validator.isPresent()) {
-                    final List<ValidationResult> result = this.validator.get().validate(this.configurableComponent);
+                    final List<ValidationResult> result = this.validator.get().validate(submitted);
                     messages = result.stream().map(ValidationResult::getMessage).collect(Collectors.toList());
 
                     if (result.stream().anyMatch(r -> r instanceof ServicesUi.Error)) {
@@ -367,50 +426,9 @@ public class ServicesUi extends AbstractServicesUi {
                 }
 
                 this.alertDialog.show(MSGS.confirm(),
-                        MSGS.deviceConfigConfirmation(this.configurableComponent.getComponentName()),
+                        MSGS.deviceConfigConfirmation(submitted.getComponentName()),
                         AlertDialog.Severity.INFO, ok -> {
-                            if (ok) {
-                                if (watchLogs) {
-                                    ServicesUi.this.logWatchModal.showFromNow();
-                                }
-                                RequestQueue.submit(context -> ServicesUi.this.gwtXSRFService.generateSecurityToken(
-                                        context.callback(token -> ServicesUi.this.backend.updateComponentConfiguration(
-                                                token, ServicesUi.this.configurableComponent,
-                                                context.callback(new AsyncCallback<Void>() {
-
-                                                    @Override
-                                                    public void onFailure(Throwable caught) {
-                                                        FailureHandler.handle(caught);
-                                                        errorLogger.log(Level.SEVERE,
-                                                                caught.getLocalizedMessage() != null
-                                                                        ? caught.getLocalizedMessage()
-                                                                        : caught.getClass().getName(),
-                                                                caught);
-                                                        ServicesUi.this.onApply.ifPresent(
-                                                                action -> action.accept(Optional.of(caught)));
-                                                    }
-
-                                                    @Override
-                                                    public void onSuccess(Void result) {
-                                                        logger.info(MSGS.info() + ": " + MSGS.deviceConfigApplied());
-                                                        ServicesUi.this.apply.setEnabled(false);
-                                                        ServicesUi.this.applyAndWatch.setEnabled(false);
-                                                        ServicesUi.this.reset.setEnabled(false);
-                                                        setDirty(false);
-                                                        ServicesUi.this.originalConfig = ServicesUi.this.configurableComponent;
-                                                        // Rebaseline the form to the just-applied values: each field's
-                                                        // "original value" is captured at render time, so without this
-                                                        // a revert back to a pre-apply value would read as not-dirty
-                                                        // and could not be re-applied.
-                                                        ServicesUi.this.restoreConfiguration(ServicesUi.this.originalConfig);
-                                                        ServicesUi.this.renderForm();
-                                                        context.defer(2000, () -> ServicesUi.this.listener
-                                                                .ifPresent(Listener::onConfigurationChanged));
-                                                        ServicesUi.this.onApply
-                                                                .ifPresent(action -> action.accept(Optional.empty()));
-                                                    }
-                                                })))));
-                            }
+                            if (ok && isConfigurationWritable()) { submitConfiguration(submitted, watchLogs); }
                         }, messages.toArray(new String[messages.size()]));
             }
 
@@ -419,6 +437,67 @@ public class ServicesUi extends AbstractServicesUi {
             this.alertDialog.show(MSGS.warning(), MSGS.formWithErrorsOrIncomplete(), AlertDialog.Severity.ERROR,
                     (ConfirmListener) null);
         }
+    }
+
+    private void submitConfiguration(final GwtConfigComponent submitted, boolean watchLogs) {
+        this.saveInProgress = true;
+        setDirty(this.dirty);
+        this.fields.getElement().setPropertyBoolean("disabled", true);
+        this.apply.setEnabled(false); this.applyAndWatch.setEnabled(false);
+        this.reset.setEnabled(false); this.delete.setEnabled(false);
+        if (watchLogs) { this.logWatchModal.showFromNow(); }
+        RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(
+                context.callback(new AsyncCallback<GwtXSRFToken>() {
+                    @Override public void onFailure(Throwable failure) { writeFailed(failure); }
+                    @Override public void onSuccess(GwtXSRFToken token) {
+                        ConfigurationSave.submit(submitted, new ConfigurationSave.Backend() {
+                            @Override public void write(GwtConfigComponent captured, AsyncCallback<Void> callback) {
+                                backend.updateComponentConfiguration(token, captured, context.callback(callback));
+                            }
+                            @Override public void read(String pid, AsyncCallback<GwtConfigComponent> callback) {
+                                backend.readComponentConfiguration(token, pid, callback);
+                            }
+                          }, (delayMillis, action) -> new Timer() {
+                            @Override public void run() { action.run(); }
+                          }.schedule(delayMillis), new ConfigurationSave.Observer() {
+                            @Override public void acknowledged() {
+                                baselineUnavailable = true;
+                                logger.info(MSGS.info() + ": " + MSGS.deviceConfigApplied());
+                            }
+                            @Override public void ready(GwtConfigComponent observed) {
+                                if (writeOutcomeUnknown) { return; }
+                                originalConfig = new GwtConfigComponent(observed);
+                                restoreConfiguration(originalConfig); renderForm();
+                                serviceDescription.setText(originalConfig.getComponentDescription());
+                                saveInProgress = false; baselineUnavailable = false;
+                                fields.getElement().setPropertyBoolean("disabled", false);
+                                setDirty(false); delete.setEnabled(originalConfig.isFactoryComponent());
+                                listener.ifPresent(Listener::onConfigurationChanged);
+                                onApply.ifPresent(action -> action.accept(Optional.empty()));
+                            }
+                            @Override public void observationFailed(Throwable failure) {
+                                saveInProgress = false; baselineUnavailable = true;
+                                // The write was acknowledged. Only its new editable baseline is unavailable.
+                                setDirty(false);
+                                errorLogger.log(Level.WARNING, "Saved configuration readback failed", failure);
+                                alertDialog.show(MSGS.warning(), MSGS.configurationReadbackFailed(),
+                                        AlertDialog.Severity.ERROR, (ConfirmListener) null);
+                                onApply.ifPresent(action -> action.accept(Optional.empty()));
+                            }
+                            @Override public void writeFailed(Throwable failure) { ServicesUi.this.writeFailed(failure); }
+                        });
+                    }
+                })));
+    }
+
+    private void writeFailed(Throwable failure) {
+        this.saveInProgress = false;
+        handleConfigurationWriteFailure(failure);
+        if (isConfigurationWritable()) {
+            this.fields.getElement().setPropertyBoolean("disabled", false);
+            setDirty(this.dirty); this.delete.setEnabled(this.originalConfig.isFactoryComponent());
+        }
+        this.onApply.ifPresent(action -> action.accept(Optional.of(failure)));
     }
 
     private GwtConfigComponent getUpdatedConfiguration() {
@@ -496,15 +575,30 @@ public class ServicesUi extends AbstractServicesUi {
 
     public interface Backend {
 
+        void readComponentConfiguration(GwtXSRFToken token, String pid, AsyncCallback<GwtConfigComponent> callback);
+
         void updateComponentConfiguration(GwtXSRFToken token, GwtConfigComponent component,
                 AsyncCallback<Void> callback);
 
-        void deleteFactoryConfiguration(GwtXSRFToken token, String pid, AsyncCallback<Void> callback);
+        void deleteFactoryConfiguration(GwtXSRFToken token, String pid, String revision, AsyncCallback<Void> callback);
     }
 
     private static class GwtComponentServiceBackend implements Backend {
 
         private final GwtComponentServiceAsync gwtComponentService = GWT.create(GwtComponentService.class);
+
+        @Override
+        public void readComponentConfiguration(GwtXSRFToken token, String pid, AsyncCallback<GwtConfigComponent> callback) {
+            this.gwtComponentService.findFilteredComponentConfiguration(token, pid,
+                    new AsyncCallback<List<GwtConfigComponent>>() {
+                        @Override public void onFailure(Throwable failure) { callback.onFailure(failure); }
+                        @Override public void onSuccess(List<GwtConfigComponent> views) {
+                            GwtConfigComponent paired = ConfigurationBaseline.select(pid, views);
+                            if (paired == null) { callback.onFailure(new IllegalStateException("Paired configuration unavailable")); }
+                            else { callback.onSuccess(paired); }
+                        }
+                    });
+        }
 
         @Override
         public void updateComponentConfiguration(GwtXSRFToken token, GwtConfigComponent component,
@@ -514,8 +608,8 @@ public class ServicesUi extends AbstractServicesUi {
         }
 
         @Override
-        public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, AsyncCallback<Void> callback) {
-            this.gwtComponentService.deleteFactoryConfiguration(token, pid, true, callback);
+        public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, String revision, AsyncCallback<Void> callback) {
+            this.gwtComponentService.deleteFactoryConfigurationIfUnchanged(token, pid, revision, callback);
         }
     }
 }

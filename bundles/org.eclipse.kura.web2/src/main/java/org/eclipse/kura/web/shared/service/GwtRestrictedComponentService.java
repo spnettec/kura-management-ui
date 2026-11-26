@@ -35,4 +35,7 @@ public interface GwtRestrictedComponentService extends RemoteService {
     void updateConfiguration(GwtXSRFToken token, GwtConfigComponent component) throws GwtKuraException;
 
     void deleteFactoryConfiguration(GwtXSRFToken token, String pid) throws GwtKuraException;
+
+    void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException;
 }

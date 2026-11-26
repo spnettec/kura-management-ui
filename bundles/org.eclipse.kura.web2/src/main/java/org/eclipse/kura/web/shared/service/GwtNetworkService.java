@@ -36,6 +36,23 @@ import com.google.gwt.user.client.rpc.RemoteServiceRelativePath;
 @RequiredPermissions(KuraPermission.NETWORK_ADMIN)
 public interface GwtNetworkService extends RemoteService {
 
+    public org.eclipse.kura.web.shared.model.GwtFirewallEdit findFirewallEdit(GwtXSRFToken xsrfToken)
+            throws GwtKuraException;
+
+    public GwtNetworkTransaction findFirewallTransaction(String originalRequestId) throws GwtKuraException;
+
+    @Audit(componentName = "UI Firewall", description = "Prepare firewall transaction")
+    public GwtNetworkTransaction prepareFirewallTransaction(GwtXSRFToken xsrfToken, String requestId,
+            org.eclipse.kura.web.shared.model.GwtFirewallChange change) throws GwtKuraException;
+
+    @Audit(componentName = "UI Firewall", description = "Confirm firewall transaction")
+    public GwtNetworkTransaction confirmFirewallTransaction(GwtXSRFToken xsrfToken, String transactionId)
+            throws GwtKuraException;
+
+    @Audit(componentName = "UI Firewall", description = "Roll back firewall transaction")
+    public GwtNetworkTransaction rollbackFirewallTransaction(GwtXSRFToken xsrfToken, String transactionId)
+            throws GwtKuraException;
+
     public List<GwtNetInterfaceConfig> findNetInterfaceConfigurations(boolean recompute) throws GwtKuraException;
 
     public GwtNetworkTransaction findNetworkTransaction() throws GwtKuraException;

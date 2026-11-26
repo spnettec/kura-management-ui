@@ -110,7 +110,10 @@ public abstract class AbstractServicesUi extends Composite {
         String[] values = mParam.getValues();
         boolean isFirstInstance = true;
         FormGroup formGroup = new FormGroup();
-        for (int i = 0; i < Math.min(mParam.getCardinality(), 10); i++) {
+        // Preserve all current elements; the server bounds container values to 256.
+        int fields = (int) Math.max(Math.min(Math.abs((long) mParam.getCardinality()), 10L),
+                values == null ? 0L : values.length);
+        for (int i = 0; i < fields; i++) {
             // temporary set the param value to the current one in the array
             // use a value from the one passed in if we have it.
             value = null;
@@ -886,7 +889,7 @@ public abstract class AbstractServicesUi extends Composite {
                 if (value == null) {
                     continue;
                 }
-                if (target.getCardinality() == 0 || target.getCardinality() == 1 || target.getCardinality() == -1) {
+                if (!target.isMultiValued()) {
                     target.setValue(value);
                 } else {
                     multiFieldValues.add(value);
@@ -943,7 +946,7 @@ public abstract class AbstractServicesUi extends Composite {
                     value = ((KuraTextBox) tb).getData();
                 }
                 if (value != null) {
-                    return value.trim();
+                    return param.getType() == GwtConfigParameterType.STRING ? value : value.trim();
                 } else {
                     return null;
                 }

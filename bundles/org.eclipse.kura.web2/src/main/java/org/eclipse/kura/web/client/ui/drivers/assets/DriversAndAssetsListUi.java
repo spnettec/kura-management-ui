@@ -332,7 +332,9 @@ public class DriversAndAssetsListUi extends Composite {
             public void onApply() {
                 final GwtConfigComponent configuration = driverUi.getConfiguration();
                 DriversAndAssetsRPC.updateConfiguration(configuration, result1 -> {
-                    DriversAndAssetsListUi.this.configurations.setConfiguration(configuration);
+                    DriversAndAssetsListUi.this.configurations.setConfiguration(result1);
+                    driverUi.setConfiguration(result1);
+                    driverUi.renderForm();
                     driverUi.setDirty(false);
                 });
             }

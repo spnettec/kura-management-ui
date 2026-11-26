@@ -181,23 +181,27 @@ public class DriversAndAssetsUi extends Composite implements DriversAndAssetsLis
                 return;
             }
 
+            final GwtConfigComponent baseline = new GwtConfigComponent(
+                    this.configurations.getConfiguration(info.getPid()).getConfiguration());
             if (info.isAsset()) {
-                deleteAsset(info.getPid());
+                deleteAsset(baseline);
             } else {
-                deleteDriver(info.getPid());
+                deleteDriver(baseline);
             }
         });
     }
 
-    private void deleteComponent(final String pid) {
-        DriversAndAssetsRPC.deleteFactoryConfiguration(pid, result -> {
+    private void deleteComponent(final GwtConfigComponent baseline) {
+        final String pid = baseline.getComponentId();
+        DriversAndAssetsRPC.deleteFactoryConfiguration(baseline, result -> {
             this.configurations.deleteConfiguration(pid);
             this.driverAndAssetsListUi.refresh();
             this.refresh();
         });
     }
 
-    private void deleteDriver(final String pid) {
+    private void deleteDriver(final GwtConfigComponent baseline) {
+        final String pid = baseline.getComponentId();
 
         for (HasConfiguration hasConfiguration : this.configurations.getConfigurations()) {
             final GwtConfigComponent gwtConfig = hasConfiguration.getConfiguration();
@@ -209,12 +213,11 @@ public class DriversAndAssetsUi extends Composite implements DriversAndAssetsLis
             }
         }
 
-        this.confirmDialog.show(MSGS.driversAssetsConfirmDeleteDriver(), () -> deleteComponent(pid));
+        this.confirmDialog.show(MSGS.driversAssetsConfirmDeleteDriver(), () -> deleteComponent(baseline));
     }
 
-    private void deleteAsset(final String pid) {
-        final HasConfiguration config = this.configurations.getConfiguration(pid);
-        final GwtConfigComponent gwtConfig = config.getConfiguration();
+    private void deleteAsset(final GwtConfigComponent baseline) {
+        final GwtConfigComponent gwtConfig = baseline;
 
         if (gwtConfig.isWireComponent()) {
             this.confirmDialog.show(MSGS.driversAssetsAssetInComposer(), AlertDialog.Severity.ALERT,
@@ -222,7 +225,7 @@ public class DriversAndAssetsUi extends Composite implements DriversAndAssetsLis
             return;
         }
 
-        this.confirmDialog.show(MSGS.driversAssetsConfirmDeleteAsset(), () -> deleteComponent(pid));
+        this.confirmDialog.show(MSGS.driversAssetsConfirmDeleteAsset(), () -> deleteComponent(baseline));
     }
 
     private void createAsset(final String pid, final String driverPid, String assertName, String assertDesc) {
@@ -233,7 +236,7 @@ public class DriversAndAssetsUi extends Composite implements DriversAndAssetsLis
         assetConfig.getConfiguration().set(ConfigurationService.KURA_SERVICE_DESC, assertDesc);
         DriversAndAssetsRPC.createFactoryConfiguration(pid, ASSET_FACTORY_PID, assetConfig.getConfiguration(),
                 result -> {
-                    this.configurations.setConfiguration(assetConfig.getConfiguration());
+                    this.configurations.setConfiguration(result);
                     this.newAssetModal.hide();
                     this.driverAndAssetsListUi.refresh();
                 }, error -> {
@@ -265,10 +268,12 @@ public class DriversAndAssetsUi extends Composite implements DriversAndAssetsLis
             }
 
             DriversAndAssetsRPC.createNewDriver(factoryPid, pid, name, desc, result -> {
-                this.configurations.createAndRegisterConfiguration(pid, factoryPid, name, desc);
-                this.configurations.setChannelDescriptor(pid, result);
-                this.newDriverModal.hide();
-                this.driverAndAssetsListUi.refresh();
+                DriversAndAssetsRPC.loadCurrentConfiguration(pid, current -> {
+                    this.configurations.setConfiguration(current);
+                    this.configurations.setChannelDescriptor(pid, result);
+                    this.newDriverModal.hide();
+                    this.driverAndAssetsListUi.refresh();
+                }, error -> this.newDriverModal.hide());
             }, error -> {
                 this.newDriverModal.hide();
             });

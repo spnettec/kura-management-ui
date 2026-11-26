@@ -449,6 +449,15 @@ Sidenav START
 		position: relative !important;
 		left: 16.66666667% !important;
 	}
+
+	/* Keep the fixed sidebar offset inside the viewport, including focus and full-page capture. */
+	.main-container:not(.no-sidenav) > .main-content {
+		width: 83.33333333%;
+	}
+
+	.main-container:not(.no-sidenav) > .main-content .content-wrapper > .col-md-10 {
+		width: 100%;
+	}
 	
 	.no-sidenav .sidenav {
 		display: none;

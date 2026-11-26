@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Iterator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -42,6 +43,7 @@ import org.eclipse.kura.web.shared.model.GwtWireComponentDescriptor;
 import org.eclipse.kura.web.shared.model.GwtWireComposerStaticInfo;
 import org.eclipse.kura.web.shared.model.GwtWireConfiguration;
 import org.eclipse.kura.web.shared.model.GwtWireGraphConfiguration;
+import org.eclipse.kura.web.shared.model.GwtWireGraph;
 import org.gwtbootstrap3.client.ui.Alert;
 import org.gwtbootstrap3.client.ui.Anchor;
 import org.gwtbootstrap3.client.ui.Button;
@@ -141,6 +143,7 @@ public class WiresPanelUi extends Composite
 
     private final WireComponentDescriptors descriptors = new WireComponentDescriptors();
     private final Configurations configurations = new Configurations();
+    private Map<String, String> configurationRevisions = new HashMap<>();
 
     public WiresPanelUi() {
         initWidget(uiBinder.createAndBindUi(this));
@@ -173,7 +176,7 @@ public class WiresPanelUi extends Composite
             }
             this.confirmDialog.show(MSGS.wiresSave(),
                     () -> WiresRPC.updateWiresConfiguration(getGwtWireGraphConfiguration(),
-                            getModifiedDriverConfigurations(), result -> clearDirtyState()));
+                            getModifiedDriverConfigurations(), result -> WiresRPC.reloadWireGraphAfterSubmission(this::acceptLoadedGraph)));
             WiresPanelUi.this.wireComposer.fitContent(true);
         });
         this.btnReset.addClickHandler(
@@ -205,16 +208,17 @@ public class WiresPanelUi extends Composite
 
     public void load() {
 
-        WiresRPC.loadWireGraph(result -> {
-            loadStaticInformation(result.getStaticInfo());
-            loadGraph(result.getWireGraphConfiguration());
-            this.dialogs.setDriverPids(this.configurations.getDriverPidNames());
-            this.dialogs.setAssetPidNames(getAssetsNotInComposer());
-            this.configurations.setAllActivePids(result.getWireGraphConfiguration().getAllActivePids());
-            this.blinkEffect.setEnabled(true);
-            clearDirtyState();
-        });
+        WiresRPC.loadWireGraph(this::acceptLoadedGraph);
+    }
 
+    private void acceptLoadedGraph(GwtWireGraph result) {
+        loadStaticInformation(result.getStaticInfo());
+        loadGraph(result.getWireGraphConfiguration());
+        this.dialogs.setDriverPids(this.configurations.getDriverPidNames());
+        this.dialogs.setAssetPidNames(getAssetsNotInComposer());
+        this.configurations.setAllActivePids(result.getWireGraphConfiguration().getAllActivePids());
+        this.blinkEffect.setEnabled(true);
+        clearDirtyState();
     }
 
     private void populateComponentsPanel() {
@@ -275,6 +279,7 @@ public class WiresPanelUi extends Composite
     }
 
     private void loadGraph(GwtWireGraphConfiguration configuration) {
+        this.configurationRevisions = configuration.getConfigurationRevisions();
         this.wireComposer.clear();
         final List<GwtConfigComponent> configurationList = new ArrayList<>();
 
@@ -312,6 +317,7 @@ public class WiresPanelUi extends Composite
 
     private GwtWireGraphConfiguration getGwtWireGraphConfiguration() {
         final GwtWireGraphConfiguration result = new GwtWireGraphConfiguration();
+        result.setConfigurationRevisions(this.configurationRevisions);
 
         final List<GwtWireComponentConfiguration> wireComponentConfigurations = new ArrayList<>();
 

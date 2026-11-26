@@ -23,6 +23,8 @@ import java.util.function.IntConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.google.gwt.core.client.Scheduler;
+
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.AlertDialog;
 import org.eclipse.kura.web.client.ui.RestrictedComponentServiceUi;
@@ -87,6 +89,8 @@ public class SecurityPanelUi extends Composite {
     @UiField
     RestrictedComponentServiceUi keystorePanel;
     @UiField
+    GatewayKeyTabUi gatewayKeyPanel;
+    @UiField
     TabPane httpServicePanel;
     @UiField
     TabPane consolePanel;
@@ -107,6 +111,8 @@ public class SecurityPanelUi extends Composite {
     TabListItem ssl;
     @UiField
     TabListItem keystore;
+    @UiField
+    TabListItem gatewayKey;
     @UiField
     TabListItem httpService;
     @UiField
@@ -155,6 +161,8 @@ public class SecurityPanelUi extends Composite {
 
             this.keystore.setVisible(true);
             this.keystorePanel.setBackend(new KeystoreWrapper());
+            this.gatewayKey.setVisible(true);
+            this.gatewayKeyPanel.enableForAdmin();
 
             this.httpService.setVisible(true);
             this.console.setVisible(true);
@@ -166,6 +174,14 @@ public class SecurityPanelUi extends Composite {
             this.certificateList.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.certificateListPanel)));
             this.ssl.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.sslPanel)));
             this.keystore.addClickHandler(addDirtyCheck(new Tab.RefreshHandler(this.keystorePanel)));
+            // Bootstrap reveals the pane after click handlers return. Initialize
+            // visible-only workflows after that transition, and ignore a stale
+            // callback when another tab has already been selected.
+            this.gatewayKey.addClickHandler(addDirtyCheck(e -> Scheduler.get().scheduleDeferred(() -> {
+                if (this.gatewayKey.isActive()) {
+                    this.gatewayKeyPanel.refresh();
+                }
+            })));
             this.httpService.addClickHandler(
                     addDirtyCheck(e -> this.loadServiceConfig("org.eclipse.kura.http.server.manager.HttpService", //
                             httpServicePanel, //
@@ -228,6 +244,8 @@ public class SecurityPanelUi extends Composite {
             this.certificateListPanel.refresh();
         } else if (this.tamperDetection.isActive()) {
             this.tamperDetectionPanel.refresh();
+        } else if (this.gatewayKey.isActive()) {
+            this.gatewayKeyPanel.refresh();
         }
     }
 
@@ -417,6 +435,12 @@ public class SecurityPanelUi extends Composite {
         }
 
         @Override
+        public void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision,
+                AsyncCallback<Void> callback) {
+            wrapped.deleteFactoryConfigurationIfUnchanged(token, pid, revision, callback);
+        }
+
+        @Override
         public void deleteFactoryConfiguration(GwtXSRFToken token, String pid, AsyncCallback<Void> callback) {
             wrapped.deleteFactoryConfiguration(token, pid, callback);
         }
@@ -451,6 +475,12 @@ public class SecurityPanelUi extends Composite {
         public void updateConfiguration(GwtXSRFToken token, GwtConfigComponent component,
                 AsyncCallback<Void> callback) {
             wrapped.updateConfiguration(token, component, callback);
+        }
+
+        @Override
+        public void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision,
+                AsyncCallback<Void> callback) {
+            wrapped.deleteFactoryConfigurationIfUnchanged(token, pid, revision, callback);
         }
 
         @Override

@@ -15,18 +15,17 @@
 package org.eclipse.kura.web.server;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
+import org.eclipse.kura.KuraException;
+import org.eclipse.kura.configuration.ConfigurationRevisionService;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
@@ -41,7 +40,6 @@ import org.eclipse.kura.locale.LocaleContextHolder;
 import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.server.util.GwtWireAssetConstants;
 import org.eclipse.kura.web.server.util.ServiceLocator;
-import org.eclipse.kura.web.shared.FilterUtil;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.IdHelper;
@@ -78,6 +76,8 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
     private static final ComponentConfiguration WIRE_ASSET_OCD_CONFIG = new ComponentConfigurationImpl(
             "org.eclipse.kura.wire.WireAsset", new WireAssetOCD(), new HashMap<>());
     private static final Filter DRIVER_FILTER = getFilterUnchecked("(objectClass=org.eclipse.kura.driver.Driver)");
+    private static final Filter WIRE_FILTER = getFilterUnchecked("(|(objectClass=org.eclipse.kura.wire.WireComponent)"
+            + "(objectClass=org.eclipse.kura.wire.WireEmitter)(objectClass=org.eclipse.kura.wire.WireReceiver))");
     private static final Filter ADDITIONAL_CONFIGS_FILTER = getFilterUnchecked(
             "(|(objectClass=org.eclipse.kura.driver.Driver)(service.factoryPid=org.eclipse.kura.wire.WireAsset))");
 
@@ -126,31 +126,6 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
         return defaultValue;
     }
 
-    private List<GwtConfigComponent> getAdditionalConfigurations(Set<String> wireComponentsInGraph,
-            Set<String> driverPids) throws GwtKuraException {
-
-        final List<ComponentConfiguration> configurations = ServiceLocator.applyToServiceOptionally(
-                ConfigurationService.class, cs -> cs.getComponentConfigurations(ADDITIONAL_CONFIGS_FILTER));
-
-        final List<GwtConfigComponent> result = new ArrayList<>();
-
-        for (ComponentConfiguration config : configurations) {
-            final String pid = config.getPid();
-            final Object factoryPid = config.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID);
-            final boolean isDriver = driverPids.contains(pid);
-            final boolean isAssetNotInGraph = factoryPid != null && "org.eclipse.kura.wire.WireAsset".equals(factoryPid)
-                    && !wireComponentsInGraph.contains(pid);
-            if (isDriver || isAssetNotInGraph) {
-                final GwtConfigComponent gwtConfig = GwtServerUtil.toGwtConfigComponent(config,
-                        LocaleContextHolder.getLocale().getLanguage());
-                gwtConfig.setIsDriver(isDriver);
-                result.add(gwtConfig);
-            }
-        }
-
-        return result;
-    }
-
     @Override
     public GwtWireGraphConfiguration getWiresConfiguration(final GwtXSRFToken xsrfToken) throws GwtKuraException {
         this.checkXSRFToken(xsrfToken);
@@ -159,64 +134,76 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
     }
 
     private GwtWireGraphConfiguration getWiresConfigurationInternal() throws GwtKuraException {
-        final GwtWireGraphConfiguration result = new GwtWireGraphConfiguration();
-
-        final WireGraphConfiguration wireGraphConfiguration = ServiceLocator
-                .applyToServiceOptionally(WireGraphService.class, WireGraphService::get);
-
-        final Set<String> wireComponentsInGraph = new HashSet<>();
-
-        result.setWireComponentConfigurations(
-                wireGraphConfiguration.getWireComponentConfigurations().stream().map(wireComponentConfig -> {
-                    final ComponentConfiguration config = wireComponentConfig.getConfiguration();
-                    if (config == null) {
-                        return null;
-                    }
-                    final String pid = config.getPid();
-                    final GwtWireComponentConfiguration gwtWireComponentConfig = new GwtWireComponentConfiguration();
-                    GwtConfigComponent gwtConfig = GwtServerUtil.toGwtConfigComponent(config,
-                            LocaleContextHolder.getLocale().getLanguage());
-                    if (gwtConfig == null) {
-                        gwtConfig = new GwtConfigComponent();
-                        gwtConfig.setComponentId(pid);
-                    }
-                    gwtConfig.setIsWireComponent(true);
-                    gwtWireComponentConfig.setConfiguration(gwtConfig);
-                    fillGwtRenderingProperties(gwtWireComponentConfig, wireComponentConfig.getProperties());
-                    wireComponentsInGraph.add(pid);
-                    return gwtWireComponentConfig;
-                }).filter(Objects::nonNull).collect(Collectors.toList()));
-
-        result.setWires(wireGraphConfiguration.getWireConfigurations().stream().map(config -> {
-            final GwtWireConfiguration gwtConfig = new GwtWireConfiguration();
-            gwtConfig.setEmitterPid(config.getEmitterPid());
-            gwtConfig.setEmitterPort(config.getEmitterPort());
-            gwtConfig.setReceiverPid(config.getReceiverPid());
-            gwtConfig.setReceiverPort(config.getReceiverPort());
-            return gwtConfig;
-        }).collect(Collectors.toList()));
-
         final List<String> allActivePids = new ArrayList<>();
         final Set<String> driverPids = new HashSet<>();
-
-        for (final ServiceReference<?> ref : getAllServiceReferences()) {
-            final Object kuraServicePid = ref.getProperty(ConfigurationService.KURA_SERVICE_PID);
-
-            if (!(kuraServicePid instanceof String)) {
-                continue;
-            }
-
-            allActivePids.add((String) kuraServicePid);
-
-            if (DRIVER_FILTER.match(ref)) {
-                driverPids.add((String) kuraServicePid);
+        for (ServiceReference<?> ref : getAllServiceReferences()) {
+            Object pid = ref.getProperty(ConfigurationService.KURA_SERVICE_PID);
+            if (pid instanceof String) {
+                allActivePids.add((String) pid);
+                if (DRIVER_FILTER.match(ref)) { driverPids.add((String) pid); }
             }
         }
-
-        result.setAllActivePids(allActivePids);
-        result.setAdditionalConfigurations(getAdditionalConfigurations(wireComponentsInGraph, driverPids));
-
+        List<ComponentConfiguration> candidates = ServiceLocator.applyToServiceOptionally(ConfigurationService.class,
+                cs -> cs.getComponentConfigurations(ADDITIONAL_CONFIGS_FILTER));
+        Set<String> additionalPids = new HashSet<>();
+        for (ComponentConfiguration candidate : candidates) { additionalPids.add(candidate.getPid()); }
+        WireGraphService.EditingView view = readEditingView(additionalPids);
+        GwtWireGraphConfiguration result = new GwtWireGraphConfiguration();
+        Map<String, String> revisions = new HashMap<>();
+        view.views().forEach((pid, read) -> revisions.put(pid, read.revision()));
+        result.setConfigurationRevisions(revisions);
+        Set<String> inGraph = new HashSet<>();
+        List<GwtWireComponentConfiguration> components = new ArrayList<>();
+        for (WireComponentConfiguration component : view.graph().getWireComponentConfigurations()) {
+            String pid = component.getConfiguration().getPid();
+            GwtConfigComponent config = editableView(view.views().get(pid));
+            if (config == null) { config = new GwtConfigComponent(); config.setComponentId(pid); }
+            config.setIsWireComponent(true);
+            GwtWireComponentConfiguration wireComponent = new GwtWireComponentConfiguration();
+            wireComponent.setConfiguration(config); fillGwtRenderingProperties(wireComponent, component.getProperties());
+            components.add(wireComponent); inGraph.add(pid);
+        }
+        result.setWireComponentConfigurations(components);
+        result.setWires(view.graph().getWireConfigurations().stream().map(wire -> {
+            GwtWireConfiguration config = new GwtWireConfiguration();
+            config.setEmitterPid(wire.getEmitterPid()); config.setEmitterPort(wire.getEmitterPort());
+            config.setReceiverPid(wire.getReceiverPid()); config.setReceiverPort(wire.getReceiverPort());
+            return config;
+        }).collect(Collectors.toList()));
+        List<GwtConfigComponent> additional = new ArrayList<>();
+        for (String pid : additionalPids) {
+            ConfigurationRevisionService.ReadView read = view.views().get(pid);
+            Object factory = read.configuration().getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID);
+            boolean driver = driverPids.contains(pid);
+            if (driver || "org.eclipse.kura.wire.WireAsset".equals(factory) && !inGraph.contains(pid)) {
+                GwtConfigComponent config = editableView(read);
+                if (config != null) { config.setIsDriver(driver); additional.add(config); }
+            }
+        }
+        result.setAdditionalConfigurations(additional); result.setAllActivePids(allActivePids);
         return result;
+    }
+
+    private static GwtConfigComponent editableView(ConfigurationRevisionService.ReadView read) {
+        GwtConfigComponent config = GwtServerUtil.toGwtConfigComponent(read.configuration(),
+                LocaleContextHolder.getLocale().getLanguage());
+        if (config != null) { config.setConfigurationRevision(read.revision()); }
+        return config;
+    }
+
+    private static WireGraphService.EditingView readEditingView(Set<String> additionalPids) throws GwtKuraException {
+        WireGraphService service = ServiceLocator.getInstance().getService(WireGraphService.class);
+        try { return service.getForEditing(additionalPids); }
+        catch (ConfigurationRevisionService.Rejected e) { throw rejected(e); }
+        catch (KuraException e) { throw new GwtKuraException(GwtKuraErrorCode.INTERNAL_ERROR); }
+    }
+
+    private static GwtKuraException rejected(ConfigurationRevisionService.Rejected e) {
+        switch (e.getReason()) {
+        case CONFLICT: case NOT_FOUND: return new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+        case UNSUPPORTED: return new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+        default: return new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
     }
 
     private Map<String, Object> getRenderingProperties(GwtWireComponentConfiguration component) {
@@ -231,90 +218,90 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
         return result;
     }
 
-    /** {@inheritDoc} */
     @Override
-    public void updateWireConfiguration(final GwtXSRFToken xsrfToken, GwtWireGraphConfiguration gwtConfigurations,
-            List<GwtConfigComponent> additionalGwtConfigs) throws GwtKuraException {
+    public void updateWireConfiguration(final GwtXSRFToken xsrfToken, GwtWireGraphConfiguration graph,
+            List<GwtConfigComponent> additional) throws GwtKuraException {
         this.checkXSRFToken(xsrfToken);
-
-        for (final GwtWireComponentConfiguration config : gwtConfigurations.getWireComponentConfigurations()) {
-            if (!GwtServerUtil.isFactoryOfAnyService(config.getConfiguration().getFactoryId(), WireComponent.class,
-                    WireEmitter.class, WireReceiver.class)) {
+        if (graph == null || graph.getWireComponentConfigurations() == null || graph.getWires() == null
+                || additional == null || graph.getConfigurationRevisions().isEmpty()) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+        }
+        for (GwtWireComponentConfiguration component : graph.getWireComponentConfigurations()) {
+            if (component == null || component.getConfiguration() == null || component.getConfiguration().getParameters() == null
+                    || !GwtServerUtil.isFactoryOfAnyService(component.getConfiguration().getFactoryId(),
+                            WireComponent.class, WireEmitter.class, WireReceiver.class)) {
                 throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
             }
         }
-
-        for (final GwtConfigComponent config : additionalGwtConfigs) {
-            if (!GwtServerUtil.isFactoryOfAnyService(config.getFactoryId(), Driver.class)) {
+        for (GwtConfigComponent component : additional) {
+            if (component == null || component.getComponentId() == null || component.getParameters() == null) {
                 throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
             }
         }
-
-        final List<String> receivedConfigurationPids = Stream.concat(gwtConfigurations.getWireComponentConfigurations() //
-                .stream()//
-                .map(config -> config.getConfiguration().getComponentId()),
-                additionalGwtConfigs //
-                        .stream() //
-                        .map(GwtConfigComponent::getComponentId))
-                .collect(Collectors.toList());
-
-        final Iterator<String> receivedConfigurationPidsIterator = receivedConfigurationPids.iterator();
-
-        final Map<String, ComponentConfiguration> originalConfigs;
-
-        if (receivedConfigurationPidsIterator.hasNext()) {
-            final Filter receivedConfigurationPidsFilter = getFilter(
-                    FilterUtil.getPidFilter(receivedConfigurationPidsIterator));
-
-            originalConfigs = ServiceLocator.applyToServiceOptionally(ConfigurationService.class, cs -> cs //
-                    .getComponentConfigurations(receivedConfigurationPidsFilter) //
-                    .stream() //
-                    .collect(Collectors.toMap(ComponentConfiguration::getPid, c -> c)));
-        } else {
-            originalConfigs = Collections.emptyMap();
+        Map<String, String> baselines = graph.getConfigurationRevisions();
+        WireGraphService.EditingView view = readEditingView(baselines.keySet());
+        Set<String> existingDrivers = validateBaselineScope(view);
+        for (GwtConfigComponent component : additional) {
+            if (!existingDrivers.contains(component.getComponentId())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
         }
-
-        final List<WireComponentConfiguration> wireComponentConfigurations = gwtConfigurations
-                .getWireComponentConfigurations() //
-                .stream() //
-                .map(gwtConfig -> {
-
-                    final GwtConfigComponent receivedConfig = gwtConfig.getConfiguration();
-                    final ComponentConfiguration config = GwtServerUtil.fromGwtConfigComponent(receivedConfig,
-                            originalConfigs.get(receivedConfig.getComponentId()));
-
-                    final Map<String, Object> renderingProperties = getRenderingProperties(gwtConfig);
-
-                    return new WireComponentConfiguration(config, renderingProperties);
-                }) //
-                .collect(Collectors.toList());
-
-        final List<MultiportWireConfiguration> wireConfigurations = gwtConfigurations //
-                .getWires() //
-                .stream() //
-                .map(gwtWire -> new MultiportWireConfiguration(gwtWire.getEmitterPid(), gwtWire.getReceiverPid(),
-                        gwtWire.getEmitterPort(), gwtWire.getReceiverPort()))
-                .collect(Collectors.toList());
-
-        final List<ComponentConfiguration> additionalConfigs = additionalGwtConfigs.stream().map(gwtConfig -> {
-            final ComponentConfiguration originalConfig = originalConfigs.get(gwtConfig.getComponentId());
-            if (originalConfig == null) {
-                return null;
+        List<WireComponentConfiguration> components = new ArrayList<>();
+        for (GwtWireComponentConfiguration component : graph.getWireComponentConfigurations()) {
+            GwtConfigComponent received = component.getConfiguration();
+            ConfigurationRevisionService.ReadView original = view.views().get(received.getComponentId());
+            ComponentConfiguration previous = original == null ? null : original.configuration();
+            if (previous != null && !Objects.equals(received.getFactoryId(),
+                    previous.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID))) {
+                // A replacement factory does not inherit another factory's secrets,
+                // read-only values or implicit component name/description.
+                previous = null;
             }
-            return GwtServerUtil.fromGwtConfigComponent(gwtConfig, originalConfig);
-        }).filter(Objects::nonNull).collect(Collectors.toList());
-
-        if (!additionalConfigs.isEmpty()) {
-            ServiceLocator.applyToServiceOptionally(ConfigurationService.class, configurationService -> {
-                configurationService.updateConfigurations(additionalConfigs);
-                return null;
-            });
+            ComponentConfiguration config = previous == null ? GwtServerUtil.fromNewGwtConfigComponent(received)
+                    : GwtServerUtil.fromGwtConfigComponent(received, previous);
+            components.add(new WireComponentConfiguration(config, getRenderingProperties(component)));
         }
+        List<MultiportWireConfiguration> wires = graph.getWires().stream().map(wire ->
+                new MultiportWireConfiguration(wire.getEmitterPid(), wire.getReceiverPid(),
+                        wire.getEmitterPort(), wire.getReceiverPort())).collect(Collectors.toList());
+        List<ComponentConfiguration> additions = new ArrayList<>();
+        for (GwtConfigComponent component : additional) {
+            ConfigurationRevisionService.ReadView original = view.views().get(component.getComponentId());
+            if (original == null) { throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT); }
+            additions.add(GwtServerUtil.fromGwtConfigComponent(component, original.configuration()));
+        }
+        WireGraphService service = ServiceLocator.getInstance().getService(WireGraphService.class);
+        try { service.updateIfUnchanged(new WireGraphConfiguration(components, wires), additions, baselines); }
+        catch (ConfigurationRevisionService.Rejected e) { throw rejected(e); }
+        catch (KuraException | RuntimeException e) {
+            // A dispatched graph plan can already have changed factories or properties.
+            // No legacy fallback, compensating replay or automatic resubmission.
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+        }
+    }
 
-        ServiceLocator.applyToServiceOptionally(WireGraphService.class, wireGraphService -> {
-            wireGraphService.update(new WireGraphConfiguration(wireComponentConfigurations, wireConfigurations));
-            return null;
-        });
+    private static Set<String> validateBaselineScope(WireGraphService.EditingView view) throws GwtKuraException {
+        Set<String> existingWires = new HashSet<>();
+        Set<String> existingDrivers = new HashSet<>();
+        // Classify exact service PIDs, without interpreting client strings as LDAP filters.
+        for (ServiceReference<?> reference : getAllServiceReferences()) {
+            Object pid = reference.getProperty(ConfigurationService.KURA_SERVICE_PID);
+            if (!(pid instanceof String)) { continue; }
+            if (WIRE_FILTER.match(reference)) { existingWires.add((String) pid); }
+            if (DRIVER_FILTER.match(reference)) { existingDrivers.add((String) pid); }
+        }
+        Set<String> graphMembers = new HashSet<>();
+        for (WireComponentConfiguration component : view.graph().getWireComponentConfigurations()) {
+            String pid = component.getConfiguration().getPid(); graphMembers.add(pid);
+            if (!existingWires.contains(pid)) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+        }
+        for (Map.Entry<String, ConfigurationRevisionService.ReadView> entry : view.views().entrySet()) {
+            if (graphMembers.contains(entry.getKey()) || "org.eclipse.kura.wire.graph.WireGraphService".equals(entry.getKey())) { continue; }
+            Object factory = entry.getValue().configuration().getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID);
+            if (!existingDrivers.contains(entry.getKey())
+                    && !("org.eclipse.kura.wire.WireAsset".equals(factory) && existingWires.contains(entry.getKey()))) {
+                throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+            }
+        }
+        return existingDrivers;
     }
 
     private void fillWireComponentDefinitions(List<GwtWireComponentDescriptor> resultDescriptors,
@@ -474,7 +461,8 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
     private static ServiceReference<?>[] getAllServiceReferences() {
         final BundleContext context = FrameworkUtil.getBundle(GwtDriverAndAssetServiceImpl.class).getBundleContext();
         try {
-            return context.getAllServiceReferences(null, null);
+            ServiceReference<?>[] references = context.getAllServiceReferences(null, null);
+            return references == null ? new ServiceReference<?>[0] : references;
         } catch (final Exception e) {
             throw new IllegalStateException(e);
         }

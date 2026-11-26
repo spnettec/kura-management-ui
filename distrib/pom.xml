@@ -75,27 +75,31 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- short git commit -> ${git.commit.id.abbrev} -->
+            <!-- Read the HEAD belonging to this checkout, including linked worktrees. -->
             <plugin>
-                <groupId>io.github.git-commit-id</groupId>
-                <artifactId>git-commit-id-maven-plugin</artifactId>
-                <version>9.0.1</version>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
                 <executions>
                     <execution>
-                        <id>get-the-git-infos</id>
-                        <goals>
-                            <goal>revision</goal>
-                        </goals>
+                        <id>read-package-git-head</id>
                         <phase>initialize</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <exportAntProperties>true</exportAntProperties>
+                            <target>
+                                <exec executable="git" dir="${project.basedir}" newenvironment="true"
+                                      failonerror="true" outputproperty="git.commit.id.abbrev">
+                                    <env key="PATH" value="${env.PATH}"/>
+                                    <arg value="rev-parse"/>
+                                    <arg value="--short=7"/>
+                                    <arg value="--verify"/>
+                                    <arg value="HEAD"/>
+                                </exec>
+                            </target>
+                        </configuration>
                     </execution>
                 </executions>
-                <configuration>
-                    <generateGitPropertiesFile>false</generateGitPropertiesFile>
-                    <skipPoms>false</skipPoms>
-                    <includeOnlyProperties>
-                        <includeOnlyProperty>^git.commit.id.abbrev$</includeOnlyProperty>
-                    </includeOnlyProperties>
-                </configuration>
             </plugin>
             <!-- Stage the web2 JAR from ~/.m2 (Tycho installed it there in the
                  previous reactor step) into a known location so jdeb can pick
@@ -162,9 +166,9 @@
                                     <mapper>
                                         <type>perm</type>
                                         <prefix>${addon.installation.dir}/6s</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
-                                        <filemode>600</filemode>
+                                        <user>root</user>
+                                        <group>root</group>
+                                        <filemode>644</filemode>
                                     </mapper>
                                 </data>
                                 <data>
@@ -173,9 +177,9 @@
                                     <mapper>
                                         <type>perm</type>
                                         <prefix>${addon.installation.dir}/6s</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
-                                        <filemode>600</filemode>
+                                        <user>root</user>
+                                        <group>root</group>
+                                        <filemode>644</filemode>
                                     </mapper>
                                 </data>
                                 <data>
@@ -190,15 +194,26 @@
                                         <filemode>600</filemode>
                                     </mapper>
                                 </data>
-                                <!-- .data scripts for postinst/postrm -->
+                                <!-- Root maintainer code must stay outside daemon-writable .data. -->
                                 <data>
                                     <src>${project.basedir}/src/main/resources/scripts/kura_management_ui_install.sh</src>
                                     <type>file</type>
                                     <mapper>
                                         <type>perm</type>
-                                        <prefix>/opt/eclipse/kura/.data</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
+                                        <prefix>/opt/eclipse/kura/libexec/addons/management-ui</prefix>
+                                        <user>root</user>
+                                        <group>root</group>
+                                        <filemode>755</filemode>
+                                    </mapper>
+                                </data>
+                                <data>
+                                    <src>${project.basedir}/src/main/resources/scripts/sibling_registry.sh</src>
+                                    <type>file</type>
+                                    <mapper>
+                                        <type>perm</type>
+                                        <prefix>/opt/eclipse/kura/libexec/addons/management-ui</prefix>
+                                        <user>root</user>
+                                        <group>root</group>
                                         <filemode>755</filemode>
                                     </mapper>
                                 </data>
@@ -207,9 +222,9 @@
                                     <type>file</type>
                                     <mapper>
                                         <type>perm</type>
-                                        <prefix>/opt/eclipse/kura/.data</prefix>
-                                        <user>kurad</user>
-                                        <group>kurad</group>
+                                        <prefix>/opt/eclipse/kura/libexec/addons/management-ui</prefix>
+                                        <user>root</user>
+                                        <group>root</group>
                                         <filemode>755</filemode>
                                     </mapper>
                                 </data>

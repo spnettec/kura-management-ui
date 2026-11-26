@@ -46,6 +46,7 @@ import org.eclipse.kura.security.tamper.detection.TamperStatus;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.type.TypedValue;
 import org.eclipse.kura.web.server.util.ServiceLocator;
+import org.eclipse.kura.web.server.util.WatchdogStatusRows;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.model.GwtCloudConnectionInfo;
 import org.eclipse.kura.web.shared.model.GwtGroupedNVPair;
@@ -102,8 +103,22 @@ public class GwtStatusServiceImpl extends OsgiRemoteServiceServlet implements Gw
         }
         pairs.addAll(getPositionStatus());
         pairs.addAll(getTamperDetectionStatus());
+        pairs.addAll(getWatchdogStatus());
 
         return new ArrayList<>(pairs);
+    }
+
+    private List<GwtGroupedNVPair> getWatchdogStatus() {
+        try {
+            return WatchdogStatusRows.collect();
+        } catch (NoClassDefFoundError e) {
+            // Watchdog API is optional: older/minimal installations still serve the status page.
+            logger.debug("Watchdog status API is not wired", e);
+            return new ArrayList<>();
+        } catch (Exception e) {
+            logger.warn("Failed to get watchdog status", e);
+            return WatchdogStatusRows.unavailable();
+        }
     }
 
     private List<GwtGroupedNVPair> getDeviceSummary() {

@@ -12,6 +12,7 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.packages;
 
+import org.eclipse.kura.web.client.util.UploadFailedException;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -278,6 +279,7 @@ public class PackagesPanelUi extends Composite {
 
     private void initModalHandlers() {
         this.filePath.getElement().setAttribute("accept", ".dp");
+        initUploadForms();
 
         this.fileSubmit.addClickHandler(
                 event -> PackagesPanelUi.this.gwtXSRFService.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
@@ -292,6 +294,8 @@ public class PackagesPanelUi extends Composite {
                         PackagesPanelUi.this.xsrfTokenFieldFile.setValue(token.getToken());
                         if (!"".equals(PackagesPanelUi.this.filePath.getFilename())) {
                             PackagesPanelUi.this.packagesFormFile.submit();
+                            PackagesPanelUi.this.uploadModal.hide();
+                            EntryClassUi.showWaitModal();
                         } else {
                             PackagesPanelUi.this.packagesGroupFile.setValidationState(ValidationState.ERROR);
                         }
@@ -341,10 +345,14 @@ public class PackagesPanelUi extends Composite {
     }
 
     private void upload() {
-        PackagesPanelUi.this.packagesGroupUrl.setValidationState(ValidationState.NONE);
-        PackagesPanelUi.this.packagesGroupFile.setValidationState(ValidationState.NONE);
+        this.packagesGroupUrl.setValidationState(ValidationState.NONE);
+        this.packagesGroupFile.setValidationState(ValidationState.NONE);
+        this.xsrfTokenFieldFile.setValue("");
+        this.xsrfTokenFieldUrl.setValue("");
         this.uploadModal.show();
+    }
 
+    private void initUploadForms() {
         // ******FILE TAB ****//
         this.fileLabel.setText(MSGS.fileLabel());
         this.fileLabel.addClickHandler(
@@ -354,19 +362,19 @@ public class PackagesPanelUi extends Composite {
 
         this.xsrfTokenFieldFile.setID(XSRF_TOKEN);
         this.xsrfTokenFieldFile.setName(XSRF_TOKEN);
-        this.xsrfTokenFieldFile.setValue("");
 
         this.packagesFormFile.setAction(DP_UPLOAD_URI);
         this.packagesFormFile.setEncoding(FormPanel.ENCODING_MULTIPART);
         this.packagesFormFile.setMethod(FormPanel.METHOD_POST);
         this.packagesFormFile.addSubmitCompleteHandler(event -> {
+            EntryClassUi.hideWaitModal();
             String result = event.getResults();
             if (result == null || result.isEmpty()) {
                 PackagesPanelUi.this.uploadModal.hide();
                 PackagesPanelUi.this.selectionModel.setSelected(PackagesPanelUi.this.selected, false);
                 PackagesPanelUi.this.packagesUninstall.setEnabled(false);
-            } else {
-                logger.log(Level.SEVERE, "Error uploading package!");
+            } else if (!FailureHandler.handleUploadRejected(result)) {
+                FailureHandler.handle(new Exception(MSGS.fileUploadFailure()));
             }
         });
 
@@ -379,7 +387,6 @@ public class PackagesPanelUi extends Composite {
 
         this.xsrfTokenFieldUrl.setID(XSRF_TOKEN);
         this.xsrfTokenFieldUrl.setName(XSRF_TOKEN);
-        this.xsrfTokenFieldUrl.setValue("");
 
         this.packagesFormUrl.setAction(SERVLET_URL + "/url");
         this.packagesFormUrl.setMethod(FormPanel.METHOD_POST);
@@ -389,6 +396,8 @@ public class PackagesPanelUi extends Composite {
                 PackagesPanelUi.this.uploadModal.hide();
                 PackagesPanelUi.this.selectionModel.setSelected(PackagesPanelUi.this.selected, false);
                 PackagesPanelUi.this.packagesUninstall.setEnabled(false);
+            } else if (FailureHandler.handleUploadRejected(result)) {
+                PackagesPanelUi.this.uploadModal.hide();
             } else {
                 String errMsg = result;
                 int startIdx = result.indexOf("<pre>");
@@ -655,7 +664,18 @@ public class PackagesPanelUi extends Composite {
             final FormData formData = FormData.create();
             formData.append(XSRF_TOKEN, token.getToken());
             formData.append(UPLOADED_FILE, file);
-            formData.submit(DP_UPLOAD_URI, c.callback());
+            formData.submit(DP_UPLOAD_URI, c.callback(new AsyncCallback<Void>() {
+                @Override public void onFailure(Throwable failure) {
+                    boolean rejected = failure instanceof UploadFailedException
+                            && FailureHandler.handleUploadRejected(((UploadFailedException) failure).getResponseText());
+                    if (!rejected) {
+                        FailureHandler.handle(failure);
+                    }
+                }
+                @Override public void onSuccess(Void result) {
+                    // Package events refresh the list when installation completes.
+                }
+            }));
         })));
 
     }

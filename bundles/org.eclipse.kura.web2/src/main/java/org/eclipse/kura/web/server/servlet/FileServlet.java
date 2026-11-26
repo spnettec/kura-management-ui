@@ -13,6 +13,7 @@
  *******************************************************************************/
 package org.eclipse.kura.web.server.servlet;
 
+import java.util.concurrent.CompletableFuture;
 import static java.util.Objects.isNull;
 
 import java.io.ByteArrayInputStream;
@@ -33,6 +34,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
@@ -116,6 +118,7 @@ public class FileServlet extends AuditServlet {
     private FileCleaningTracker fileCleaningTracker;
 
     private final BundleContext bundleContext;
+    private final UploadGuard uploadGuard = new UploadGuard();
     private final GwtSupportedFeatures supportedFeatures;
 
     public FileServlet(final GwtSupportedFeatures supportedFeatures) {
@@ -184,27 +187,22 @@ public class FileServlet extends AuditServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         resp.setContentType("text/html");
-
-        String reqPathInfo = req.getPathInfo();
-        if (reqPathInfo == null) {
-            logger.error(REQUEST_PATH_INFO_NOT_FOUND);
+        String path = req.getPathInfo();
+        if (path == null) {
             throw new ServletException(REQUEST_PATH_INFO_NOT_FOUND);
         }
-
-        if (reqPathInfo.startsWith("/deploy")) {
+        if (path.startsWith("/deploy")) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] { KuraPermission.PACKAGES_ADMIN });
-            doPostDeploy(req);
-        } else if (reqPathInfo.equals("/configuration/snapshot")) {
+            doPostDeploy(req, resp);
+        } else if (path.equals("/configuration/snapshot")) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] { KuraPermission.ADMIN });
-            doPostConfigurationSnapshot(req);
-        } else if (reqPathInfo.equals("/asset")) {
+            this.uploadGuard.handle(req, resp, () -> doPostConfigurationSnapshot(req));
+        } else if (path.equals("/asset")) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] { KuraPermission.WIRES_ADMIN });
-            doPostAsset(req, resp);
+            this.uploadGuard.handle(req, resp, () -> doPostAsset(req, resp));
         } else {
-            logger.error("Unknown request path info: {}", reqPathInfo);
-            throw new ServletException("Unknown request path info: " + reqPathInfo);
+            throw new ServletException("Unknown request path info: " + path);
         }
-
     }
 
     private void doGetIcon(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -313,136 +311,111 @@ public class FileServlet extends AuditServlet {
     }
 
     private void doPostAsset(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        UploadRequest upload = new UploadRequest(this.diskFileItemFactory);
-        upload.setHeaderCharset(StandardCharsets.UTF_8);
-        List<String> errors = new ArrayList<>();
+        try (UploadRequest upload = new UploadRequest(this.diskFileItemFactory)) {
+            upload.setHeaderCharset(StandardCharsets.UTF_8);
+            List<String> errors = new ArrayList<>();
 
-        HttpSession session = req.getSession(false);
+            HttpSession session = req.getSession(false);
 
-        try {
-            upload.parse(req);
-        } catch (FileUploadException e) {
-            errors.add(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST);
-            resp.getWriter().write("Error parsing the file upload request.");
-            throw new IOException(e);
-        }
-
-        Map<String, String> formFields = upload.getFormFields();
-        try {
-            // BEGIN XSRF - Servlet dependent code
-            GwtXSRFToken token = new GwtXSRFToken(formFields.get(XSRF_TOKEN));
-            KuraRemoteServiceServlet.checkXSRFToken(req, token);
-            // END XSRF security check
-
-            List<DiskFileItem> fileItems = upload.getFileItems();
-            int fileItemsSize = fileItems.size();
-            if (fileItemsSize != 1) {
-                logger.error(EXPECTED_1_FILE_PATTERN, fileItemsSize);
-                errors.add("Security error: please retry this operation.");
-                throw new ServletException();
+            try {
+                upload.parse(req);
+            } catch (FileUploadException e) {
+                errors.add(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST);
+                resp.getWriter().write("Error parsing the file upload request.");
+                throw new IOException(e);
             }
 
-            DiskFileItem fileItem = fileItems.get(0);
-            byte[] data = fileItem.get();
-            String csvString = new String(data, StandardCharsets.UTF_8);
-            String assetPid = formFields.get("assetPid");
-            String driverPid = formFields.get("driverPid");
-            Boolean nullValueAsEmptyString = Boolean.parseBoolean(formFields.get("doEmptyStringConversion"));
+            Map<String, String> formFields = upload.getFormFields();
+            try {
+                // BEGIN XSRF - Servlet dependent code
+                GwtXSRFToken token = new GwtXSRFToken(formFields.get(XSRF_TOKEN));
+                KuraRemoteServiceServlet.checkXSRFToken(req, token);
+                // END XSRF security check
 
-            List<GwtConfigParameter> parametersFromCsv = AssetConfigValidator.get().validateCsv(csvString, driverPid,
-                    errors, nullValueAsEmptyString);
-
-            final GwtConfigComponent config = new GwtConfigComponent();
-            config.setParameters(parametersFromCsv);
-
-            session.setAttribute("kura.csv.config." + assetPid, config);
-
-        } catch (GwtKuraException e) {
-            logger.error("Error updating device configuration", e);
-            throw new ServletException(e);
-        } catch (ServletException ex) {
-            if (!errors.isEmpty()) {
-                StringBuilder sb = new StringBuilder();
-                errors.forEach(line -> sb.append(line).append("\n"));
-                try {
-                    resp.getWriter().write(sb.toString());
-                } catch (Exception e) {
-                    logger.error("Error while writing output", e);
+                List<DiskFileItem> fileItems = upload.getFileItems();
+                int fileItemsSize = fileItems.size();
+                if (fileItemsSize != 1) {
+                    logger.error(EXPECTED_1_FILE_PATTERN, fileItemsSize);
+                    errors.add("Security error: please retry this operation.");
+                    throw new ServletException();
                 }
-            } else {
-                logger.error("Servlet exception.", ex);
-            }
-            throw ex;
-        } catch (Exception ex2) {
-            logger.warn("Security error: please retry this operation correctly.", ex2);
-            resp.getWriter().write("Security error: please retry this operation.");
-            throw ex2;
-        }
 
+                DiskFileItem fileItem = fileItems.get(0);
+                byte[] data = fileItem.get();
+                String csvString = new String(data, StandardCharsets.UTF_8);
+                String assetPid = formFields.get("assetPid");
+                String driverPid = formFields.get("driverPid");
+                Boolean nullValueAsEmptyString = Boolean.parseBoolean(formFields.get("doEmptyStringConversion"));
+
+                List<GwtConfigParameter> parametersFromCsv = AssetConfigValidator.get().validateCsv(csvString, driverPid,
+                        errors, nullValueAsEmptyString);
+
+                final GwtConfigComponent config = new GwtConfigComponent();
+                config.setParameters(parametersFromCsv);
+
+                session.setAttribute("kura.csv.config." + assetPid, config);
+
+            } catch (GwtKuraException e) {
+                logger.error("Error updating device configuration", e);
+                throw new ServletException(e);
+            } catch (ServletException ex) {
+                if (!errors.isEmpty()) {
+                    StringBuilder sb = new StringBuilder();
+                    errors.forEach(line -> sb.append(line).append("\n"));
+                    try {
+                        resp.getWriter().write(sb.toString());
+                    } catch (Exception e) {
+                        logger.error("Error while writing output", e);
+                    }
+                } else {
+                    logger.error("Servlet exception.", ex);
+                }
+                throw ex;
+            } catch (Exception ex2) {
+                logger.warn("Security error: please retry this operation correctly.", ex2);
+                resp.getWriter().write("Security error: please retry this operation.");
+                throw ex2;
+            }
+
+        }
     }
 
     private void doPostConfigurationSnapshot(HttpServletRequest req) throws ServletException, IOException {
-
-        UploadRequest upload = new UploadRequest(this.diskFileItemFactory);
-
-        try {
-            upload.parse(req);
-        } catch (FileUploadException e) {
-            logger.error(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST);
-            throw new ServletException(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST);
-        }
-
-        // BEGIN XSRF - Servlet dependent code
-        Map<String, String> formFields = upload.getFormFields();
-
-        try {
-            GwtXSRFToken token = new GwtXSRFToken(formFields.get(XSRF_TOKEN));
-            KuraRemoteServiceServlet.checkXSRFToken(req, token);
-        } catch (Exception e) {
-            throw new ServletException("Security error: please retry this operation correctly.", e);
-        }
-        // END XSRF security check
-
-        List<DiskFileItem> fileItems = upload.getFileItems();
-        int fileItemsSize = fileItems.size();
-        if (fileItemsSize != 1) {
-            logger.error(EXPECTED_1_FILE_PATTERN, fileItemsSize);
-            throw new ServletException("Wrong number of file items");
-        }
-
-        DiskFileItem fileItem = fileItems.get(0);
-
-        String fileName = fileItem.getName();
-
-        if (fileName != null) {
-            fileName = fileName.toLowerCase();
-        } else {
-            fileName = "";
-        }
         final List<ComponentConfiguration> configImpls;
-        InputStream data = fileItem.getInputStream();
-        if (fileName.endsWith("xml")) {
-            configImpls = parseXmlSnapshot(data);
-        } else if (fileName.endsWith("json")) {
-            configImpls = parseJsonSnapshot(data);
-        } else {
-            throw new ServletException("Unsupported content type");
+        try (UploadRequest upload = new UploadRequest(this.diskFileItemFactory)) {
+            try {
+                upload.parse(req);
+            } catch (FileUploadException e) {
+                throw new ServletException(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST, e);
+            }
+            try {
+                KuraRemoteServiceServlet.checkXSRFToken(req, new GwtXSRFToken(upload.getFormFields().get(XSRF_TOKEN)));
+            } catch (Exception e) {
+                throw new ServletException("Security error: please retry this operation correctly.", e);
+            }
+            if (upload.getFileItems().size() != 1) {
+                throw new ServletException("Wrong number of file items");
+            }
+            DiskFileItem fileItem = upload.getFileItems().get(0);
+            String fileName = fileItem.getName();
+            fileName = fileName == null ? "" : fileName.toLowerCase(java.util.Locale.ROOT);
+            try (InputStream data = fileItem.getInputStream()) {
+                if (fileName.endsWith("xml")) {
+                    configImpls = parseXmlSnapshot(data);
+                } else if (fileName.endsWith("json")) {
+                    configImpls = parseJsonSnapshot(data);
+                } else {
+                    throw new ServletException("Unsupported content type");
+                }
+            }
         }
-
+        // Close streams/delete upload material before changing Core state. A
+        // cleanup error must not turn a successful configuration write into a
+        // misleading upload failure, and rejected parsing must not leave an FD.
         ServiceLocator locator = ServiceLocator.getInstance();
         try {
-
             ConfigurationService cs = locator.getService(ConfigurationService.class);
-
-            List<ComponentConfiguration> configs = new ArrayList<>();
-            configs.addAll(configImpls);
-
-            cs.updateConfigurations(configs);
-
-            //
-            // Add an additional delay after the configuration update
-            // to give the time to the device to apply the received
-            // configuration
+            cs.updateConfigurations(new ArrayList<>(configImpls));
             SystemService ss = locator.getService(SystemService.class);
             long delay = Long.parseLong(ss.getProperties().getProperty("console.updateConfigDelay", "5000"));
             if (delay > 0) {
@@ -451,19 +424,6 @@ public class FileServlet extends AuditServlet {
         } catch (Exception e) {
             logger.error("Error updating device configuration");
             throw new ServletException("Error updating device configuration");
-        } finally {
-            if (data != null) {
-                try {
-                    data.close();
-                } catch (IOException e) {
-                    logger.warn(CANNOT_CLOSE_INPUT_STREAM, e);
-                }
-            }
-            if (fileItems != null) {
-                for (DiskFileItem fileItem0 : fileItems) {
-                    fileItem0.delete();
-                }
-            }
         }
     }
 
@@ -489,196 +449,94 @@ public class FileServlet extends AuditServlet {
                 DTOUtil.dtosToConfigurationProperties(c.getProperties()))).collect(Collectors.toList());
     }
 
-    private void doPostDeployUpload(HttpServletRequest req, HttpSession session) throws ServletException, IOException {
-        ServiceLocator locator = ServiceLocator.getInstance();
-        DeploymentAgentService deploymentAgentService;
-        try {
-            deploymentAgentService = locator.getService(DeploymentAgentService.class);
-        } catch (GwtKuraException e) {
-            logger.error("Error locating DeploymentAgentService");
-            throw new ServletException("Error locating DeploymentAgentService", e);
-        }
-        if (deploymentAgentService == null) {
-            logger.error("DeploymentAgentService is not registered; install the kura-deployment addon");
-            throw new ServletException("DeploymentAgentService is not available");
-        }
-
-        // Check that we have a file upload request
-        boolean isMultipart = JakartaServletFileUpload.isMultipartContent(req);
-        if (!isMultipart) {
-            logger.error("Not a file upload request");
+    private CompletableFuture<Void> doPostDeployUpload(HttpServletRequest req,
+            DeploymentAgentService deploymentAgentService) throws ServletException, IOException {
+        if (!JakartaServletFileUpload.isMultipartContent(req)) {
             throw new ServletException("Not a file upload request");
         }
-
-        UploadRequest upload = new UploadRequest(this.diskFileItemFactory);
-
-        try {
-            upload.parse(req);
-        } catch (FileUploadException e) {
-            logger.error(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST);
-            throw new ServletException(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST, e);
-        }
-
-        // BEGIN XSRF - Servlet dependent code
-        Map<String, String> formFields = upload.getFormFields();
-
-        try {
-            GwtXSRFToken token = new GwtXSRFToken(formFields.get(XSRF_TOKEN));
-            KuraRemoteServiceServlet.checkXSRFToken(req, token);
-        } catch (Exception e) {
-            throw new ServletException("Security error: please retry this operation correctly.", e);
-        }
-        // END XSRF security check
-
-        List<DiskFileItem> fileItems = null;
-        InputStream is = null;
-        File localFile = null;
-        OutputStream os = null;
-        boolean successful = false;
-
-        try {
-            fileItems = upload.getFileItems();
-
-            int fileItemsSize = fileItems.size();
-            if (fileItemsSize != 1) {
-                logger.error(EXPECTED_1_FILE_PATTERN, fileItemsSize);
-                throw new ServletException("Wrong number of file items");
-            }
-
-            DiskFileItem item = fileItems.get(0);
-            String filename = item.getName();
-            is = item.getInputStream();
-
-            String filePath = System.getProperty(JAVA_IO_TMPDIR) + File.separator + UUID.randomUUID() + ".dp";
-
-            localFile = new File(filePath);
-            if (localFile.exists() && !localFile.delete()) {
-                logger.error("Cannot delete file: {}", filePath);
-                throw new ServletException("Cannot delete file: " + filePath);
-            }
-
+        File packageFile = null;
+        try (UploadRequest upload = new UploadRequest(this.diskFileItemFactory)) {
             try {
-                localFile.createNewFile();
-                localFile.deleteOnExit();
-            } catch (IOException e) {
-                logger.error("Cannot create file: {}", filePath);
-                throw new ServletException("Cannot create file: " + filePath);
+                upload.parse(req);
+            } catch (FileUploadException e) {
+                throw new ServletException(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST, e);
             }
-
             try {
-                os = new FileOutputStream(localFile);
-            } catch (FileNotFoundException e) {
-                logger.error("Cannot find file: {}", filePath);
-                throw new ServletException("Cannot find file: " + filePath);
-            }
-
-            logger.info("Copying uploaded package file to file: {}", filePath);
-
-            try {
-                IOUtils.copy(is, os);
-            } catch (IOException e) {
-                logger.error("Failed to copy deployment package file: {}", filename);
-                throw new ServletException("Failed to copy deployment package file: " + filename);
-            }
-
-            try {
-                os.close();
-            } catch (IOException e) {
-                logger.warn(CANNOT_CLOSE_OUTPUT_STREAM, e);
-            }
-
-            URL url = localFile.toURI().toURL();
-            String sUrl = url.toString();
-
-            logger.info("Installing package...");
-            try {
-                deploymentAgentService.installDeploymentPackageAsync(sUrl);
-                successful = true;
-            } catch (Exception e) {
-                logger.error("Package installation failed");
-                throw new ServletException("Package installation failed", e);
-            }
-
-        } finally {
-            if (os != null) {
-                try {
-                    os.close();
-                } catch (IOException e) {
-                    logger.warn(CANNOT_CLOSE_OUTPUT_STREAM, e);
-                }
-            }
-            if (localFile != null && !successful) {
-                try {
-                    localFile.delete();
-                } catch (Exception e) {
-                    logger.warn("Cannot delete file");
-                }
-            }
-            if (is != null) {
-                try {
-                    is.close();
-                } catch (IOException e) {
-                    logger.warn(CANNOT_CLOSE_INPUT_STREAM, e);
-                }
-            }
-            if (fileItems != null) {
-                for (DiskFileItem fileItem : fileItems) {
-                    fileItem.delete();
-                }
-            }
-        }
-    }
-
-    private void doPostDeploy(HttpServletRequest req) throws ServletException, IOException {
-
-        ServiceLocator locator = ServiceLocator.getInstance();
-        DeploymentAgentService deploymentAgentService;
-        try {
-            deploymentAgentService = locator.getService(DeploymentAgentService.class);
-        } catch (GwtKuraException e) {
-            logger.error("Error locating DeploymentAgentService");
-            throw new ServletException("Error locating DeploymentAgentService", e);
-        }
-        if (deploymentAgentService == null) {
-            logger.error("DeploymentAgentService is not registered; install the kura-deployment addon");
-            throw new ServletException("DeploymentAgentService is not available");
-        }
-
-        HttpSession session = req.getSession(false);
-
-        String reqPathInfo = req.getPathInfo();
-        if (reqPathInfo.endsWith("url")) {
-
-            String packageDownloadUrl = req.getParameter("packageUrl");
-            if (packageDownloadUrl == null) {
-                logger.error("Deployment package URL parameter missing");
-                throw new ServletException("Deployment package URL parameter missing");
-            }
-
-            // BEGIN XSRF - Servlet dependent code
-            String tokenId = req.getParameter(XSRF_TOKEN);
-
-            try {
-                GwtXSRFToken token = new GwtXSRFToken(tokenId);
-                KuraRemoteServiceServlet.checkXSRFToken(req, token);
+                KuraRemoteServiceServlet.checkXSRFToken(req, new GwtXSRFToken(upload.getFormFields().get(XSRF_TOKEN)));
             } catch (Exception e) {
                 throw new ServletException("Security error: please retry this operation correctly.", e);
             }
-            // END XSRF security check
-
-            try {
-                logger.info("Installing package...");
-                deploymentAgentService.installDeploymentPackageAsync(packageDownloadUrl);
-            } catch (Exception e) {
-                logger.error("Failed to install package at URL {}", packageDownloadUrl);
-                throw new ServletException("Error installing deployment package", e);
+            if (upload.getFileItems().size() != 1) {
+                throw new ServletException("Wrong number of file items");
             }
+            packageFile = new File(System.getProperty(JAVA_IO_TMPDIR), UUID.randomUUID() + ".dp");
+            try {
+                upload.getFileItems().get(0).write(packageFile.toPath());
+            } catch (Exception e) {
+                deleteUploadedPackage(packageFile);
+                throw new ServletException("Failed to store deployment package file", e);
+            }
+        } catch (ServletException | IOException | RuntimeException e) {
+            if (packageFile != null) {
+                deleteUploadedPackage(packageFile);
+            }
+            throw e;
+        }
+        final File stagedPackage = packageFile;
+        try {
+            return installPackage(deploymentAgentService, stagedPackage.toURI().toString())
+                    .whenComplete((result, failure) -> deleteUploadedPackage(stagedPackage));
+        } catch (ServletException | RuntimeException e) {
+            deleteUploadedPackage(packageFile);
+            throw e;
+        }
+    }
 
-        } else if (reqPathInfo.endsWith("upload")) {
-            doPostDeployUpload(req, session);
+    private void doPostDeploy(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        DeploymentAgentService deploymentAgentService;
+        try {
+            deploymentAgentService = ServiceLocator.getInstance().getService(DeploymentAgentService.class);
+        } catch (GwtKuraException e) {
+            throw new ServletException("Error locating DeploymentAgentService", e);
+        }
+        if (deploymentAgentService == null) {
+            throw new ServletException("DeploymentAgentService is not available; install the kura-deployment addon");
+        }
+        String path = req.getPathInfo();
+        if (path.endsWith("url")) {
+            String url = req.getParameter("packageUrl");
+            if (url == null) {
+                throw new ServletException("Deployment package URL parameter missing");
+            }
+            try {
+                KuraRemoteServiceServlet.checkXSRFToken(req, new GwtXSRFToken(req.getParameter(XSRF_TOKEN)));
+            } catch (Exception e) {
+                throw new ServletException("Security error: please retry this operation correctly.", e);
+            }
+            this.uploadGuard.handleAsync(req, resp, () -> installPackage(deploymentAgentService, url));
+        } else if (path.endsWith("upload")) {
+            this.uploadGuard.handleAsync(req, resp, () -> doPostDeployUpload(req, deploymentAgentService));
         } else {
-            logger.error("Unsupported package deployment request");
             throw new ServletException("Unsupported package deployment request");
+        }
+    }
+
+    private CompletableFuture<Void> installPackage(DeploymentAgentService service, String url) throws ServletException {
+        PackageInstallationTracker tracker = new PackageInstallationTracker(url, this.bundleContext);
+        try {
+            service.installDeploymentPackageAsync(url);
+        } catch (Exception e) {
+            tracker.complete();
+            throw new ServletException("Error installing deployment package", e);
+        }
+        return tracker.getCompletionFuture();
+    }
+
+    private static void deleteUploadedPackage(File file) {
+        try {
+            Files.deleteIfExists(file.toPath());
+        } catch (IOException e) {
+            logger.warn("Cannot delete uploaded deployment package", e);
         }
     }
 
@@ -707,15 +565,26 @@ public class FileServlet extends AuditServlet {
     static long getFileUploadSizeMax() {
         ServiceLocator locator = ServiceLocator.getInstance();
 
-        long sizeMax = -1;
+        long sizeMax = 25L * 1024 * 1024;
+        String propertyName = "file.transfer.size.max";
         try {
             SystemService systemService = locator.getService(SystemService.class);
-            sizeMax = Long.parseLong(systemService.getProperties().getProperty("file.upload.size.max", "-1"));
+            Properties properties = systemService == null ? null : systemService.getProperties();
+            if (properties == null) {
+                return sizeMax;
+            }
+            if (properties.getProperty("file.upload.size.max") != null) {
+                propertyName = "file.upload.size.max";
+                logger.warn("{} is deprecated; use file.transfer.size.max instead", propertyName);
+            }
+            sizeMax = Long.parseLong(properties.getProperty(propertyName, Long.toString(sizeMax)).trim());
         } catch (GwtKuraException e) {
             logger.error(SYSTEM_SERVICE_ERROR_MESSAGE, e);
+        } catch (NumberFormatException e) {
+            logger.warn("Invalid {}; using default upload limit of {} bytes", propertyName, sizeMax);
         }
 
-        return sizeMax;
+        return sizeMax < 0 ? -1 : sizeMax;
     }
 
     private static int getFileUploadInMemorySizeThreshold() {
@@ -765,69 +634,56 @@ public class FileServlet extends AuditServlet {
     }
 }
 
-class UploadRequest extends JakartaServletFileUpload<DiskFileItem, DiskFileItemFactory> {
+class UploadRequest extends JakartaServletFileUpload<DiskFileItem, DiskFileItemFactory> implements AutoCloseable {
+    private final Map<String, String> formFields = new HashMap<>();
+    private final List<DiskFileItem> fileItems = new ArrayList<>();
+    private List<DiskFileItem> parsedItems = new ArrayList<>();
 
-    private static Logger logger = LoggerFactory.getLogger(UploadRequest.class);
-
-    Map<String, String> formFields;
-    List<DiskFileItem> fileItems;
-
-    public UploadRequest(DiskFileItemFactory diskFileItemFactory) {
-        super(diskFileItemFactory);
+    UploadRequest(DiskFileItemFactory factory) {
+        super(factory);
         setMaxSize(FileServlet.getFileUploadSizeMax());
-        // contrary to what the name says, this method does not set the number of
-        // allowed files but the number of parts
-        // (files and fields)
         setMaxFileCount(20L);
-        this.formFields = new HashMap<>();
-        this.fileItems = new ArrayList<>();
     }
 
-    public void parse(HttpServletRequest req) throws FileUploadException, UnsupportedEncodingException {
-
-        logger.debug("upload.getMaxFileSize(): {}", getMaxFileSize());
-        logger.debug("upload.getMaxSize(): {}", getMaxSize());
-
-        // Parse the request
-        List<DiskFileItem> items = null;
-        items = parseRequest(req);
-
-        // Process the uploaded items
-        Iterator<DiskFileItem> iter = items.iterator();
-        while (iter.hasNext()) {
-            DiskFileItem item = iter.next();
-
-            if (item.isFormField()) {
-                try {
-                    String name = item.getFieldName();
-                    String value = item.getString(StandardCharsets.UTF_8);
-
-                    logger.debug("Form field item name: {}, value: {}", name, value);
-
-                    this.formFields.put(name, value);
-                } catch (Exception e) {
-
+    void parse(HttpServletRequest req) throws FileUploadException, UploadSizeLimitExceededException {
+        try {
+            this.parsedItems = parseRequest(req);
+        } catch (org.apache.commons.fileupload2.core.FileUploadFileCountLimitException e) {
+            throw e;
+        } catch (org.apache.commons.fileupload2.core.FileUploadSizeException e) {
+            throw new UploadSizeLimitExceededException(e.getPermitted(), e);
+        }
+        try {
+            for (DiskFileItem item : this.parsedItems) {
+                if (item.isFormField()) {
+                    try {
+                        this.formFields.put(item.getFieldName(), item.getString(StandardCharsets.UTF_8));
+                    } finally {
+                        item.delete();
+                    }
+                } else {
+                    this.fileItems.add(item);
                 }
-            } else {
-                String fieldName = item.getFieldName();
-                String fileName = item.getName();
-                String contentType = item.getContentType();
-                boolean isInMemory = item.isInMemory();
-                long sizeInBytes = item.getSize();
-
-                logger.debug("File upload item name: {}, fileName: {}, contentType: {}, isInMemory: {}, size: {}",
-                        fieldName, fileName, contentType, isInMemory, sizeInBytes);
-
-                this.fileItems.add(item);
             }
+        } catch (IOException | RuntimeException e) {
+            try { close(); } catch (IOException cleanup) { e.addSuppressed(cleanup); }
+            throw new FileUploadException("Cannot read multipart upload fields", e);
         }
     }
 
-    public Map<String, String> getFormFields() {
-        return this.formFields;
-    }
+    Map<String, String> getFormFields() { return this.formFields; }
+    List<DiskFileItem> getFileItems() { return this.fileItems; }
 
-    public List<DiskFileItem> getFileItems() {
-        return this.fileItems;
+    @Override public void close() throws IOException {
+        IOException failure = null;
+        for (DiskFileItem item : this.parsedItems) {
+            try { item.delete(); }
+            catch (IOException e) {
+                if (failure == null) { failure = e; } else { failure.addSuppressed(e); }
+            }
+        }
+        this.parsedItems.clear();
+        this.fileItems.clear();
+        if (failure != null) { throw failure; }
     }
 }

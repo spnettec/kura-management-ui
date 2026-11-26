@@ -22,6 +22,10 @@ public class GwtFirewallNatEntry extends KuraBaseModel implements Serializable {
 
     private static final Logger logger = Logger.getLogger(GwtFirewallNatEntry.class.getSimpleName());
     private static final long serialVersionUID = 6603318099742645871L;
+    // Provenance reference within one server edit, outside the legacy properties equality.
+    private String agentRuleKey;
+    public String getAgentRuleKey() { return this.agentRuleKey; }
+    public void setAgentRuleKey(String value) { this.agentRuleKey = value; }
 
     public String getInInterface() {
         return get("inInterface");

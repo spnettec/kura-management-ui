@@ -12,6 +12,9 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.firewall;
 
+import org.eclipse.kura.web.shared.model.GwtFirewallEdit;
+import org.eclipse.kura.web.shared.model.GwtFirewallChange;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -165,6 +168,16 @@ public class OpenPortsTabUi extends Composite implements Tab, ButtonBar.Listener
     @UiField
     CellTable<GwtFirewallOpenPortEntry> openPortsGrid = new CellTable<>();
 
+    private FirewallDraft firewallDraft;
+    public void setTransactions(FirewallTransactions transactions) {
+        this.firewallDraft = transactions.draft();
+        this.firewallDraft.observe(() -> {
+            this.buttonBar.setTransactionMode(this.firewallDraft.usesTransactions());
+            this.buttonBar.setWriteAllowed(this.firewallDraft.canWrite());
+        });
+        this.buttonBar.setWriteAllowed(false);
+    }
+
     public OpenPortsTabUi() {
         initWidget(uiBinder.createAndBindUi(this));
         this.selectionModel.addSelectionChangeHandler(event -> OpenPortsTabUi.this.buttonBar
@@ -189,8 +202,20 @@ public class OpenPortsTabUi extends Composite implements Tab, ButtonBar.Listener
     //
     // Public methods
     //
-    @Override
-    public void refresh() {
+    @Override public void refresh() {
+        if (this.firewallDraft == null) { refreshLegacy(); return; }
+        EntryClassUi.showWaitModal();
+        this.firewallDraft.read(new AsyncCallback<GwtFirewallEdit>() {
+            @Override public void onFailure(Throwable failure) { EntryClassUi.hideWaitModal(); FailureHandler.handle(failure); }
+            @Override public void onSuccess(GwtFirewallEdit value) {
+                if (value == null) { refreshLegacy(); return; }
+                clear();
+                openPortsDataProvider.getList().addAll(value.getOpen4());
+                setDirty(false); refreshTable(); setVisibility(); EntryClassUi.hideWaitModal();
+            }
+        });
+    }
+    private void refreshLegacy() {
         EntryClassUi.showWaitModal();
         clear();
         this.notification.setVisible(false);
@@ -372,6 +397,12 @@ public class OpenPortsTabUi extends Composite implements Tab, ButtonBar.Listener
 
     @Override
     public void onApply() {
+        if (this.firewallDraft != null && this.firewallDraft.usesTransactions()) {
+            GwtFirewallChange change = new GwtFirewallChange();
+            change.setCategory("open4"); change.setOpen(new ArrayList<>(this.openPortsDataProvider.getList()));
+            this.firewallDraft.prepare(change, () -> { setDirty(false); this.buttonBar.setApplyResetButtonsDirty(false); });
+            return;
+        }
         List<GwtFirewallOpenPortEntry> intermediateList = OpenPortsTabUi.this.openPortsDataProvider.getList();
         final List<GwtFirewallOpenPortEntry> updatedOpenPortConf = new ArrayList<>();
         for (GwtFirewallOpenPortEntry entry : intermediateList) {
@@ -447,6 +478,7 @@ public class OpenPortsTabUi extends Composite implements Tab, ButtonBar.Listener
         replaceModalHideHandler(evt -> {
             if (OpenPortsTabUi.this.editOpenPortEntry != null) {
                 GwtFirewallOpenPortEntry oldEntry = OpenPortsTabUi.this.selectionModel.getSelectedObject();
+                OpenPortsTabUi.this.editOpenPortEntry.setAgentRuleKey(oldEntry.getAgentRuleKey());
                 OpenPortsTabUi.this.openPortsDataProvider.getList().remove(oldEntry);
                 refreshTable();
                 if (!duplicateEntry(OpenPortsTabUi.this.editOpenPortEntry)) {
@@ -672,7 +704,7 @@ public class OpenPortsTabUi extends Composite implements Tab, ButtonBar.Listener
             @Override
             public List<EditorError> validate(Editor<String> editor, String value) {
                 List<EditorError> result = new ArrayList<>();
-                if (!OpenPortsTabUi.this.unpermittedI.getText().trim().matches(FieldType.NIC_NAME.getRegex())
+                if (!(OpenPortsTabUi.this.unpermittedI.getText().trim().matches(FieldType.NIC_NAME.getRegex()) || (OpenPortsTabUi.this.firewallDraft != null && OpenPortsTabUi.this.firewallDraft.usesTransactions() && OpenPortsTabUi.this.unpermittedI.getText().trim().matches("[A-Za-z0-9_.:-]+\\+?|\\+")))
                         && OpenPortsTabUi.this.unpermittedI.getText().trim().length() > 0
                         || OpenPortsTabUi.this.unpermittedI.getText().trim()
                                 .length() > FirewallPanelUtils.INTERFACE_NAME_MAX_LENGTH) {
@@ -695,7 +727,7 @@ public class OpenPortsTabUi extends Composite implements Tab, ButtonBar.Listener
             @Override
             public List<EditorError> validate(Editor<String> editor, String value) {
                 List<EditorError> result = new ArrayList<>();
-                if (!OpenPortsTabUi.this.permittedI.getText().trim().matches(FieldType.NIC_NAME.getRegex())
+                if (!(OpenPortsTabUi.this.permittedI.getText().trim().matches(FieldType.NIC_NAME.getRegex()) || (OpenPortsTabUi.this.firewallDraft != null && OpenPortsTabUi.this.firewallDraft.usesTransactions() && OpenPortsTabUi.this.permittedI.getText().trim().matches("[A-Za-z0-9_.:-]+\\+?|\\+")))
                         && OpenPortsTabUi.this.permittedI.getText().trim().length() > 0
                         || OpenPortsTabUi.this.permittedI.getText().trim()
                                 .length() > FirewallPanelUtils.INTERFACE_NAME_MAX_LENGTH) {

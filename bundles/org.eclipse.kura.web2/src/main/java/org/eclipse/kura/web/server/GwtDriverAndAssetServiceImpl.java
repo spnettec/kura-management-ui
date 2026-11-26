@@ -495,4 +495,68 @@ public class GwtDriverAndAssetServiceImpl extends OsgiRemoteServiceServlet imple
 
         return GwtServerUtil.getChannelDescriptor(driverPid);
     }
+    @Override
+    public void deleteDriverOrAssetConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException {
+        checkXSRFToken(token);
+        requireIsDriverOrAsset(pid);
+        GwtComponentServiceInternal.deleteFactoryConfigurationIfUnchanged(pid, revision);
+    }
+
+    @Override
+    public void createDriverOrAssetConfigurationRecorded(GwtXSRFToken token, String operationId, String factoryPid,
+            String pid, String name, String description) throws GwtKuraException {
+        checkXSRFToken(token);
+        requireIsDriverOrAssetFactory(factoryPid);
+        Map<String,Object> properties=new HashMap<>();
+        properties.put(ConfigurationService.KURA_SERVICE_NAME,name);
+        properties.put(ConfigurationService.KURA_SERVICE_DESC,description);
+        GwtComponentServiceInternal.createFactoryComponentRecorded(
+                org.eclipse.kura.web.server.util.DriverAssetOperationIds.coreId(operationId),factoryPid,pid,properties);
+    }
+
+    @Override
+    public void createDriverOrAssetConfigurationRecorded(GwtXSRFToken token, String operationId, String factoryPid,
+            String pid, GwtConfigComponent config) throws GwtKuraException {
+        checkXSRFToken(token);
+        requireIsDriverOrAssetFactory(factoryPid);
+        GwtComponentServiceInternal.createFactoryComponentRecorded(
+                org.eclipse.kura.web.server.util.DriverAssetOperationIds.coreId(operationId),factoryPid,pid,config);
+    }
+
+    @Override
+    public void deleteDriverOrAssetConfigurationRecorded(GwtXSRFToken token, String operationId, String pid,
+            String revision) throws GwtKuraException {
+        checkXSRFToken(token);
+        requireIsDriverOrAsset(pid);
+        GwtComponentServiceInternal.deleteFactoryConfigurationRecorded(
+                org.eclipse.kura.web.server.util.DriverAssetOperationIds.coreId(operationId),pid,revision);
+    }
+
+    @Override
+    public org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt getDriverAssetOperationReceipt(
+            GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);
+        return org.eclipse.kura.web.server.util.DriverAssetOperationIds.clientReceipt(operationId,
+                org.eclipse.kura.web.server.util.GwtConfigurationOperations.read(
+                        org.eclipse.kura.web.server.util.DriverAssetOperationIds.coreId(operationId)));
+    }
+
+    @Override
+    public org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt inspectDriverAssetOperation(
+            GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);
+        return org.eclipse.kura.web.server.util.DriverAssetOperationIds.clientReceipt(operationId,
+                org.eclipse.kura.web.server.util.GwtConfigurationOperations.inspect(
+                        org.eclipse.kura.web.server.util.DriverAssetOperationIds.coreId(operationId)));
+    }
+
+    @Override
+    public org.eclipse.kura.web.shared.model.GwtConfigurationOperationReceipt cancelUnreservedDriverAssetOperation(
+            GwtXSRFToken token,String operationId) throws GwtKuraException {
+        checkXSRFToken(token);
+        return org.eclipse.kura.web.server.util.DriverAssetOperationIds.clientReceipt(operationId,
+                org.eclipse.kura.web.server.util.GwtConfigurationOperations.cancel(
+                        org.eclipse.kura.web.server.util.DriverAssetOperationIds.coreId(operationId)));
+    }
 }

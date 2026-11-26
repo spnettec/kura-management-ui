@@ -36,4 +36,8 @@ public interface GwtKeystoreService extends GwtRestrictedComponentService {
 
     @Audit(componentName = "UI KeystoreService", description = "Remove configuration")
     public void deleteFactoryConfiguration(GwtXSRFToken token, String pid) throws GwtKuraException;
+
+    @Audit(componentName = "UI Security", description = "Delete unchanged factory configuration")
+    void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException;
 }

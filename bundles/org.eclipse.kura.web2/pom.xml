@@ -26,6 +26,12 @@
     <version>3.0.0-SNAPSHOT</version>
     <packaging>bundle</packaging>
     <dependencies>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.bouncycastle</groupId><artifactId>bcpkix-jdk18on</artifactId><scope>provided</scope></dependency>
+        <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><scope>provided</scope></dependency>
+        <dependency><groupId>org.bouncycastle</groupId><artifactId>bcutil-jdk18on</artifactId><scope>provided</scope></dependency>
+
         <!-- GWT compiler support; these are not embedded in the runtime bundle. -->
         <dependency>
             <groupId>com.google.jsinterop</groupId>
@@ -429,6 +435,20 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <id>discard-obsolete-generated-web-assets</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <!-- Compiler hashes change between revisions. Neither directory is runtime state. -->
+                                <delete dir="${project.build.directory}/gwt-webapp"/>
+                                <delete dir="${project.build.outputDirectory}/www"/>
+                            </target>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>prepare-handwritten-manifest</id>
                         <phase>generate-resources</phase>

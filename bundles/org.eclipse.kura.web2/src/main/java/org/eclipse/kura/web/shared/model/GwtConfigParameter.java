@@ -54,6 +54,7 @@ public class GwtConfigParameter implements IsSerializable {
     private boolean required;
     private String defaultValue;
     private int cardinality;
+    private Boolean multiValued;
     private Map<String, String> options;
     private String min;
     private String max;
@@ -72,6 +73,7 @@ public class GwtConfigParameter implements IsSerializable {
         this.required = reference.isRequired();
         this.defaultValue = reference.getDefault();
         this.cardinality = reference.getCardinality();
+        this.multiValued = reference.multiValued;
         this.options = reference.getOptions();
         this.min = reference.getMin();
         this.max = reference.getMax();
@@ -142,6 +144,13 @@ public class GwtConfigParameter implements IsSerializable {
     public void setCardinality(int cardinality) {
         this.cardinality = cardinality;
     }
+
+    public boolean isMultiValued() {
+        return this.cardinality != 0 && (this.multiValued != null ? this.multiValued
+                : this.cardinality != 1 && this.cardinality != -1);
+    }
+
+    public void setMultiValued(boolean value) { this.multiValued = value; }
 
     public Map<String, String> getOptions() {
         return this.options;

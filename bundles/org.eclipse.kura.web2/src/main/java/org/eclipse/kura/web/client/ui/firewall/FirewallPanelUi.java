@@ -40,6 +40,10 @@ public class FirewallPanelUi extends Composite {
 
     private final GwtNetworkServiceAsync gwtNetworkService = GWT.create(GwtNetworkService.class);
 
+    @UiField FirewallTransactions transactions;
+    @UiField FirewallPoliciesTabUi policiesPanel;
+    @UiField TabListItem policies;
+    private final Tab.RefreshHandler policiesHandler;
     @UiField
     OpenPortsTabUi openPortsPanel;
     @UiField
@@ -89,6 +93,14 @@ public class FirewallPanelUi extends Composite {
 
         initWidget(uiBinder.createAndBindUi(this));
 
+        this.openPortsPanel.setTransactions(this.transactions); this.openPortsIPv6Panel.setTransactions(this.transactions);
+        this.portForwardingPanel.setTransactions(this.transactions); this.portForwardingIPv6Panel.setTransactions(this.transactions);
+        this.ipForwardingPanel.setTransactions(this.transactions); this.ipForwardingIPv6Panel.setTransactions(this.transactions);
+        this.policiesPanel.setTransactions(this.transactions); this.policies.setText(MSGS.firewallPolicies());
+        this.policies.setVisible(false); this.transactions.observe(() -> this.policies.setVisible(this.transactions.isAgent()));
+        this.policiesHandler = new Tab.RefreshHandler(this.policiesPanel);
+        this.policies.addClickHandler(event -> handleEvent(event, this.policiesHandler));
+
         this.firewallIntro.add(new Span("<p>" + MSGS.firewallIntro() + "</p>"));
 
         this.openPorts.setText(MSGS.firewallOpenPorts());
@@ -129,6 +141,7 @@ public class FirewallPanelUi extends Composite {
         this.portForwardingIPv6.setVisible(true);
         this.ipForwardingIPv6.setVisible(true);
 
+        this.policiesPanel.clear();
         this.openPorts.showTab();
     }
 
@@ -137,10 +150,11 @@ public class FirewallPanelUi extends Composite {
                 || this.ipForwardingPanel.isDirty();
         boolean ipv6PanelsDirty = this.openPortsIPv6Panel.isDirty() || this.portForwardingIPv6Panel.isDirty()
                 || this.ipForwardingIPv6Panel.isDirty();
-        return ipv4PanelsDirty || ipv6PanelsDirty;
+        return ipv4PanelsDirty || ipv6PanelsDirty || this.policiesPanel.isDirty();
     }
 
     public void setDirty(boolean b) {
+        this.policiesPanel.setDirty(b);
         this.openPortsPanel.setDirty(b);
         this.portForwardingPanel.setDirty(b);
         this.ipForwardingPanel.setDirty(b);
@@ -180,6 +194,7 @@ public class FirewallPanelUi extends Composite {
 
     // This is not very clean...
     private Tab getTab(TabListItem item) {
+        if (item.getDataTarget().equals("#policiesPanel")) { return this.policiesPanel; }
         if (item.getDataTarget().equals("#openPortsPanel")) {
             return this.openPortsPanel;
         } else if (item.getDataTarget().equals("#portForwardingPanel")) {

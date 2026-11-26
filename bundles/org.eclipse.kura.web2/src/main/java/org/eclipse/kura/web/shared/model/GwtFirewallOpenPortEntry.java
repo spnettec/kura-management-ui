@@ -20,6 +20,9 @@ public class GwtFirewallOpenPortEntry extends KuraBaseModel implements Serializa
      *
      */
     private static final long serialVersionUID = 1153451329284913943L;
+    private String agentRuleKey;
+    public String getAgentRuleKey() { return this.agentRuleKey; }
+    public void setAgentRuleKey(String value) { this.agentRuleKey = value; }
 
     public GwtFirewallOpenPortEntry() {
     }

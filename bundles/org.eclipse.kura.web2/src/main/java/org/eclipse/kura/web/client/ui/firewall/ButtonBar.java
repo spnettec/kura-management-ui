@@ -32,6 +32,10 @@ public class ButtonBar extends Composite {
     private static final Messages MSGS = GWT.create(Messages.class);
 
     private Listener listener;
+    private boolean writeAllowed = true;
+    private boolean transactionMode;
+    private boolean applyDirty;
+    private boolean selectionDirty;
 
     @UiField
     Button apply;
@@ -89,13 +93,20 @@ public class ButtonBar extends Composite {
     }
 
     public void setApplyResetButtonsDirty(boolean dirty) {
-        this.apply.setEnabled(dirty);
-        this.reset.setEnabled(dirty);
+        this.applyDirty = dirty; updateButtons();
     }
 
     public void setEditDeleteButtonsDirty(boolean dirty) {
-        this.edit.setEnabled(dirty);
-        this.delete.setEnabled(dirty);
+        this.selectionDirty = dirty; updateButtons();
+    }
+    public void setWriteAllowed(boolean value) { this.writeAllowed = value; updateButtons(); }
+    public void setTransactionMode(boolean value) { this.transactionMode = value; updateButtons(); }
+    private void updateButtons() {
+        this.apply.setEnabled(this.applyDirty && this.writeAllowed);
+        this.reset.setEnabled(this.applyDirty || this.transactionMode);
+        this.create.setEnabled(this.writeAllowed);
+        this.edit.setEnabled(this.selectionDirty && this.writeAllowed);
+        this.delete.setEnabled(this.selectionDirty && this.writeAllowed);
     }
 
     public interface Listener {

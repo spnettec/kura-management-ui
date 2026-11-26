@@ -12,6 +12,9 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.firewall;
 
+import org.eclipse.kura.web.shared.model.GwtFirewallEdit;
+import org.eclipse.kura.web.shared.model.GwtFirewallChange;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -185,6 +188,16 @@ public class PortForwardingTabUi extends Composite implements Tab, ButtonBar.Lis
 
     private HandlerRegistration modalHideHandlerRegistration;
 
+    private FirewallDraft firewallDraft;
+    public void setTransactions(FirewallTransactions transactions) {
+        this.firewallDraft = transactions.draft();
+        this.firewallDraft.observe(() -> {
+            this.buttonBar.setTransactionMode(this.firewallDraft.usesTransactions());
+            this.buttonBar.setWriteAllowed(this.firewallDraft.canWrite());
+        });
+        this.buttonBar.setWriteAllowed(false);
+    }
+
     public PortForwardingTabUi() {
         initWidget(uiBinder.createAndBindUi(this));
         this.selectionModel.addSelectionChangeHandler(event -> PortForwardingTabUi.this.buttonBar
@@ -211,8 +224,20 @@ public class PortForwardingTabUi extends Composite implements Tab, ButtonBar.Lis
     //
     // Public methods
     //
-    @Override
-    public void refresh() {
+    @Override public void refresh() {
+        if (this.firewallDraft == null) { refreshLegacy(); return; }
+        EntryClassUi.showWaitModal();
+        this.firewallDraft.read(new AsyncCallback<GwtFirewallEdit>() {
+            @Override public void onFailure(Throwable failure) { EntryClassUi.hideWaitModal(); FailureHandler.handle(failure); }
+            @Override public void onSuccess(GwtFirewallEdit value) {
+                if (value == null) { refreshLegacy(); return; }
+                clear();
+                portForwardDataProvider.getList().addAll(value.getForward4());
+                setDirty(false); refreshTable(); setVisibility(); EntryClassUi.hideWaitModal();
+            }
+        });
+    }
+    private void refreshLegacy() {
         EntryClassUi.showWaitModal();
         clear();
         this.notification.setVisible(false);
@@ -435,6 +460,12 @@ public class PortForwardingTabUi extends Composite implements Tab, ButtonBar.Lis
 
     @Override
     public void onApply() {
+        if (this.firewallDraft != null && this.firewallDraft.usesTransactions()) {
+            GwtFirewallChange change = new GwtFirewallChange();
+            change.setCategory("forward4"); change.setForward(new ArrayList<>(this.portForwardDataProvider.getList()));
+            this.firewallDraft.prepare(change, () -> { setDirty(false); this.buttonBar.setApplyResetButtonsDirty(false); });
+            return;
+        }
         List<GwtFirewallPortForwardEntry> intermediateList = PortForwardingTabUi.this.portForwardDataProvider.getList();
 
         final List<GwtFirewallPortForwardEntry> updatedPortForwardConf = new ArrayList<>();
@@ -513,6 +544,7 @@ public class PortForwardingTabUi extends Composite implements Tab, ButtonBar.Lis
         replaceModalHideHandler(evt -> {
             if (PortForwardingTabUi.this.editPortForwardEntry != null) {
                 GwtFirewallPortForwardEntry oldEntry = PortForwardingTabUi.this.selectionModel.getSelectedObject();
+                PortForwardingTabUi.this.editPortForwardEntry.setAgentRuleKey(oldEntry.getAgentRuleKey());
                 PortForwardingTabUi.this.portForwardDataProvider.getList().remove(oldEntry);
                 refreshTable();
                 if (!duplicateEntry(PortForwardingTabUi.this.editPortForwardEntry)) {
@@ -679,7 +711,7 @@ public class PortForwardingTabUi extends Composite implements Tab, ButtonBar.Lis
             public List<EditorError> validate(Editor<String> editor, String value) {
                 List<EditorError> result = new ArrayList<>();
                 if (PortForwardingTabUi.this.input.getText().trim().isEmpty()
-                        || !PortForwardingTabUi.this.input.getText().trim().matches(FieldType.NIC_NAME.getRegex())
+                        || !(PortForwardingTabUi.this.input.getText().trim().matches(FieldType.NIC_NAME.getRegex()) || (PortForwardingTabUi.this.firewallDraft != null && PortForwardingTabUi.this.firewallDraft.usesTransactions() && PortForwardingTabUi.this.input.getText().trim().matches("[A-Za-z0-9_.:-]+\\+?|\\+")))
                         || PortForwardingTabUi.this.input.getText().trim()
                                 .length() > FirewallPanelUtils.INTERFACE_NAME_MAX_LENGTH) {
                     result.add(new BasicEditorError(PortForwardingTabUi.this.input, value,
@@ -702,7 +734,7 @@ public class PortForwardingTabUi extends Composite implements Tab, ButtonBar.Lis
             public List<EditorError> validate(Editor<String> editor, String value) {
                 List<EditorError> result = new ArrayList<>();
                 if (PortForwardingTabUi.this.output.getText().trim().isEmpty()
-                        || !PortForwardingTabUi.this.output.getText().trim().matches(FieldType.NIC_NAME.getRegex())
+                        || !(PortForwardingTabUi.this.output.getText().trim().matches(FieldType.NIC_NAME.getRegex()) || (PortForwardingTabUi.this.firewallDraft != null && PortForwardingTabUi.this.firewallDraft.usesTransactions() && PortForwardingTabUi.this.output.getText().trim().matches("[A-Za-z0-9_.:-]+\\+?|\\+")))
                         || PortForwardingTabUi.this.output.getText().trim()
                                 .length() > FirewallPanelUtils.INTERFACE_NAME_MAX_LENGTH) {
                     result.add(new BasicEditorError(PortForwardingTabUi.this.output, value,

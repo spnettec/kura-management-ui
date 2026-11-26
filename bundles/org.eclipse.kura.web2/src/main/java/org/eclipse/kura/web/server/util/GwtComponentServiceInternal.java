@@ -14,20 +14,14 @@ package org.eclipse.kura.web.server.util;
 
 import static java.util.Objects.isNull;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.URL;
+import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Dictionary;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,19 +29,20 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
 
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.ConfigurationRevisionService;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
+import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.Icon;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.configuration.metatype.Option;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
+import org.eclipse.kura.driver.Driver;
 import org.eclipse.kura.locale.LocaleContextHolder;
 import org.eclipse.kura.util.service.ServiceUtil;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
@@ -58,23 +53,16 @@ import org.eclipse.kura.web.shared.model.GwtConfigParameter.GwtConfigParameterTy
 import org.eclipse.kura.web.shared.service.GwtWireGraphService;
 import org.eclipse.kura.wire.WireComponent;
 import org.eclipse.kura.wire.WireEmitter;
-import org.eclipse.kura.wire.WireHelperService;
 import org.eclipse.kura.wire.WireReceiver;
-import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Filter;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceReference;
-import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.runtime.ServiceComponentRuntime;
+import org.osgi.service.component.runtime.dto.ComponentDescriptionDTO;
 import org.osgi.service.component.runtime.dto.ReferenceDTO;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
-import org.xml.sax.SAXException;
 
 public class GwtComponentServiceInternal {
 
@@ -82,7 +70,6 @@ public class GwtComponentServiceInternal {
     private static final String KURA_SERVICE_PID = ConfigurationService.KURA_SERVICE_PID;
     private static final String SERVICE_FACTORY_PID = "service.factoryPid";
     private static final String KURA_UI_SERVICE_HIDE = "kura.ui.service.hide";
-    private static final String PATTERN_SERVICE_PROVIDE_DRIVER = "provide interface=\"org.eclipse.kura.driver.Driver\"";
 
     private static final int SERVICE_WAIT_TIMEOUT = 60;
 
@@ -103,12 +90,14 @@ public class GwtComponentServiceInternal {
 
         try {
             final Filter filter = FrameworkUtil.createFilter(osgiFilter);
-            return ServiceLocator.applyToServiceOptionally(ConfigurationService.class,
-                    configurationService -> configurationService.getComponentConfigurations(filter) //
-                            .stream() //
-                            .map(GwtComponentServiceInternal::createMetatypeOnlyGwtComponentConfigurationInternal) //
-                            .filter(Objects::nonNull) //
-                            .collect(Collectors.toList()));
+            return ServiceLocator.applyToServiceOptionally(ConfigurationService.class, configurationService -> {
+                List<GwtConfigComponent> result = new ArrayList<>();
+                for (ComponentConfiguration config : configurationService.getComponentConfigurations(filter)) {
+                    GwtConfigComponent editable = createEditableGwtComponentConfiguration(config, false);
+                    if (editable != null) { result.add(editable); }
+                }
+                return result;
+            });
 
         } catch (InvalidSyntaxException e) {
             throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT, e);
@@ -131,27 +120,40 @@ public class GwtComponentServiceInternal {
     }
 
     public static void updateComponentConfiguration(GwtConfigComponent gwtCompConfig) throws GwtKuraException {
-
-        ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
-        try {
-            ComponentConfiguration componentConfiguration = getComponentConfiguration(cs, gwtCompConfig);
-            cs.updateConfiguration(gwtCompConfig.getComponentId(), componentConfiguration.getConfigurationProperties());
-        } catch (KuraException e) {
-            KuraExceptionHandler.handle(e);
-        }
+        updateComponentConfigurations(Collections.singletonList(gwtCompConfig));
     }
 
     public static void updateComponentConfigurations(List<GwtConfigComponent> gwtCompConfigs) throws GwtKuraException {
 
         ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
         List<ComponentConfiguration> componentConfigurations = new ArrayList<>();
+        Map<String, String> revisions = new HashMap<>();
+        boolean dispatched = false;
         try {
+            if (gwtCompConfigs == null || gwtCompConfigs.isEmpty()) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.INVALID_ARGUMENT);
+            }
             for (GwtConfigComponent gwtCompConfig : gwtCompConfigs) {
+                if (gwtCompConfig == null || gwtCompConfig.getConfigurationRevision() == null
+                        || !gwtCompConfig.getConfigurationRevision().matches("[0-9a-f]{64}")
+                        || revisions.put(gwtCompConfig.getComponentId(), gwtCompConfig.getConfigurationRevision()) != null) {
+                    throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.CONFLICT);
+                }
                 componentConfigurations.add(getComponentConfiguration(cs, gwtCompConfig));
             }
-            cs.updateConfigurations(componentConfigurations);
-        } catch (KuraException e) {
-            KuraExceptionHandler.handle(e);
+            ConfigurationRevisionService service = ServiceLocator.getInstance()
+                    .getService(ConfigurationRevisionService.class);
+            dispatched = true;
+            service.updateConfigurationsIfUnchanged(componentConfigurations, revisions);
+        } catch (ConfigurationRevisionService.Rejected e) {
+            GwtKuraErrorCode code = e.getReason() == ConfigurationRevisionService.Reason.CONFLICT
+                    ? GwtKuraErrorCode.CONFIGURATION_CONFLICT
+                    : e.getReason() == ConfigurationRevisionService.Reason.UNSUPPORTED
+                            ? GwtKuraErrorCode.OPERATION_NOT_SUPPORTED : GwtKuraErrorCode.ILLEGAL_ARGUMENT;
+            throw new GwtKuraException(code);
+        } catch (KuraException | RuntimeException e) {
+            throw new GwtKuraException(dispatched ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.ILLEGAL_ARGUMENT);
         }
     }
 
@@ -202,41 +204,132 @@ public class GwtComponentServiceInternal {
         internalCreateFactoryComponent(factoryPid, pid, properties);
     }
 
+    public static void createFactoryComponentIfDependenciesUnchanged(String factoryPid, String pid,
+            Map<String, Object> properties, Map<String, String> expectedDependencies) throws GwtKuraException {
+        if (expectedDependencies == null || expectedDependencies.isEmpty()) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+        }
+        internalCreateFactoryComponent(factoryPid, pid, properties, new HashMap<>(expectedDependencies));
+    }
+
     private static void internalCreateFactoryComponent(String factoryPid, String pid, Map<String, Object> properties)
             throws GwtKuraException {
-        ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
+        internalCreateFactoryComponent(factoryPid, pid, properties, Collections.emptyMap());
+    }
+
+    private static void internalCreateFactoryComponent(String factoryPid, String pid, Map<String, Object> properties,
+            Map<String, String> expectedDependencies) throws GwtKuraException {
+        internalCreateFactoryComponent(null,factoryPid,pid,properties,expectedDependencies);
+    }
+
+    public static void createFactoryComponentRecorded(String operationId,String factoryPid,String pid,
+            Map<String,Object> properties) throws GwtKuraException {
+        GwtConfigurationOperations.validateId(operationId);
+        if(pid==null||pid.trim().isEmpty())throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        internalCreateFactoryComponent(operationId,factoryPid,pid,properties,Collections.emptyMap());
+    }
+
+    public static void createFactoryComponentRecorded(String operationId,String factoryPid,String pid,
+            GwtConfigComponent properties) throws GwtKuraException {
+        GwtConfigurationOperations.validateId(operationId);
+        createFactoryComponentRecorded(operationId,factoryPid,pid,
+                GwtServerUtil.fillPropertiesFromConfiguration(properties,null));
+    }
+
+    private static void internalCreateFactoryComponent(String operationId,String factoryPid, String pid,
+            Map<String,Object> properties,Map<String,String> expectedDependencies) throws GwtKuraException {
+        boolean dispatched = false;
         try {
+            if (factoryPid == null || factoryPid.trim().isEmpty()) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.INVALID_ARGUMENT);
+            }
             if (pid == null || pid.trim().isEmpty()) {
                 pid = factoryPid + "-Component-" + new Date().getTime();
             }
-            cs.createFactoryConfiguration(factoryPid, pid, properties, false);
-
-            String filterString = "(" + ConfigurationService.KURA_SERVICE_PID + "=" + pid + ")";
-
-            if (!ServiceUtil.waitForService(filterString, SERVICE_WAIT_TIMEOUT, TimeUnit.SECONDS).isPresent()) {
-                cs.deleteFactoryConfiguration(pid, false);
-                throw new GwtKuraException("Created component did not start in " + SERVICE_WAIT_TIMEOUT + " seconds");
+            String filterString = GwtServerUtil.configurationPidFilter(pid);
+            // Parse before admission; an invalid observation filter cannot trigger a write.
+            FrameworkUtil.createFilter(filterString);
+            ConfigurationRevisionService service = ServiceLocator.getInstance()
+                    .getService(ConfigurationRevisionService.class);
+            ConfigurationRevisionService.Creation creation = new ConfigurationRevisionService.Creation(
+                    factoryPid, pid, properties == null ? Collections.emptyMap() : properties);
+            dispatched = true;
+            if(operationId==null) {
+                service.applyConfigurationPlanIfUnchanged(Collections.emptyList(),Collections.singletonList(creation),
+                        Collections.emptySet(),expectedDependencies);
+            } else {
+                service.applyConfigurationPlanIfUnchanged(operationId,Collections.emptyList(),Collections.singletonList(creation),
+                        Collections.emptySet(),expectedDependencies);
             }
-            cs.snapshot();
-
-        } catch (KuraException e) {
-            throw new GwtKuraException("A component with the same name already exists!");
+            // This observes activation only. Timeout never authorizes deleting an admitted creation.
+            if (!FactoryActivationObserver.await(FrameworkUtil.getBundle(GwtComponentServiceInternal.class)
+                    .getBundleContext(), ServiceLocator.getInstance().getService(ServiceComponentRuntime.class),
+                    pid, TimeUnit.SECONDS.toMillis(SERVICE_WAIT_TIMEOUT))) {
+                throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+            }
+        } catch (ConfigurationRevisionService.Rejected e) {
+            throw new GwtKuraException(e.getReason() == ConfigurationRevisionService.Reason.CONFLICT
+                    ? GwtKuraErrorCode.CONFIGURATION_CONFLICT
+                    : e.getReason() == ConfigurationRevisionService.Reason.UNSUPPORTED
+                            ? GwtKuraErrorCode.OPERATION_NOT_SUPPORTED : GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        } catch (GwtKuraException e) {
+            throw new GwtKuraException(dispatched ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new GwtKuraException("Interrupted while waiting for component creation");
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
         } catch (InvalidSyntaxException e) {
-            throw new GwtKuraException("Invalid value for " + ConfigurationService.KURA_SERVICE_PID + ": " + pid);
+            throw new GwtKuraException(dispatched ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        } catch (KuraException | RuntimeException e) {
+            throw new GwtKuraException(dispatched ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
         }
     }
 
+    /** Legacy PID-only calls cannot authorize deletion of a displayed instance. */
     public static void deleteFactoryConfiguration(String pid, boolean takeSnapshot) throws GwtKuraException {
+        throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+    }
 
-        ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
+    public static void deleteFactoryConfigurationIfUnchanged(String pid, String revision) throws GwtKuraException {
+        internalDeleteFactoryConfiguration(null,pid,revision);
+    }
 
+    public static void deleteFactoryConfigurationRecorded(String operationId,String pid,String revision)
+            throws GwtKuraException {
+        GwtConfigurationOperations.validateId(operationId);
+        internalDeleteFactoryConfiguration(operationId,pid,revision);
+    }
+
+    private static void internalDeleteFactoryConfiguration(String operationId,String pid,String revision)
+            throws GwtKuraException {
+        boolean dispatched = false;
         try {
-            cs.deleteFactoryConfiguration(pid, takeSnapshot);
-        } catch (KuraException e) {
-            throw new GwtKuraException("Could not delete component configuration!");
+            if (pid == null || pid.trim().isEmpty() || revision == null || !revision.matches("[0-9a-f]{64}")) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.CONFLICT);
+            }
+            ConfigurationRevisionService service = ServiceLocator.getInstance()
+                    .getService(ConfigurationRevisionService.class);
+            dispatched = true;
+            if(operationId==null) {
+                service.applyConfigurationPlanIfUnchanged(Collections.emptyList(),Collections.emptyList(),
+                        Collections.singleton(pid),Collections.singletonMap(pid,revision));
+            } else {
+                service.applyConfigurationPlanIfUnchanged(operationId,Collections.emptyList(),Collections.emptyList(),
+                        Collections.singleton(pid),Collections.singletonMap(pid,revision));
+            }
+        } catch (ConfigurationRevisionService.Rejected e) {
+            throw new GwtKuraException(e.getReason() == ConfigurationRevisionService.Reason.CONFLICT
+                    ? GwtKuraErrorCode.CONFIGURATION_CONFLICT
+                    : e.getReason() == ConfigurationRevisionService.Reason.UNSUPPORTED
+                            ? GwtKuraErrorCode.OPERATION_NOT_SUPPORTED : GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        } catch (GwtKuraException e) {
+            throw new GwtKuraException(dispatched ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
+        } catch (KuraException | RuntimeException e) {
+            throw new GwtKuraException(dispatched ? GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN
+                    : GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
         }
     }
 
@@ -382,7 +475,7 @@ public class GwtComponentServiceInternal {
             sortConfigurationsByName(configs);
 
             for (ComponentConfiguration config : configs) {
-                GwtConfigComponent gwtConfigComponent = createMetatypeOnlyGwtComponentConfiguration(config);
+                GwtConfigComponent gwtConfigComponent = createEditableGwtComponentConfiguration(config, false);
                 if (gwtConfigComponent != null) {
                     gwtConfigs.add(gwtConfigComponent);
                 }
@@ -401,14 +494,8 @@ public class GwtComponentServiceInternal {
         List<GwtConfigComponent> gwtConfigs = new ArrayList<>();
         try {
             ComponentConfiguration config = cs.getComponentConfiguration(componentPid);
-            GwtConfigComponent gwtConfigComponent = null;
-            if (config != null) {
-                gwtConfigComponent = createMetatypeOnlyGwtComponentConfiguration(config);
-            }
-            GwtConfigComponent fullGwtConfigComponent = null;
-            if (gwtConfigComponent != null) {
-                fullGwtConfigComponent = addNonMetatypeProperties(gwtConfigComponent, config);
-            }
+            GwtConfigComponent fullGwtConfigComponent = config == null ? null
+                    : createEditableGwtComponentConfiguration(config, true);
             if (fullGwtConfigComponent != null) {
                 gwtConfigs.add(fullGwtConfigComponent);
             }
@@ -428,7 +515,7 @@ public class GwtComponentServiceInternal {
             ComponentConfiguration config = cs.getComponentConfiguration(componentPid);
 
             if (config != null) {
-                GwtConfigComponent gwtConfigComponent = createMetatypeOnlyGwtComponentConfiguration(config);
+                GwtConfigComponent gwtConfigComponent = createEditableGwtComponentConfiguration(config, false);
                 gwtConfigs.add(gwtConfigComponent);
             }
         } catch (Exception e) {
@@ -440,30 +527,16 @@ public class GwtComponentServiceInternal {
 
     private static GwtConfigComponent addNonMetatypeProperties(GwtConfigComponent baseGwtConfig,
             ComponentConfiguration config) {
-        GwtConfigComponent gwtConfigComponent = null;
-        OCD ocd = config.getLocalizedDefinition(LocaleContextHolder.getLocale().getLanguage());
-        if (ocd != null && baseGwtConfig != null) {
-            gwtConfigComponent = new GwtConfigComponent();
-
-            gwtConfigComponent.setComponentDescription(baseGwtConfig.getComponentDescription());
-            gwtConfigComponent.setComponentId(baseGwtConfig.getComponentId());
-            gwtConfigComponent.setComponentIcon(baseGwtConfig.getComponentIcon());
-            gwtConfigComponent.setComponentName(baseGwtConfig.getComponentName());
-            gwtConfigComponent.setProperties(baseGwtConfig.getProperties());
-
-            List<GwtConfigParameter> gwtParams = new ArrayList<>();
-            gwtConfigComponent.setParameters(gwtParams);
-
-            List<GwtConfigParameter> nonMetatypeConfigParameters = new ArrayList<>();
-
-            if (config.getConfigurationProperties() != null) {
-
-                List<GwtConfigParameter> nonMetatypeProps = getNonMetatypeProperties(config);
-                nonMetatypeConfigParameters.addAll(nonMetatypeProps);
-            }
-            gwtConfigComponent.setParameters(nonMetatypeConfigParameters);
+        if (baseGwtConfig == null) { return null; }
+        // Keep the localized declared definitions, including defaults and read-only
+        // constraints. Only properties absent from that view need runtime typing.
+        List<GwtConfigParameter> parameters = new ArrayList<>(baseGwtConfig.getParameters());
+        Set<String> declared = parameters.stream().map(GwtConfigParameter::getId).collect(Collectors.toSet());
+        if (config.getConfigurationProperties() != null) {
+            parameters.addAll(getNonMetatypeProperties(config, declared));
         }
-        return gwtConfigComponent;
+        baseGwtConfig.setParameters(parameters);
+        return baseGwtConfig;
     }
 
     private static List<GwtConfigComponent> findComponentConfigurationsInternal() throws GwtKuraException {
@@ -476,7 +549,7 @@ public class GwtComponentServiceInternal {
             sortConfigurationsByName(configs);
 
             for (ComponentConfiguration config : configs) {
-                GwtConfigComponent gwtConfigComponent = createMetatypeOnlyGwtComponentConfiguration(config);
+                GwtConfigComponent gwtConfigComponent = createEditableGwtComponentConfiguration(config, false);
                 gwtConfigs.add(gwtConfigComponent);
             }
         } catch (Exception e) {
@@ -541,6 +614,72 @@ public class GwtComponentServiceInternal {
         return gwtConfig;
     }
 
+    /** Converts an already paired native read without obtaining a second revision. */
+    public static GwtConfigComponent createPairedGwtComponentConfiguration(ConfigurationRevisionService.ReadView read)
+            throws GwtKuraException {
+        if (read == null || read.configuration() == null || read.revision() == null
+                || !read.revision().matches("[0-9a-f]{64}")) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+        }
+        ComponentConfiguration config = read.configuration();
+        GwtConfigComponent result = createMetatypeOnlyGwtComponentConfigurationInternal(config);
+        if (result == null) {
+            // Even a native stack member without editable ADs must remain visible
+            // in the membership/revision view used to authorize whole-stack deletion.
+            result = new GwtConfigComponent(); result.setComponentId(config.getPid());
+            result.setComponentName(config.getPid()); result.setParameters(new ArrayList<>());
+            Object factory = config.getConfigurationProperties().get(SERVICE_FACTORY_PID);
+            result.setFactoryComponent(factory instanceof String);
+            if (factory instanceof String) { result.setFactoryPid((String) factory); }
+        }
+        result.setConfigurationRevision(read.revision());
+        return result;
+    }
+
+    /** One bounded read-only observation budget for an admitted native stack. */
+    public static void observeCreatedFactoryComponents(Set<String> pids) throws GwtKuraException {
+        if (pids == null || pids.isEmpty() || pids.size() > 512) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(SERVICE_WAIT_TIMEOUT);
+        try {
+            BundleContext context = FrameworkUtil.getBundle(GwtComponentServiceInternal.class).getBundleContext();
+            ServiceComponentRuntime runtime = ServiceLocator.getInstance().getService(ServiceComponentRuntime.class);
+            for (String pid : new HashSet<>(pids)) {
+                long remaining = deadline - System.nanoTime();
+                if (pid == null || pid.isEmpty() || remaining <= 0 || !FactoryActivationObserver.await(context, runtime,
+                        pid, Math.max(1L, TimeUnit.NANOSECONDS.toMillis(remaining)))) {
+                    throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+        } catch (InvalidSyntaxException e) {
+            throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_OUTCOME_UNKNOWN);
+        }
+    }
+
+    static GwtConfigComponent createEditableGwtComponentConfiguration(ComponentConfiguration config,
+            boolean includeNonMetatype) throws GwtKuraException {
+        String revision = null;
+        try {
+            ConfigurationRevisionService.ReadView read = ServiceLocator.getInstance()
+                    .getService(ConfigurationRevisionService.class).readRevisionView(config.getPid());
+            config = read.configuration();
+            revision = read.revision();
+        } catch (ConfigurationRevisionService.Rejected e) {
+            // Keep read access for externally owned or currently uncertain components,
+            // but never manufacture a writable baseline for that view.
+        } catch (KuraException e) {
+            KuraExceptionHandler.handle(e);
+        }
+        GwtConfigComponent result = createMetatypeOnlyGwtComponentConfiguration(config);
+        if (result != null && includeNonMetatype) { result = addNonMetatypeProperties(result, config); }
+        if (result != null) { result.setConfigurationRevision(revision); }
+        return result;
+    }
+
     private static GwtConfigComponent createMetatypeOnlyGwtComponentConfiguration(ComponentConfiguration config)
             throws GwtKuraException {
         final GwtConfigComponent gwtConfig = createMetatypeOnlyGwtComponentConfigurationInternal(config);
@@ -564,181 +703,102 @@ public class GwtComponentServiceInternal {
     }
 
     private static List<GwtConfigParameter> getNonMetatypeProperties(ComponentConfiguration config) {
-        List<GwtConfigParameter> gwtParams = new ArrayList<>();
+        return getNonMetatypeProperties(config, Collections.emptySet());
+    }
+
+    private static List<GwtConfigParameter> getNonMetatypeProperties(ComponentConfiguration config,
+            Set<String> declared) {
+        List<GwtConfigParameter> parameters = new ArrayList<>();
         for (Map.Entry<String, Object> entry : config.getConfigurationProperties().entrySet()) {
-            GwtConfigParameter gwtParam = new GwtConfigParameter();
-            gwtParam.setId(entry.getKey());
+            if (declared.contains(entry.getKey())) { continue; }
             Object value = entry.getValue();
-
-            // this could be an array value
-            if (value instanceof Object[]) {
-                Object[] objValues = (Object[]) value;
-                List<String> strValues = new ArrayList<>();
-                for (Object v : objValues) {
-                    if (v != null) {
-                        strValues.add(String.valueOf(v));
-                    }
+            if (value == null) { throw new IllegalArgumentException("Unresolved configuration field type"); }
+            boolean array = value.getClass().isArray();
+            boolean list = value instanceof List<?>;
+            List<Object> elements = new ArrayList<>();
+            if (array) {
+                int length = Array.getLength(value);
+                if (length > 256) { throw new IllegalArgumentException("Configuration field size exceeded"); }
+                for (int i = 0; i < length; i++) { elements.add(Array.get(value, i)); }
+            } else if (list) {
+                if (((List<?>) value).size() > 256) {
+                    throw new IllegalArgumentException("Configuration field size exceeded");
                 }
-                gwtParam.setValues(strValues.toArray(new String[] {}));
-            } else if (value != null) {
-                gwtParam.setValue(String.valueOf(value));
+                elements.addAll((List<?>) value);
             }
-
-            gwtParams.add(gwtParam);
+            Class<?> elementType = array ? value.getClass().getComponentType()
+                    : list ? elements.isEmpty() || elements.get(0) == null ? null : elements.get(0).getClass()
+                            : value.getClass();
+            GwtConfigParameterType type = nonMetatypeType(elementType);
+            GwtConfigParameter parameter = new GwtConfigParameter();
+            parameter.setId(entry.getKey()); parameter.setName(entry.getKey()); parameter.setType(type);
+            parameter.setCardinality(array ? Integer.MAX_VALUE : list ? -Integer.MAX_VALUE : 0);
+            parameter.setMultiValued(array || list);
+            if (array || list) {
+                List<String> values = new ArrayList<>();
+                for (Object element : elements) {
+                    if (element == null || nonMetatypeType(element.getClass()) != type) {
+                        throw new IllegalArgumentException("Unresolved configuration field type");
+                    }
+                    values.add(type == GwtConfigParameterType.PASSWORD ? GwtServerUtil.PASSWORD_PLACEHOLDER
+                            : String.valueOf(element));
+                }
+                parameter.setValues(values.toArray(new String[0]));
+            } else {
+                parameter.setValue(type == GwtConfigParameterType.PASSWORD ? GwtServerUtil.PASSWORD_PLACEHOLDER
+                        : String.valueOf(value));
+            }
+            parameters.add(parameter);
         }
-        return gwtParams;
+        return parameters;
+    }
+
+    private static GwtConfigParameterType nonMetatypeType(Class<?> type) {
+        if (type == String.class) { return GwtConfigParameterType.STRING; }
+        if (type == Long.class || type == long.class) { return GwtConfigParameterType.LONG; }
+        if (type == Double.class || type == double.class) { return GwtConfigParameterType.DOUBLE; }
+        if (type == Float.class || type == float.class) { return GwtConfigParameterType.FLOAT; }
+        if (type == Integer.class || type == int.class) { return GwtConfigParameterType.INTEGER; }
+        if (type == Byte.class || type == byte.class) { return GwtConfigParameterType.BYTE; }
+        if (type == Character.class || type == char.class) { return GwtConfigParameterType.CHAR; }
+        if (type == Boolean.class || type == boolean.class) { return GwtConfigParameterType.BOOLEAN; }
+        if (type == Short.class || type == short.class) { return GwtConfigParameterType.SHORT; }
+        if (type == Password.class) { return GwtConfigParameterType.PASSWORD; }
+        throw new IllegalArgumentException("Unsupported configuration field type");
     }
 
     private static List<GwtConfigParameter> getADProperties(ComponentConfiguration config) {
         List<GwtConfigParameter> gwtParams = new ArrayList<>();
         OCD ocd = config.getLocalizedDefinition(LocaleContextHolder.getLocale().getLanguage());
         for (AD ad : ocd.getAD()) {
-            GwtConfigParameter gwtParam = new GwtConfigParameter();
-            gwtParam.setId(ad.getId());
-            gwtParam.setName(ad.getName());
-            gwtParam.setDescription(ad.getDescription());
-            gwtParam.setType(GwtConfigParameterType.valueOf(ad.getType().name()));
-            gwtParam.setRequired(ad.isRequired());
-            gwtParam.setCardinality(ad.getCardinality());
-            gwtParam.setDefault(GwtServerUtil.getDefaultValue(ad));
-            if (ad.getOption() != null && !ad.getOption().isEmpty()) {
-                Map<String, String> options = new HashMap<>();
-                for (Option option : ad.getOption()) {
-                    options.put(option.getLabel(), option.getValue());
-                }
-                gwtParam.setOptions(options);
-            }
-            gwtParam.setMin(ad.getMin());
-            gwtParam.setMax(ad.getMax());
-
-            // handle the value based on the cardinality of the attribute
-            int cardinality = ad.getCardinality();
-            Object value = config.getConfigurationProperties().get(ad.getId());
-            if (value != null) {
-                if (cardinality == 0 || cardinality == 1 || cardinality == -1) {
-                    if (gwtParam.getType().equals(GwtConfigParameterType.PASSWORD)) {
-                        gwtParam.setValue(GwtServerUtil.PASSWORD_PLACEHOLDER);
-                    } else {
-                        gwtParam.setValue(String.valueOf(value));
-                    }
-                } else {
-                    // this could be an array value
-                    if (value instanceof Object[]) {
-                        Object[] objValues = (Object[]) value;
-                        List<String> strValues = new ArrayList<>();
-                        for (Object v : objValues) {
-                            if (v != null) {
-                                if (gwtParam.getType().equals(GwtConfigParameterType.PASSWORD)) {
-                                    strValues.add(GwtServerUtil.PASSWORD_PLACEHOLDER);
-                                } else {
-                                    strValues.add(String.valueOf(v));
-                                }
-                            }
-                        }
-                        gwtParam.setValues(strValues.toArray(new String[] {}));
-                    }
-                }
-            }
-            gwtParams.add(gwtParam);
+            gwtParams.add(GwtServerUtil.toGwtConfigParameter(ad, config.getConfigurationProperties().get(ad.getId())));
         }
         return gwtParams;
     }
 
+    /** Raw CM updates lack a displayed revision and bypass Core validation/snapshots. */
     public static void updateProperties(String pid, Map<String, Object> properties) throws GwtKuraException {
-        final ConfigurationAdmin configAdmin = ServiceLocator.getInstance().getService(ConfigurationAdmin.class);
-        final WireHelperService wireHelperService = ServiceLocator.getInstance().getService(WireHelperService.class);
-        try {
-            final String servicePid = wireHelperService.getServicePid(pid);
-            Configuration conf = null;
-            if (servicePid != null) {
-                conf = configAdmin.getConfiguration(servicePid);
-            }
-            Dictionary<String, Object> props = null;
-            if (conf != null) {
-                props = conf.getProperties();
-            }
-            if (props == null) {
-                props = new Hashtable<>();
-            }
-            for (Map.Entry<String, Object> entry : properties.entrySet()) {
-                String key = entry.getKey();
-                Object value = entry.getValue();
-                props.put(key, value != null ? value : "");
-            }
-            if (conf != null) {
-                conf.update(props);
-            }
-        } catch (IOException e) {
-            KuraExceptionHandler.handle(e);
-        }
+        throw new GwtKuraException(GwtKuraErrorCode.OPERATION_NOT_SUPPORTED);
     }
 
     public static List<String> getDriverFactoriesList() throws GwtKuraException {
-
-        List<String> driverFactoriesPids = new ArrayList<>();
-        final Bundle[] bundles = FrameworkUtil.getBundle(GwtWireGraphService.class).getBundleContext().getBundles();
-        for (final Bundle bundle : bundles) {
-            final Enumeration<URL> enumeration = bundle.findEntries("OSGI-INF", "*.xml", false);
-            if (Objects.isNull(enumeration)) {
-                continue;
-            }
-
-            while (enumeration.hasMoreElements()) {
-                final URL entry = enumeration.nextElement();
-                try (InputStreamReader inputStream = new InputStreamReader(entry.openConnection().getInputStream());
-                        BufferedReader reader = new BufferedReader(inputStream);) {
-                    final StringBuilder contents = getManifestContent(reader);
-                    // Configuration Policy=Require and
-                    // SelfConfiguringComponent or ConfigurableComponent
-                    if ((contents.toString().contains(GwtServerUtil.PATTERN_SERVICE_PROVIDE_SELF_CONFIGURING_COMP)
-                            || contents.toString().contains(GwtServerUtil.PATTERN_SERVICE_PROVIDE_CONFIGURABLE_COMP))
-                            && contents.toString().contains(GwtServerUtil.PATTERN_CONFIGURATION_REQUIRE)) {
-                        driverFactoriesPids.addAll(manageRequiredConfigurableComponents(entry, contents));
-                    }
-                } catch (final Exception ex) {
-                    throw new GwtKuraException(GwtKuraErrorCode.RESOURCE_FETCHING_FAILURE);
-                }
-            }
-
-        }
-
-        return driverFactoriesPids;
+        return ServiceLocator.applyToServiceOptionally(ServiceComponentRuntime.class,
+                runtime -> runtime == null ? Collections.emptyList()
+                        : getDriverFactoryPids(runtime.getComponentDescriptionDTOs()));
     }
 
-    private static StringBuilder getManifestContent(BufferedReader reader) throws IOException {
-        final StringBuilder contents = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) {
-            contents.append(line);
-        }
-        return contents;
+    static List<String> getDriverFactoryPids(final Collection<ComponentDescriptionDTO> components) {
+        return components.stream().filter(component -> component != null && component.serviceInterfaces != null
+                && "require".equals(component.configurationPolicy)
+                && Arrays.asList(component.serviceInterfaces).contains(Driver.class.getName())
+                && (Arrays.asList(component.serviceInterfaces).contains(ConfigurableComponent.class.getName())
+                        || Arrays.asList(component.serviceInterfaces).contains(SelfConfiguringComponent.class.getName())))
+                .map(GwtServerUtil::getFactoryPid).filter(Objects::nonNull).distinct().collect(Collectors.toList());
     }
 
-    private static List<String> manageRequiredConfigurableComponents(final URL entry, final StringBuilder contents)
-            throws ParserConfigurationException, SAXException, IOException {
-        List<String> driverFactoriesPids = new ArrayList<>();
-        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        dbf.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-        dbf.setXIncludeAware(false);
-        dbf.setExpandEntityReferences(false);
 
-        final Document dom = dbf.newDocumentBuilder().parse(entry.openConnection().getInputStream());
-        final NodeList nl = dom.getElementsByTagName("property");
-        for (int i = 0; i < nl.getLength(); i++) {
-            final Node n = nl.item(i);
-            if (n instanceof Element) {
-                final String name = ((Element) n).getAttribute("name");
-                if ("service.pid".equals(name)) {
-                    final String factoryPid = ((Element) n).getAttribute("value");
-                    if (contents.toString().contains(PATTERN_SERVICE_PROVIDE_DRIVER)) {
-                        driverFactoriesPids.add(factoryPid);
-                    }
-                }
-            }
-        }
-        return driverFactoriesPids;
-    }
+
+
 
     public static Map<String, String> getPidsFromTarget(final String componentName, final String targetRef) {
 

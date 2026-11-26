@@ -97,4 +97,11 @@ public class BaseGwtRestrictedComponentService extends OsgiRemoteServiceServlet
             throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
         }
     }
+    @Override
+    public void deleteFactoryConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
+            throws GwtKuraException {
+        checkXSRFToken(token);
+        requireIsManagedService(pid);
+        GwtComponentServiceInternal.deleteFactoryConfigurationIfUnchanged(pid, revision);
+    }
 }

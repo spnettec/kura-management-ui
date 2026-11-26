@@ -15,23 +15,31 @@ package org.eclipse.kura.web.server.servlet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.OutputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SecureDirectoryStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -129,13 +137,89 @@ class LogServletTest {
                 throw new UnsupportedOperationException();
             }
         });
-        Method method = LogServlet.class.getDeclaredMethod("createReply", HttpServletResponse.class, List.class,
-                String.class);
-        method.setAccessible(true);
-        method.invoke(this.logServlet, response, List.of(givenFile("one", "kura.log", "complete bytes")), "test");
+        reply(response, List.of(givenFile("one", "kura.log", "complete bytes")), this.folder.resolve("reply.zip"));
         verify(response).setContentType("application/zip");
         verify(response).setHeader("Content-Disposition", "attachment; filename=\"Kura_Logs.zip\"");
+        verify(response).setContentLengthLong(bytes.size());
         assertEquals(Map.of("kura.log", "complete bytes"), readEntries(bytes.toByteArray()));
+    }
+
+    @Test
+    void archiveStagingFailureDoesNotStartASuccessfulDownload() throws Exception {
+        Path occupied = Files.writeString(this.folder.resolve("occupied.zip"), "original");
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        reply(response, List.of(), occupied);
+
+        verify(response).sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+        verify(response, never()).addCookie(any());
+        verify(response, never()).getOutputStream();
+        assertEquals("original", Files.readString(occupied));
+    }
+
+    @Test
+    void buildsAnIncompressibleArchiveLargerThanTheJvmHeap() throws Exception {
+        Path source = this.folder.resolve("large.log");
+        byte[] chunk = new byte[64 * 1024];
+        Random random = new Random(1739L);
+        try (OutputStream output = Files.newOutputStream(source)) {
+            for (int i = 0; i < 640; i++) {
+                random.nextBytes(chunk);
+                output.write(chunk);
+            }
+        }
+        Path archive = this.folder.resolve("large.zip");
+        Path log = this.folder.resolve("child.log");
+        Process child = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xmx32m", "-cp", System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+                ArchiveProbe.class.getName(), source.toString(), archive.toString())
+                .redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            assertTrue(child.waitFor(60, TimeUnit.SECONDS), "Archive process timed out");
+            assertEquals(0, child.exitValue(), Files.readString(log));
+            assertTrue(Files.size(archive) > 32L * 1024 * 1024);
+            try (ZipInputStream input = new ZipInputStream(Files.newInputStream(archive))) {
+                assertEquals("large.log", input.getNextEntry().getName());
+                assertEquals(Files.size(source), input.transferTo(OutputStream.nullOutputStream()));
+            }
+        } finally {
+            if (child.isAlive()) {
+                child.destroyForcibly();
+            }
+        }
+    }
+
+    public static class ArchiveProbe {
+
+        public static void main(String[] args) throws Exception {
+            writeZip(List.of(new File(args[0])), Path.of(args[1]));
+        }
+    }
+
+    @Test
+    void exportsOnlyNamedRegularRollingArchives() throws Exception {
+        Path dir = Files.createDirectories(this.folder.resolve("kura/archives"));
+        String app = "kura-11-21-26-08-06-35-1.log.gz";
+        String audit = "kura-audit-11-21-26-08-06-35-1.log.gz";
+        Files.writeString(dir.resolve(app), "application");
+        Files.writeString(dir.resolve(audit), "audit");
+        Files.writeString(dir.resolve("diagnostic.txt"), "diagnostic");
+        Files.createSymbolicLink(dir.resolve("kura-11-21-26-08-06-35-2.log.gz"), Path.of(app));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            this.logServlet.zipRolledLogs(this.folder, zip, new HashSet<>());
+        }
+        try (var stream = Files.newDirectoryStream(this.folder)) {
+            Map<String, String> expected = stream instanceof SecureDirectoryStream<?>
+                    ? Map.of(app, "application", audit, "audit") : Map.of();
+            assertEquals(expected, readEntries(out.toByteArray()));
+        }
+    }
+
+    private void reply(HttpServletResponse response, List<File> files, Path archive) throws Exception {
+        Method method = LogServlet.class.getDeclaredMethod("createReply", HttpServletResponse.class, List.class,
+                String.class, Path.class, boolean.class);
+        method.setAccessible(true);
+        method.invoke(this.logServlet, response, files, "test", archive, false);
     }
 
     private File givenFile(String directory, String name, String content) throws Exception {
@@ -148,10 +232,15 @@ class LogServletTest {
     }
 
     private byte[] zip(List<File> files) throws Exception {
-        // The local implementation returns bytes and keeps this method private.
-        Method method = LogServlet.class.getDeclaredMethod("zipFiles", List.class);
+        Path archive = this.folder.resolve("archive.zip");
+        writeZip(files, archive);
+        return Files.readAllBytes(archive);
+    }
+
+    private static void writeZip(List<File> files, Path archive) throws Exception {
+        Method method = LogServlet.class.getDeclaredMethod("zipFiles", List.class, Path.class, boolean.class);
         method.setAccessible(true);
-        return (byte[]) method.invoke(this.logServlet, files);
+        method.invoke(new LogServlet(), files, archive, false);
     }
 
     private Map<String, String> readEntries(byte[] bytes) throws Exception {

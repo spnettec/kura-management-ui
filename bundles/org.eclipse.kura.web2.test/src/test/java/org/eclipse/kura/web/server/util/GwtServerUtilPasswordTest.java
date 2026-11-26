@@ -115,9 +115,9 @@ public class GwtServerUtilPasswordTest {
     }
 
     @Test
-    public void fillPropertiesUsesNameForPasswordLookup() {
+    public void fillPropertiesUsesStableIdForPasswordLookupWhenDisplayNameDiffers() {
         givenGwtConfigWithPasswordParam(PASSWORD, PASSWORD_UPPERCASE);
-        givenCurrentCCWithPassword(PASSWORD_UPPERCASE, new Password("stored"));
+        givenCurrentCCWithPassword(PASSWORD, new Password("stored"));
 
         whenFillPropertiesFromConfigurationIsCalled();
 

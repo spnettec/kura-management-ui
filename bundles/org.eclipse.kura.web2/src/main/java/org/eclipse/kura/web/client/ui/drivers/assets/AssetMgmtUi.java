@@ -126,12 +126,15 @@ public class AssetMgmtUi extends Composite {
             @Override
             public void onApply() {
                 final GwtConfigComponent newConfig = assetUi.getConfiguration();
-                DriversAndAssetsRPC.deleteFactoryConfiguration(newConfig.getComponentId(),
-                        result2 -> DriversAndAssetsRPC.createFactoryConfiguration(newConfig.getComponentId(),
-                                newConfig.getFactoryId(), newConfig, result1 -> {
-                                    configurations.setConfiguration(new GwtConfigComponent(newConfig));
-                                    assetUi.setDirty(false);
-                                }, null));
+                DriversAndAssetsRPC.updateConfiguration(newConfig, result1 -> {
+                    configurations.setConfiguration(result1);
+                    final String driverPid = result1.getParameterValue(AssetConstants.ASSET_DRIVER_PROP.value());
+                    final AssetModel current = new AssetModelImpl(new GwtConfigComponent(result1),
+                            configurations.getChannelDescriptor(driverPid), configurations.getBaseChannelDescriptor());
+                    AssetMgmtUi.this.assetDataUi.setModel(current);
+                    assetUi.setModel(current);
+                    assetUi.setDirty(false);
+                });
             }
         });
         return result;
