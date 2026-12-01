@@ -109,6 +109,23 @@ class GwtWireConditionalContractTest {
                     eq(Map.of(GRAPH,TOKEN,"node",TOKEN,"driver",TOKEN)));f.noLegacy();
         }
     }
+    @Test
+    void additionalDriverMustDeclareTheFactoryOfItsPairedConfiguration() throws Exception {
+        for (String receivedFactory : new String[] { "another.driver.factory", null }) {
+            try (var fixture = new Fixture()) {
+                var driver = fixture.view.views().get("driver").configuration();
+                var error = assertThrows(GwtKuraException.class, () -> fixture.service.updateWireConfiguration(
+                        new GwtXSRFToken(), graph(), List.of(form("driver", receivedFactory))));
+
+                assertEquals(GwtKuraErrorCode.ILLEGAL_ARGUMENT, error.getCode());
+                assertEquals("driver.factory", driver.getConfigurationProperties().get("service.factoryPid"));
+                assertEquals("paired-driver", driver.getConfigurationProperties().get("name"));
+                verify(fixture.wires, never()).updateIfUnchanged(any(), anyList(), anyMap());
+                fixture.noLegacy();
+            }
+        }
+    }
+
     @Test void aMissingBaselineCannotReachAnyReadOrLegacyWrite()throws Exception {
         try(var f=new Fixture()) {
             var graph=graph();graph.setConfigurationRevisions(Map.of());

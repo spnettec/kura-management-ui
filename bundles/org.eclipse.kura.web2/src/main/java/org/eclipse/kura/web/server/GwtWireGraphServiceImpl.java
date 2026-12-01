@@ -242,7 +242,19 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
         WireGraphService.EditingView view = readEditingView(baselines.keySet());
         Set<String> existingDrivers = validateBaselineScope(view);
         for (GwtConfigComponent component : additional) {
-            if (!existingDrivers.contains(component.getComponentId())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT); }
+            String pid = component.getComponentId();
+            if (!existingDrivers.contains(pid)) {
+                throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+            }
+            ConfigurationRevisionService.ReadView original = view.views().get(pid);
+            if (original == null || original.configuration() == null) {
+                throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
+            }
+            Map<String, Object> properties = original.configuration().getConfigurationProperties();
+            String factory = component.getFactoryId();
+            if (factory == null || properties == null || !factory.equals(properties.get(ConfigurationAdmin.SERVICE_FACTORYPID))) {
+                throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+            }
         }
         List<WireComponentConfiguration> components = new ArrayList<>();
         for (GwtWireComponentConfiguration component : graph.getWireComponentConfigurations()) {
@@ -265,7 +277,6 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
         List<ComponentConfiguration> additions = new ArrayList<>();
         for (GwtConfigComponent component : additional) {
             ConfigurationRevisionService.ReadView original = view.views().get(component.getComponentId());
-            if (original == null) { throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT); }
             additions.add(GwtServerUtil.fromGwtConfigComponent(component, original.configuration()));
         }
         WireGraphService service = ServiceLocator.getInstance().getService(WireGraphService.class);
