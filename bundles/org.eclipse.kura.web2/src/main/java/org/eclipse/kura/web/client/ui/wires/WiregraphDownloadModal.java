@@ -106,6 +106,6 @@ public class WiregraphDownloadModal extends Composite {
                     $wnd.setTimeout(function() { $wnd.URL.revokeObjectURL(url); }, 1000);
                 }
             });
-        }).catch(function() { failure(0); });
+        })['catch'](function() { failure(0); });
     }-*/;
 }
