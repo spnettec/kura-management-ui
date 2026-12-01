@@ -26,18 +26,8 @@
 	<b:Modal closable="false" fade="true" dataBackdrop="STATIC" ui:field="wiregraphModal"
 		b:id="wiregraph-modal">
 		<b:ModalBody>
-			<g:FormPanel>
-				<b:Form ui:field="wiregraphForm">
-					<b:FieldSet>
-						<b:FormGroup>
-							<b.html:Paragraph ui:field="wiregraphModalDescription"
-								text="{msgs.deviceWiregraphDownloadModalHint}" />
-							<b.html:Paragraph ui:field="wiregraphModalHint"
-								text="{msgs.formatDownloadHint}" />
-						</b:FormGroup>
-					</b:FieldSet>
-				</b:Form>
-			</g:FormPanel>
+			<b.html:Paragraph text="{msgs.deviceWiregraphDownloadModalHint}" />
+			<b.html:Paragraph text="{msgs.formatDownloadHint}" />
 		</b:ModalBody>
 		<b:ModalFooter>
 			<b:Button addStyleNames="fa" type="PRIMARY" ui:field="cancelButton"
