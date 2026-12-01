@@ -37,6 +37,7 @@ import org.eclipse.kura.driver.descriptor.DriverDescriptorService;
 import org.eclipse.kura.internal.wire.asset.WireAssetChannelDescriptor;
 import org.eclipse.kura.internal.wire.asset.WireAssetOCD;
 import org.eclipse.kura.locale.LocaleContextHolder;
+import org.eclipse.kura.web.server.util.GwtFeatureUtil;
 import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.server.util.GwtWireAssetConstants;
 import org.eclipse.kura.web.server.util.ServiceLocator;
@@ -83,16 +84,10 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
 
     private static final long serialVersionUID = -6577843865830245755L;
 
-    final GwtSupportedFeatures supportedFeatures;
-
-    public GwtWireGraphServiceImpl(final GwtSupportedFeatures supportedFeatures) {
-        this.supportedFeatures = supportedFeatures;
-    }
-
     @Override
     public GwtConfigComponent getGwtChannelDescriptor(final GwtXSRFToken xsrfToken, final String driverPid)
             throws GwtKuraException {
-        checkXSRFToken(xsrfToken);
+        checkWiresRequest(xsrfToken);
         
         final DriverDescriptorService driverDescriptorService = ServiceLocator.getInstance()
                 .getService(DriverDescriptorService.class);
@@ -128,7 +123,7 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
 
     @Override
     public GwtWireGraphConfiguration getWiresConfiguration(final GwtXSRFToken xsrfToken) throws GwtKuraException {
-        this.checkXSRFToken(xsrfToken);
+        checkWiresRequest(xsrfToken);
 
         return getWiresConfigurationInternal();
     }
@@ -221,7 +216,7 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
     @Override
     public void updateWireConfiguration(final GwtXSRFToken xsrfToken, GwtWireGraphConfiguration graph,
             List<GwtConfigComponent> additional) throws GwtKuraException {
-        this.checkXSRFToken(xsrfToken);
+        checkWiresRequest(xsrfToken);
         if (graph == null || graph.getWireComponentConfigurations() == null || graph.getWires() == null
                 || additional == null || graph.getConfigurationRevisions().isEmpty()) {
             throw new GwtKuraException(GwtKuraErrorCode.CONFIGURATION_CONFLICT);
@@ -316,7 +311,8 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
     }
 
     private void fillWireComponentDefinitions(List<GwtWireComponentDescriptor> resultDescriptors,
-            List<GwtConfigComponent> resultDefinitions) throws GwtKuraException {
+            List<GwtConfigComponent> resultDefinitions, GwtSupportedFeatures supportedFeatures)
+            throws GwtKuraException {
 
         ServiceLocator.applyToServiceOptionally(WireComponentDefinitionService.class,
                 wireComponentDefinitionService -> {
@@ -365,6 +361,13 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
                 });
     }
 
+    private void checkWiresRequest(final GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);
+        if (!GwtFeatureUtil.areWiresServicesAvailable()) {
+            throw new GwtKuraException(GwtKuraErrorCode.SERVICE_NOT_ENABLED);
+        }
+    }
+
     private String toComponentName(WireComponentDefinition wireComponentDefinition) {
         if (wireComponentDefinition.getComponentOCD() == null) {
             return IdHelper.getLastIdComponent(wireComponentDefinition.getFactoryPid());
@@ -399,7 +402,7 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
 
     @Override
     public GwtWireComposerStaticInfo getWireComposerStaticInfo(GwtXSRFToken xsrfToken) throws GwtKuraException {
-        this.checkXSRFToken(xsrfToken);
+        checkWiresRequest(xsrfToken);
 
         return getWireComposerStaticInfoInternal();
     }
@@ -411,7 +414,8 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
         final List<GwtConfigComponent> componentDefinitions = new ArrayList<>();
         final List<GwtConfigComponent> driverDescriptors = new ArrayList<>();
 
-        fillWireComponentDefinitions(componentDescriptors, componentDefinitions);
+        final GwtSupportedFeatures supportedFeatures = GwtFeatureUtil.getSupportedFeatures();
+        fillWireComponentDefinitions(componentDescriptors, componentDefinitions, supportedFeatures);
 
         if (supportedFeatures.areDriverServicesAvailable()) {
             GwtServerUtil.fillDriverDefinitions(componentDefinitions);
@@ -481,7 +485,7 @@ public final class GwtWireGraphServiceImpl extends OsgiRemoteServiceServlet impl
 
     @Override
     public GwtWireGraph getWireGraph(final GwtXSRFToken xsrfToken) throws GwtKuraException {
-        checkXSRFToken(xsrfToken);
+        checkWiresRequest(xsrfToken);
 
         final GwtWireComposerStaticInfo staticInfo = getWireComposerStaticInfoInternal();
         final GwtWireGraphConfiguration wireGraphConfiguration = getWiresConfigurationInternal();

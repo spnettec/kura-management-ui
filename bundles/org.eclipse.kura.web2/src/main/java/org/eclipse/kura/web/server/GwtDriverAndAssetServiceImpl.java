@@ -46,6 +46,7 @@ import org.eclipse.kura.type.DataType;
 import org.eclipse.kura.type.TypedValue;
 import org.eclipse.kura.type.TypedValues;
 import org.eclipse.kura.web.server.util.GwtComponentServiceInternal;
+import org.eclipse.kura.web.server.util.GwtFeatureUtil;
 import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.server.util.GwtWireAssetConstants;
 import org.eclipse.kura.web.server.util.ServiceLocator;
@@ -57,7 +58,6 @@ import org.eclipse.kura.web.shared.model.GwtChannelRecord;
 import org.eclipse.kura.web.shared.model.GwtConfigComponent;
 import org.eclipse.kura.web.shared.model.GwtConfigParameter;
 import org.eclipse.kura.web.shared.model.GwtDriversAndAssetsInfo;
-import org.eclipse.kura.web.shared.model.GwtSupportedFeatures;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import org.eclipse.kura.web.shared.service.GwtDriverAndAssetService;
 import org.osgi.framework.BundleContext;
@@ -75,12 +75,6 @@ public class GwtDriverAndAssetServiceImpl extends OsgiRemoteServiceServlet imple
     private static final Decoder BASE64_DECODER = Base64.getDecoder();
     private static final Encoder BASE64_ENCODER = Base64.getEncoder();
     private static final AtomicInteger nextId = new AtomicInteger();
-
-    private final GwtSupportedFeatures supportedFeatures;
-
-    public GwtDriverAndAssetServiceImpl(final GwtSupportedFeatures supportedFeatures) {
-        this.supportedFeatures = supportedFeatures;
-    }
 
     @Override
     public GwtChannelOperationResult readAllChannels(GwtXSRFToken xsrfToken, String assetPid) throws GwtKuraException {
@@ -444,7 +438,7 @@ public class GwtDriverAndAssetServiceImpl extends OsgiRemoteServiceServlet imple
 
     @Override
     public GwtDriversAndAssetsInfo getDriverAndAssetInfo(GwtXSRFToken token) throws GwtKuraException {
-        checkXSRFToken(token);
+        checkDriverDiscoveryRequest(token);
 
         final GwtDriversAndAssetsInfo result = new GwtDriversAndAssetsInfo();
 
@@ -472,7 +466,7 @@ public class GwtDriverAndAssetServiceImpl extends OsgiRemoteServiceServlet imple
         driverConfigurations.forEach(c -> c.setIsDriver(true));
         componentConfigurations.addAll(driverConfigurations);
 
-        if (supportedFeatures.isAssetAvailable()) {
+        if (GwtFeatureUtil.getSupportedFeatures().isAssetAvailable()) {
             result.setBaseChannelDescriptor(GwtWireAssetConstants.WIRE_ASSET_CHANNEL_DESCRIPTOR);
             componentDefinitions.add(GwtWireAssetConstants.WIRE_ASSET_OCD);
 
@@ -491,10 +485,18 @@ public class GwtDriverAndAssetServiceImpl extends OsgiRemoteServiceServlet imple
 
     @Override
     public GwtConfigComponent getChannelDescriptor(GwtXSRFToken token, String driverPid) throws GwtKuraException {
-        checkXSRFToken(token);
+        checkDriverDiscoveryRequest(token);
 
         return GwtServerUtil.getChannelDescriptor(driverPid);
     }
+
+    private void checkDriverDiscoveryRequest(GwtXSRFToken token) throws GwtKuraException {
+        checkXSRFToken(token);
+        if (!GwtFeatureUtil.areDriverServicesAvailable()) {
+            throw new GwtKuraException(GwtKuraErrorCode.SERVICE_NOT_ENABLED);
+        }
+    }
+
     @Override
     public void deleteDriverOrAssetConfigurationIfUnchanged(GwtXSRFToken token, String pid, String revision)
             throws GwtKuraException {

@@ -18,7 +18,6 @@ class DriverAssetRecordedContractTest {
     private final String id="op-74e632af-1447-430a-9d78-fd513da24117";
     static class Servlet extends GwtDriverAndAssetServiceImpl {
         int checks;boolean denied;
-        Servlet(){super(null);}
         @Override public void checkXSRFToken(GwtXSRFToken token)throws GwtKuraException {
             checks++;if(denied)throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS);
         }

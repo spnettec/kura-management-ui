@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 import org.eclipse.kura.driver.descriptor.DriverDescriptorService;
 import org.eclipse.kura.web.shared.model.GwtSupportedFeatures;
 import org.eclipse.kura.wire.graph.WireComponentDefinitionService;
+import org.eclipse.kura.wire.graph.WireGraphService;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.namespace.PackageNamespace;
@@ -29,16 +30,11 @@ public class GwtFeatureUtil {
     }
 
     public static GwtSupportedFeatures getSupportedFeatures() {
-        final BundleContext bundleContext = FrameworkUtil.getBundle(GwtFeatureUtil.class).getBundleContext();
-
         final GwtSupportedFeatures result = new GwtSupportedFeatures();
+        final Set<String> wiredPackages = getWiredPackages(bundleContext());
 
-        final Set<String> wiredPackages = getWiredPackages(bundleContext);
-
-        result.setDriverServicesAvailable(isProviderServiceAvailable(DriverDescriptorService.class, bundleContext));
-
-        result.setWiresServicesAvailable(
-                isProviderServiceAvailable(WireComponentDefinitionService.class, bundleContext));
+        result.setDriverServicesAvailable(areDriverServicesAvailable());
+        result.setWiresServicesAvailable(areWiresServicesAvailable());
 
         result.setAssetAvailable(wiredPackages.contains("org.eclipse.kura.asset.provider")
                 && wiredPackages.contains("org.eclipse.kura.internal.wire.asset"));
@@ -46,18 +42,26 @@ public class GwtFeatureUtil {
         return result;
     }
 
-    private static final Set<String> getWiredPackages(BundleContext bundleContext) {
+    public static boolean areDriverServicesAvailable() {
+        return bundleContext().getServiceReference(DriverDescriptorService.class) != null;
+    }
+
+    public static boolean areWiresServicesAvailable() {
+        final BundleContext context = bundleContext();
+        return context.getServiceReference(WireComponentDefinitionService.class) != null
+                && context.getServiceReference(WireGraphService.class) != null;
+    }
+
+    private static BundleContext bundleContext() {
+        return FrameworkUtil.getBundle(GwtFeatureUtil.class).getBundleContext();
+    }
+
+    private static Set<String> getWiredPackages(BundleContext bundleContext) {
         final BundleWiring bundleWiring = bundleContext.getBundle().adapt(BundleWiring.class);
 
         return bundleWiring.getRequiredWires(PackageNamespace.PACKAGE_NAMESPACE).stream()
                 .map(w -> w.getCapability().getAttributes().get(PackageNamespace.PACKAGE_NAMESPACE))
                 .filter(String.class::isInstance).map(String.class::cast).collect(Collectors.toSet());
-    }
-
-    private static boolean isProviderServiceAvailable(final Class<?> serviceInterface,
-            final BundleContext bundleContext) {
-
-        return bundleContext.getServiceReference(serviceInterface) != null;
     }
 
 }

@@ -51,6 +51,7 @@ class GwtWireConditionalContractTest {
     }
     static class Fixture implements AutoCloseable {
         final MockedStatic<FrameworkUtil> framework=mockStatic(FrameworkUtil.class,CALLS_REAL_METHODS);
+        final BundleContext context = mock(BundleContext.class);
         final ConfigurationService cs=mock(ConfigurationService.class);
         final WireGraphService wires=mock(WireGraphService.class);
         final MockedStatic<ServiceLocator> statics;
@@ -58,9 +59,12 @@ class GwtWireConditionalContractTest {
         final GwtWireGraphServiceImpl service;
         final WireGraphService.EditingView view;
         Fixture()throws Exception {
-            var context=mock(BundleContext.class);var bundle=mock(Bundle.class);when(bundle.getBundleContext()).thenReturn(context);
+            var bundle=mock(Bundle.class);when(bundle.getBundleContext()).thenReturn(context);
             framework.when(()->FrameworkUtil.getBundle(ServiceLocator.class)).thenReturn(bundle);
             framework.when(()->FrameworkUtil.getBundle(GwtDriverAndAssetServiceImpl.class)).thenReturn(bundle);
+            framework.when(() -> FrameworkUtil.getBundle(GwtFeatureUtil.class)).thenReturn(bundle);
+            when(context.getServiceReference(WireComponentDefinitionService.class)).thenReturn(mock(ServiceReference.class));
+            when(context.getServiceReference(WireGraphService.class)).thenReturn(mock(ServiceReference.class));
             var reference=mock(ServiceReference.class);when(reference.getProperty(ConfigurationService.KURA_SERVICE_PID)).thenReturn("driver");
             when(reference.getProperty(org.osgi.framework.Constants.OBJECTCLASS)).thenReturn(new String[]{Driver.class.getName()});
             var nodeReference=mock(ServiceReference.class);when(nodeReference.getProperty(ConfigurationService.KURA_SERVICE_PID)).thenReturn("node");
@@ -82,7 +86,7 @@ class GwtWireConditionalContractTest {
                     Map.of("inputPortCount",1,"outputPortCount",1,"position.x",0f,"position.y",0f))),List.of()),
                     Map.of(GRAPH,read(graphConfig),"node",read(node),"driver",read(driver)));
             when(wires.getForEditing(anySet())).thenReturn(view);
-            service=spy(new GwtWireGraphServiceImpl(new GwtSupportedFeatures()));doNothing().when(service).checkXSRFToken(any());
+            service=spy(new GwtWireGraphServiceImpl());doNothing().when(service).checkXSRFToken(any());
         }
         void noLegacy()throws Exception {
             verify(wires,never()).update(any());verify(cs,never()).updateConfigurations(anyList());
@@ -100,6 +104,28 @@ class GwtWireConditionalContractTest {
             verify(f.wires,never()).get();f.noLegacy();
         }
     }
+    @Test
+    void theSameWiresServletObservesProviderRegistrationAndRemoval() throws Exception {
+        try (var fixture = new Fixture()) {
+            var servlet = fixture.service;
+            var token = new GwtXSRFToken();
+            when(fixture.context.getServiceReference(WireGraphService.class)).thenReturn(null);
+
+            assertEquals(GwtKuraErrorCode.SERVICE_NOT_ENABLED, assertThrows(GwtKuraException.class,
+                    () -> servlet.getWiresConfiguration(token)).getCode());
+            verify(servlet).checkXSRFToken(token);
+            verifyNoInteractions(fixture.wires, fixture.cs);
+
+            when(fixture.context.getServiceReference(WireGraphService.class)).thenReturn(mock(ServiceReference.class));
+            assertEquals(FRESH, servlet.getWiresConfiguration(token).getConfigurationRevisions().get("node"));
+
+            when(fixture.context.getServiceReference(WireComponentDefinitionService.class)).thenReturn(null);
+            assertEquals(GwtKuraErrorCode.SERVICE_NOT_ENABLED, assertThrows(GwtKuraException.class,
+                    () -> servlet.getWiresConfiguration(token)).getCode());
+            verify(fixture.wires, times(1)).getForEditing(anySet());
+        }
+    }
+
     @Test void originalDisplayedBaselinesAndDriverChangesReachOnlyTheConditionalWirePlan()throws Exception {
         try(var f=new Fixture()) {
             f.service.updateWireConfiguration(new GwtXSRFToken(),graph(),List.of(form("driver","driver.factory")));
