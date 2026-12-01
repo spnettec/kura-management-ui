@@ -14,13 +14,14 @@ package org.eclipse.kura.web.client.ui.wires;
 
 import org.eclipse.kura.web.Console;
 import org.eclipse.kura.web.client.messages.Messages;
+import org.eclipse.kura.web.client.util.FailureHandler;
 import org.eclipse.kura.web.client.util.request.RequestQueue;
+import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.service.GwtSecurityTokenService;
 import org.eclipse.kura.web.shared.service.GwtSecurityTokenServiceAsync;
 import org.gwtbootstrap3.client.ui.Button;
 import org.gwtbootstrap3.client.ui.Form;
 import org.gwtbootstrap3.client.ui.Modal;
-import org.gwtbootstrap3.client.ui.base.form.AbstractForm.SubmitCompleteEvent;
 import org.gwtbootstrap3.client.ui.html.Paragraph;
 
 import com.google.gwt.core.client.GWT;
@@ -28,7 +29,6 @@ import com.google.gwt.event.dom.client.ClickEvent;
 import com.google.gwt.event.shared.HandlerRegistration;
 import com.google.gwt.uibinder.client.UiBinder;
 import com.google.gwt.uibinder.client.UiField;
-import com.google.gwt.user.client.rpc.AsyncCallback;
 import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.Hidden;
 import com.google.gwt.user.client.ui.Widget;
@@ -64,14 +64,18 @@ public class WiregraphDownloadModal extends Composite {
     Hidden wiregraphDownloadFormatField;
 
     HandlerRegistration cancelHandler;
-    HandlerRegistration downloadHandler;
     HandlerRegistration xmlDownloadHandler;
     HandlerRegistration jsonDownloadHandler;
 
-    AsyncCallback<SubmitCompleteEvent> downloadCallback;
-
     public WiregraphDownloadModal() {
         initWidget(uiBinder.createAndBindUi(this));
+        this.wiregraphForm.addSubmitCompleteHandler(event -> {
+            String result = event.getResults();
+            if (result != null && !result.isEmpty()) {
+                FailureHandler.showErrorMessage(result.contains(GwtKuraErrorCode.SERVICE_NOT_ENABLED.name())
+                        ? MSGS.wireGraphDownloadServiceUnavailable() : MSGS.fileDownloadFailure());
+            }
+        });
         this.wiregraphModal.setTitle(MSGS.deviceWiregraphDownloadModalTitle());
     }
 
@@ -91,9 +95,6 @@ public class WiregraphDownloadModal extends Composite {
         clearClickHandlers();
 
         this.cancelHandler = this.cancelButton.addClickHandler(this::onCancelClick);
-
-        this.downloadHandler = this.wiregraphForm
-                .addSubmitCompleteHandler(event -> this.downloadCallback.onSuccess(event));
 
         this.jsonDownloadHandler = this.downloadJson.addClickHandler(e -> onWiregraphDownload(JSON_DOWNLOAD_FORMAT));
 
@@ -148,10 +149,6 @@ public class WiregraphDownloadModal extends Composite {
     private void clearClickHandlers() {
         if (this.cancelHandler != null) {
             this.cancelHandler.removeHandler();
-        }
-
-        if (this.downloadHandler != null) {
-            this.downloadHandler.removeHandler();
         }
 
         if (this.jsonDownloadHandler != null) {
