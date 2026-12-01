@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
@@ -31,6 +30,18 @@ import org.osgi.framework.wiring.BundleWiring;
 
 class GwtOptionalFeaturesTest {
 
+    private static final class DriverServlet extends GwtDriverAndAssetServiceImpl {
+
+        private boolean denyXsrf;
+
+        @Override
+        public void checkXSRFToken(GwtXSRFToken token) throws GwtKuraException {
+            if (denyXsrf) {
+                throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS);
+            }
+        }
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void sessionFeatureDiscoveryReadsCurrentProvidersAndKeepsXsrfPrecedence() throws Exception {
@@ -45,8 +56,7 @@ class GwtOptionalFeaturesTest {
         var token = new GwtXSRFToken();
         var device = spy(new GwtDeviceServiceImpl());
         doNothing().when(device).checkXSRFToken(token);
-        var drivers = spy(new GwtDriverAndAssetServiceImpl());
-        doNothing().when(drivers).checkXSRFToken(token);
+        var drivers = new DriverServlet();
 
         try (var framework = mockStatic(FrameworkUtil.class)) {
             framework.when(() -> FrameworkUtil.getBundle(GwtFeatureUtil.class)).thenReturn(bundle);
@@ -70,7 +80,7 @@ class GwtOptionalFeaturesTest {
             assertFalse(device.getSupportedFeatures(token).areDriverServicesAvailable());
             assertFalse(device.getSupportedFeatures(token).areWiresServicesAvailable());
 
-            doThrow(new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS)).when(drivers).checkXSRFToken(token);
+            drivers.denyXsrf = true;
             assertEquals(GwtKuraErrorCode.ILLEGAL_ACCESS, assertThrows(GwtKuraException.class,
                     () -> drivers.getDriverAndAssetInfo(token)).getCode());
         }
