@@ -152,7 +152,7 @@ public final class GatewayKeyWorkflowAdmission {
         });
     }
     public NotDispatched originalReceipt(Kind kind,String id,String operator) throws Exception {
-        GatewayKeyProtocol.id(id); return locked(() -> receiptLocked(kind,id,operator));
+        GatewayKeyProtocol.id(id); return readLocked(() -> receiptLocked(kind,id,operator));
     }
     public List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> senderAdmissions(String operator) throws Exception {
         if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
