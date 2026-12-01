@@ -527,7 +527,8 @@ public class FileServlet extends AuditServlet {
             service.installDeploymentPackageAsync(url);
         } catch (Exception e) {
             tracker.complete();
-            throw new ServletException("Error installing deployment package", e);
+            logger.error("Failed to start deployment package installation ({})", e.getClass().getSimpleName());
+            throw new ServletException("Error installing deployment package");
         }
         return tracker.getCompletionFuture();
     }
