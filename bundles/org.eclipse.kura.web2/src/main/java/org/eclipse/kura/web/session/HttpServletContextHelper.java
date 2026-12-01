@@ -15,16 +15,17 @@ package org.eclipse.kura.web.session;
 import java.io.IOException;
 import java.util.Objects;
 
+import org.eclipse.kura.audit.AuditContext;
+import org.eclipse.kura.web.Console;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.servlet.context.ServletContextHelper;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 
 public class HttpServletContextHelper extends ServletContextHelper {
 
-    private SecurityHandler securityHandler;
+    private final SecurityHandler securityHandler;
 
     public HttpServletContextHelper(SecurityHandler securityHandler) {
         super(FrameworkUtil.getBundle(HttpServletContextHelper.class));
@@ -36,17 +37,13 @@ public class HttpServletContextHelper extends ServletContextHelper {
     @Override
     public boolean handleSecurity(HttpServletRequest request, HttpServletResponse response) throws IOException {
 
-        if (handleSecurityInternal(request, response)) {
-            return true;
+        try (final AuditContext.Scope scope = AuditContext.openScope(Console.instance().initAuditContext(request))) {
+            if (handleSecurityInternal(request, response)) {
+                return true;
+            }
+            Console.invalidateExistingSession(request);
+            return false;
         }
-
-        final HttpSession session = request.getSession(false);
-
-        if (session != null) {
-            session.invalidate();
-        }
-
-        return false;
     }
 
     private boolean handleSecurityInternal(final HttpServletRequest request, final HttpServletResponse response) {

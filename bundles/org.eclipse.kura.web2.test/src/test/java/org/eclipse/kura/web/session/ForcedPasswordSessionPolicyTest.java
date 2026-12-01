@@ -4,6 +4,7 @@ package org.eclipse.kura.web.session;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
@@ -31,6 +32,17 @@ import jakarta.servlet.http.HttpSession;
 class ForcedPasswordSessionPolicyTest {
 
     private static final String[] EVENT_PATHS = { "/admin/denali/event", "/admin/sse", "/sse" };
+
+    @Test
+    void builtInAuthenticationRoutesDoNotAllocateSessions() throws Exception {
+        try (Fixture f = new Fixture(false)) {
+            for (String path : new String[] { "/admin/auth", "/admin/login/password", "/admin/login/cert" }) {
+                assertTrue(f.allow(path), path);
+            }
+            verify(f.request, never()).getSession();
+            verify(f.request, never()).getSession(anyBoolean());
+        }
+    }
 
     @Test
     void lockedAuthenticatedSessionCannotReadManagementOrEventStreams() throws Exception {

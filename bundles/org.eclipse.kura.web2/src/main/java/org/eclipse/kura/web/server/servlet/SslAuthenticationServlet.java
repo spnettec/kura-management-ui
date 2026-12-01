@@ -100,11 +100,7 @@ public class SslAuthenticationServlet extends HttpServlet {
             sendRedirect(resp, redirectPath);
 
         } catch (final Exception e) {
-            final HttpSession existingSession = req.getSession(false);
-
-            if (existingSession != null) {
-                existingSession.invalidate();
-            }
+            Console.invalidateExistingSession(req);
 
             auditLogger.info("{} UI Login - Failure - Certificate login", auditContext);
             logger.warn("certificate authentication failed", e);

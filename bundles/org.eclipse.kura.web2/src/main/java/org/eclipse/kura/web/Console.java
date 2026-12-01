@@ -80,7 +80,6 @@ import org.eclipse.kura.web.server.util.GwtFeatureUtil;
 import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.session.Attributes;
 import org.eclipse.kura.web.session.BaseSecurityHandler;
-import org.eclipse.kura.web.session.CreateSessionSecurityHandler;
 import org.eclipse.kura.web.session.HttpServletContextHelper;
 import org.eclipse.kura.web.session.RoutingSecurityHandler;
 import org.eclipse.kura.web.session.SecurityHandler;
@@ -152,8 +151,7 @@ public class Console implements SelfConfiguringComponent {
     private final Set<ServiceRegistration<ResourcesService>> resources = new CopyOnWriteArraySet<>();
     private final Set<ServiceRegistration<Servlet>> servlets = new CopyOnWriteArraySet<>();
 
-    private final Set<String> authenticationPaths = new HashSet<>(
-            Arrays.asList(AUTH_PATH, PASSWORD_AUTH_PATH, CERT_AUTH_PATH));
+    private static final Set<String> BUILTIN_AUTHENTICATION_PATHS = Set.of(AUTH_PATH, PASSWORD_AUTH_PATH, CERT_AUTH_PATH);
 
     private BundleContext bundleContext;
 
@@ -445,13 +443,10 @@ public class Console implements SelfConfiguringComponent {
     }
 
     public AuditContext initAuditContext(final HttpServletRequest req) {
-        final HttpSession session = req.getSession(false);
-
         final String requestIp = req.getRemoteAddr();
         final String xForwardedFor = req.getHeader("X-FORWARDED-FOR");
 
-        final Object rawAuditContext = session != null ? session.getAttribute(Attributes.AUDIT_CONTEXT.getValue())
-                : null;
+        final Object rawAuditContext = readSessionAuditContext(req);
 
         final AuditContext auditContext;
 
@@ -473,6 +468,16 @@ public class Console implements SelfConfiguringComponent {
         auditContext.getProperties().put("web.path", req.getRequestURI());
 
         return auditContext;
+    }
+
+    private Object readSessionAuditContext(final HttpServletRequest request) {
+        final HttpSession session = request.getSession(false);
+        try {
+            return session != null ? session.getAttribute(Attributes.AUDIT_CONTEXT.getValue()) : null;
+        } catch (final IllegalStateException e) {
+            logger.debug("Session ended while reading its audit context", e);
+            return null;
+        }
     }
 
     public static Console instance() {
@@ -504,11 +509,7 @@ public class Console implements SelfConfiguringComponent {
     }
 
     public HttpSession createNewSession(final HttpServletRequest request) {
-        final HttpSession existingSession = request.getSession(false);
-
-        if (existingSession != null) {
-            existingSession.invalidate();
-        }
+        invalidateExistingSession(request);
 
         final HttpSession newSession = createSession(request);
         request.changeSessionId();
@@ -518,7 +519,7 @@ public class Console implements SelfConfiguringComponent {
         return newSession;
     }
 
-    public HttpSession createSession(final HttpServletRequest request) {
+    private HttpSession createSession(final HttpServletRequest request) {
         final HttpSession session = request.getSession();
 
         session.setMaxInactiveInterval(this.sessionMaxInactiveInterval * 60);
@@ -527,6 +528,17 @@ public class Console implements SelfConfiguringComponent {
         updateAuditContext(session);
 
         return session;
+    }
+
+    public static void invalidateExistingSession(final HttpServletRequest request) {
+        final HttpSession existing = request.getSession(false);
+        if (existing != null) {
+            try {
+                existing.invalidate();
+            } catch (final IllegalStateException e) {
+                logger.debug("Session has already ended", e);
+            }
+        }
     }
 
     private void updateAuditContext(final HttpSession session) {
@@ -561,10 +573,8 @@ public class Console implements SelfConfiguringComponent {
         final RoutingSecurityHandler routingHandler = new RoutingSecurityHandler(
                 defaultHandler.sendErrorOnFailure(401));
 
-        // exception on authentication paths, allow access without authentication but
-        // create a session
-        routingHandler.addRouteHandler(this.authenticationPaths::contains,
-                chain(baseHandler, new CreateSessionSecurityHandler()));
+        // Built-in authentication handlers create the session after validating credentials.
+        routingHandler.addRouteHandler(BUILTIN_AUTHENTICATION_PATHS::contains, baseHandler);
 
         // exception on event paths, activity on these paths does not count towards
         // session expiration. Forced-password sessions still cannot read events.

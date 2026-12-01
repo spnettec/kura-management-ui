@@ -46,8 +46,6 @@ public class GwtPasswordAuthenticationServiceImpl extends OsgiRemoteServiceServl
     public GwtPasswordAuthenticationResult authenticate(final String username, final String password)
             throws GwtKuraException {
 
-        final HttpSession session = Console.instance().createNewSession(getThreadLocalRequest());
-
         final AuditContext context = AuditContext.currentOrInternal();
         context.getProperties().put(AuditConstants.KEY_IDENTITY.getValue(), username);
 
@@ -57,21 +55,20 @@ public class GwtPasswordAuthenticationServiceImpl extends OsgiRemoteServiceServl
             }
 
             this.userManager.authenticateWithPassword(username, password);
-
-            context.getProperties().put("session.id", GwtServerUtil.getSessionIdHash(session));
-
-            Console.instance().setAuthenticated(session, username, context.copy());
-
             final boolean needsPasswordChange = this.userManager.isPasswordChangeRequired(username);
+
+            final HttpSession session = Console.instance().createNewSession(getThreadLocalRequest());
+            context.getProperties().put("session.id", GwtServerUtil.getSessionIdHash(session));
 
             if (needsPasswordChange) {
                 session.setAttribute(Attributes.LOCKED.getValue(), true);
             }
+            Console.instance().setAuthenticated(session, username, context.copy());
 
             return new GwtPasswordAuthenticationResult(needsPasswordChange, this.redirectPath);
 
         } catch (final Exception e) {
-            session.invalidate();
+            Console.invalidateExistingSession(getThreadLocalRequest());
 
             throw new GwtKuraException("unauthorized");
         }
