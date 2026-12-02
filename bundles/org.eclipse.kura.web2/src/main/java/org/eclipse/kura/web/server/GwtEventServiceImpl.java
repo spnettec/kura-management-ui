@@ -94,7 +94,7 @@ public class GwtEventServiceImpl extends OsgiRemoteServiceServlet implements Gwt
                 String eventSession = (String) next.get(ConfigurationChangeEvent.CONF_CHANGE_EVENT_SESSION_PROP);
 
                 if (currentSession.equals(eventSession)) {
-                    break;
+                    continue;
                 }
             }
 
