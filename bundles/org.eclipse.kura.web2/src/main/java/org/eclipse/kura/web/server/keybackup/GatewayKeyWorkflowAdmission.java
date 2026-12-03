@@ -287,11 +287,11 @@ public final class GatewayKeyWorkflowAdmission {
         Path canonical = this.data.toRealPath();
         ReentrantLock local = LOCKS.computeIfAbsent(canonical, ignored -> new ReentrantLock(true));
         // Do not open a second FD in this JVM: closing it could release the first POSIX lock.
-        // Queue simultaneous page reads before opening any descriptor. Native
-        // writes still fail immediately on contention; cross-process kernel
-        // locks remain nonblocking and no Root request is retried.
+        // Queue simultaneous page reads before opening any descriptor. On a
+        // cold Main, a reservation lookup and archive proof can both be ahead
+        // of the next read. Writes and cross-process locks remain nonblocking.
         if (local.isHeldByCurrentThread()
-                || !(readOnly ? local.tryLock(1,TimeUnit.SECONDS) : local.tryLock())) { throw new IOException("BUSY"); }
+                || !(readOnly ? local.tryLock(3,TimeUnit.SECONDS) : local.tryLock())) { throw new IOException("BUSY"); }
         try {
             PosixFileAttributes directory = Files.readAttributes(this.data, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             if (!directory.isDirectory()) { throw new IOException("UNSAFE_JOURNAL"); }
