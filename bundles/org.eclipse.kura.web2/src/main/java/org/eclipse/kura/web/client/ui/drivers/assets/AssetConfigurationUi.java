@@ -107,6 +107,8 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
     private final GwtSecurityTokenServiceAsync gwtXSRFService = GWT.create(GwtSecurityTokenService.class);
     private final GwtDriverAndAssetServiceAsync gwtAssetService = GWT.create(GwtDriverAndAssetService.class);
 
+    private Set<String> savedChannelNames;
+
     interface AssetConfigurationUiBinder extends UiBinder<Widget, AssetConfigurationUi> {
     }
 
@@ -375,12 +377,19 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
 
     public void setModel(AssetModel model) {
         this.model = model;
+        this.savedChannelNames = new HashSet<>(model.getChannelNames());
 
         AssetConfigurationUi.this.channelTitle.setText(MSGS.channelTableTitle(
                 model.getConfiguration().getParameterValue(AssetConstants.ASSET_DRIVER_PROP.value())));
         renderForm();
         this.channelTable.redraw();
         setDirty(false);
+    }
+
+    List<String> getRemovedChannels() {
+        List<String> removed = new ArrayList<>(this.savedChannelNames);
+        removed.removeAll(this.model.getChannelNames());
+        return removed;
     }
 
     private void initColumnVisibilityMap() {

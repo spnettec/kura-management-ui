@@ -12,6 +12,7 @@
  *******************************************************************************/
 package org.eclipse.kura.web.client.ui.drivers.assets;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.eclipse.kura.web.client.ui.EntryClassUi;
@@ -131,6 +132,11 @@ public final class DriversAndAssetsRPC {
     }
 
     public static void updateConfiguration(final GwtConfigComponent config, final Callback<GwtConfigComponent> callback) {
+        updateConfiguration(config, Collections.emptyList(), callback);
+    }
+
+    static void updateConfiguration(GwtConfigComponent config, List<String> removedChannels,
+            Callback<GwtConfigComponent> callback) {
         EntryClassUi.showWaitModal();
         gwtXSRFService.generateSecurityToken(new AsyncCallback<GwtXSRFToken>() {
 
@@ -142,7 +148,7 @@ public final class DriversAndAssetsRPC {
 
             @Override
             public void onSuccess(GwtXSRFToken result) {
-                gwtDriverAssetService.updateDriverOrAssetConfiguration(result, config, new AsyncCallback<Void>() {
+                AsyncCallback<Void> updateResult = new AsyncCallback<Void>() {
 
                     @Override
                     public void onFailure(Throwable ex) {
@@ -154,7 +160,12 @@ public final class DriversAndAssetsRPC {
                     public void onSuccess(Void ignored) {
                         readCurrentConfiguration(result, config.getComponentId(), callback, null, 0);
                     }
-                });
+                };
+                if (removedChannels.isEmpty()) {
+                    gwtDriverAssetService.updateDriverOrAssetConfiguration(result, config, updateResult);
+                } else {
+                    gwtDriverAssetService.updateAssetConfiguration(result, config, removedChannels, updateResult);
+                }
             }
         });
     }

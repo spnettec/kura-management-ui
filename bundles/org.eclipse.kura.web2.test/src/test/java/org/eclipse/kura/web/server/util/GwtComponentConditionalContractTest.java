@@ -69,6 +69,50 @@ class GwtComponentConditionalContractTest {
             }
         }
     }
+
+    @Test
+    void assetChannelRemovalSendsExplicitDeletesForOnlyTheRemovedChannel() throws Exception {
+        try (var f = new Fixture()) {
+            var stored = f.current("remote-value");
+            when(stored.getConfigurationProperties()).thenReturn(Map.of("name", "remote-value",
+                    "discard#+name", "discard", "discard#node.id", "old", "discard-more#node.id", "keep"));
+            when(f.cs.getComponentConfiguration(PID)).thenReturn(stored);
+
+            GwtComponentServiceInternal.updateAssetConfiguration(form(TOKEN), List.of("discard"));
+
+            Map<String, Object> expected = new HashMap<>();
+            expected.put("name", "stale-page-value");
+            expected.put("discard#+name", null);
+            expected.put("discard#node.id", null);
+            verify(f.revisions).updateConfigurationsIfUnchanged(argThat(configs -> configs.size() == 1
+                    && configs.get(0).getConfigurationProperties().equals(expected)), eq(Map.of(PID, TOKEN)));
+        }
+    }
+
+    @Test
+    void assetChannelCannotBeEditedAndRemovedInTheSameWrite() throws Exception {
+        try (var f = new Fixture()) {
+            var config = form(TOKEN);
+            config.getParameters().get(0).setId("discard#node.id");
+
+            var error = assertThrows(GwtKuraException.class,
+                    () -> GwtComponentServiceInternal.updateAssetConfiguration(config, List.of("discard")));
+
+            assertEquals(GwtKuraErrorCode.ILLEGAL_ARGUMENT, error.getCode());
+            verifyNoInteractions(f.revisions);
+        }
+    }
+
+    @Test
+    void removalOfAnAbsentAssetChannelIsAConflict() throws Exception {
+        try (var f = new Fixture()) {
+            var error = assertThrows(GwtKuraException.class,
+                    () -> GwtComponentServiceInternal.updateAssetConfiguration(form(TOKEN), List.of("missing")));
+
+            assertEquals(GwtKuraErrorCode.CONFIGURATION_CONFLICT, error.getCode());
+            verifyNoInteractions(f.revisions);
+        }
+    }
     @Test void oneMissingBatchBaselineStopsBeforeCoreSubmission() throws Exception {
         try (var f = new Fixture()) {
             var other = form(null); other.setComponentId("other");

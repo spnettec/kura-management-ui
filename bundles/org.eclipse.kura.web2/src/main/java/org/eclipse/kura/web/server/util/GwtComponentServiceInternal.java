@@ -45,6 +45,7 @@ import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.driver.Driver;
 import org.eclipse.kura.locale.LocaleContextHolder;
 import org.eclipse.kura.util.service.ServiceUtil;
+import org.eclipse.kura.web.shared.AssetConstants;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.model.GwtConfigComponent;
@@ -124,7 +125,21 @@ public class GwtComponentServiceInternal {
     }
 
     public static void updateComponentConfigurations(List<GwtConfigComponent> gwtCompConfigs) throws GwtKuraException {
+        updateComponentConfigurations(gwtCompConfigs, Collections.emptySet());
+    }
 
+    public static void updateAssetConfiguration(GwtConfigComponent config, List<String> removedChannels)
+            throws GwtKuraException {
+        String separator = AssetConstants.CHANNEL_PROPERTY_SEPARATOR.value();
+        if (removedChannels == null || removedChannels.stream()
+                .anyMatch(name -> name == null || name.isEmpty() || name.contains(separator))) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
+        updateComponentConfigurations(Collections.singletonList(config), new HashSet<>(removedChannels));
+    }
+
+    private static void updateComponentConfigurations(List<GwtConfigComponent> gwtCompConfigs,
+            Set<String> removedChannels) throws GwtKuraException {
         ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
         List<ComponentConfiguration> componentConfigurations = new ArrayList<>();
         Map<String, String> revisions = new HashMap<>();
@@ -139,7 +154,7 @@ public class GwtComponentServiceInternal {
                         || revisions.put(gwtCompConfig.getComponentId(), gwtCompConfig.getConfigurationRevision()) != null) {
                     throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.CONFLICT);
                 }
-                componentConfigurations.add(getComponentConfiguration(cs, gwtCompConfig));
+                componentConfigurations.add(getComponentConfiguration(cs, gwtCompConfig, removedChannels));
             }
             ConfigurationRevisionService service = ServiceLocator.getInstance()
                     .getService(ConfigurationRevisionService.class);
@@ -158,7 +173,7 @@ public class GwtComponentServiceInternal {
     }
 
     private static ComponentConfiguration getComponentConfiguration(ConfigurationService cs,
-            GwtConfigComponent gwtCompConfig) throws KuraException {
+            GwtConfigComponent gwtCompConfig, Set<String> removedChannels) throws KuraException {
         Map<String, Object> properties = new HashMap<>();
         ComponentConfiguration currentCC = cs.getComponentConfiguration(gwtCompConfig.getComponentId());
 
@@ -182,6 +197,23 @@ public class GwtComponentServiceInternal {
         // Force kura.service.pid into properties, if originally present
         if (currentConfigProp.get(KURA_SERVICE_PID) != null) {
             properties.put(KURA_SERVICE_PID, currentConfigProp.get(KURA_SERVICE_PID));
+        }
+        for (String channel : removedChannels) {
+            String prefix = channel + AssetConstants.CHANNEL_PROPERTY_SEPARATOR.value();
+            if (properties.keySet().stream().anyMatch(key -> key.startsWith(prefix))) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.INVALID_ARGUMENT);
+            }
+            // The ordinary Core write is a patch. Null explicitly removes a stored property.
+            boolean found = false;
+            for (String key : currentConfigProp.keySet()) {
+                if (key.startsWith(prefix)) {
+                    properties.put(key, null);
+                    found = true;
+                }
+            }
+            if (!found) {
+                throw new ConfigurationRevisionService.Rejected(ConfigurationRevisionService.Reason.CONFLICT);
+            }
         }
         return new ComponentConfigurationImpl(currentCC.getPid(), null, properties);
     }

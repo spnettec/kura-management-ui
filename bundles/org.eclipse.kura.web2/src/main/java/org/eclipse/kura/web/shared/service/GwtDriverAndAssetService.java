@@ -83,6 +83,10 @@ public interface GwtDriverAndAssetService extends RemoteService {
     @Audit(componentName = "UI Asset", description = "Update driver or asset configuration")
     public void updateDriverOrAssetConfiguration(GwtXSRFToken token, GwtConfigComponent config) throws GwtKuraException;
 
+    @Audit(componentName = "UI Asset", description = "Update asset configuration and remove channels")
+    public void updateAssetConfiguration(GwtXSRFToken token, GwtConfigComponent config, List<String> removedChannels)
+            throws GwtKuraException;
+
     @Audit(componentName = "UI Asset", description = "Delete driver or asset configuration")
     public void deleteDriverOrAssetConfiguration(GwtXSRFToken token, String pid, boolean takeSnapshot)
             throws GwtKuraException;

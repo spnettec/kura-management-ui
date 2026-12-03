@@ -126,7 +126,7 @@ public class AssetMgmtUi extends Composite {
             @Override
             public void onApply() {
                 final GwtConfigComponent newConfig = assetUi.getConfiguration();
-                DriversAndAssetsRPC.updateConfiguration(newConfig, result1 -> {
+                DriversAndAssetsRPC.updateConfiguration(newConfig, assetUi.getRemovedChannels(), result1 -> {
                     configurations.setConfiguration(result1);
                     final String driverPid = result1.getParameterValue(AssetConstants.ASSET_DRIVER_PROP.value());
                     final AssetModel current = new AssetModelImpl(new GwtConfigComponent(result1),

@@ -412,6 +412,17 @@ public class GwtDriverAndAssetServiceImpl extends OsgiRemoteServiceServlet imple
     }
 
     @Override
+    public void updateAssetConfiguration(GwtXSRFToken token, GwtConfigComponent config, List<String> removedChannels)
+            throws GwtKuraException {
+        checkXSRFToken(token);
+        if (config == null || config.getComponentId() == null
+                || !GwtServerUtil.providesService(config.getComponentId(), Asset.class)) {
+            throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ARGUMENT);
+        }
+        GwtComponentServiceInternal.updateAssetConfiguration(config, removedChannels);
+    }
+
+    @Override
     public void deleteDriverOrAssetConfiguration(GwtXSRFToken token, String pid, boolean takeSnapshot)
             throws GwtKuraException {
 
