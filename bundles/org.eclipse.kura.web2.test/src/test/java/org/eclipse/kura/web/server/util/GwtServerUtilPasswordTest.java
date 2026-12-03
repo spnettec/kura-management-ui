@@ -26,6 +26,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
@@ -165,9 +166,9 @@ public class GwtServerUtilPasswordTest {
                 .thenReturn(new ComponentConfigurationImpl("test.pid", null, new HashMap<>()));
         Method method = GwtComponentServiceInternal.class.getDeclaredMethod(
                 "getComponentConfiguration", ConfigurationService.class,
-                GwtConfigComponent.class);
+                GwtConfigComponent.class, Set.class);
         method.setAccessible(true);
-        ComponentConfiguration result = (ComponentConfiguration) method.invoke(null, service, this.gwtConfig);
+        ComponentConfiguration result = (ComponentConfiguration) method.invoke(null, service, this.gwtConfig, Set.of());
         assertFalse(result.getConfigurationProperties().containsKey(PASSWORD));
     }
 
