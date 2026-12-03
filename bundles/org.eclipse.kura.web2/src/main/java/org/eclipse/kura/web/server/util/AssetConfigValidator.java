@@ -214,8 +214,7 @@ public class AssetConfigValidator {
                 }
 
                 try {
-                    final Object defaultValue = validate(ad, ad.getDefault(), new ArrayList<>(), 0,
-                            nullValueAsEmptyString);
+                    final Object defaultValue = validate(ad, ad.getDefault(), nullValueAsEmptyString);
                     result.add(GwtServerUtil.toGwtConfigParameter(ad, defaultValue));
                 } catch (final Exception e) {
                     logger.warn("Ad default value is probably not valid", e);
@@ -232,7 +231,6 @@ public class AssetConfigValidator {
             }
 
             String channelName = "";
-            List<String> errors = new ArrayList<>();
             for (int i = 0; i < record.size(); i++) {
                 final Tad ad = adsByIndex.get(i);
                 String token = record.get(i);
@@ -241,11 +239,7 @@ public class AssetConfigValidator {
                     channelName = token;
                 }
                 try {
-                    final Object value = validate(ad, token, errors, record.getRecordNumber(),
-                            nullValueAsEmptyString);
-                    if (!errors.isEmpty()) {
-                        throw new InvalidCsvException(record.getRecordNumber());
-                    }
+                    final Object value = validate(ad, token, nullValueAsEmptyString);
                     parameterConsumer.accept(GwtServerUtil.toGwtConfigParameter(ad, value));
                 } catch (ValidationException ex) {
                     throw new InvalidCsvException(record.getRecordNumber());
@@ -332,15 +326,7 @@ public class AssetConfigValidator {
         }
     }
 
-    private String errorString(long lineNumber, Tad field, String value) {
-        return new StringBuilder().append("\"").append(value).append("\" is not a valid value for field ")
-                .append(field.getName()).append(" on line ").append(String.valueOf(lineNumber)).append(".").toString();
-    }
-
-    // Validates all the entered values
-    protected Object validate(Tad field, String value, List<String> errors, long lineNumber,
-            Boolean nullValueAsEmptyString) throws ValidationException {
-
+    private Object validate(Tad field, String value, Boolean nullValueAsEmptyString) throws ValidationException {
         String trimmedValue = value.trim();
         final boolean isEmpty = trimmedValue.isEmpty();
         final boolean convertNullToEmptyString = nullToEmptyStringValueManagement(field, nullValueAsEmptyString);
@@ -357,13 +343,6 @@ public class AssetConfigValidator {
                     foundEqual |= o.getValue().trim().equals(value.trim());
                 }
                 if (!foundEqual) {
-                    final StringBuilder sb = new StringBuilder();
-                    sb.append("Value \"").append(value).append("\" on line ").append(String.valueOf(lineNumber))
-                            .append(" should be one of [");
-                    field.getOption().forEach(option -> sb.append("\"").append(option.getValue()).append("\", "));
-                    sb.delete(sb.length() - 2, sb.length());
-                    sb.append("]");
-                    errors.add(sb.toString());
                     throw new ValidationException();
                 }
             }
@@ -371,29 +350,27 @@ public class AssetConfigValidator {
             try {
                 switch (field.getType()) {
                 case CHAR:
-                    return new CharGwtValue(trimmedValue, field, errors).getValue();
+                    return new CharGwtValue(trimmedValue, field).getValue();
                 case STRING:
-                    return new StringGwtValue(trimmedValue, field, errors).getValue();
+                    return new StringGwtValue(trimmedValue, field).getValue();
                 case FLOAT:
-                    return new FloatGwtValue(trimmedValue, field, errors).getValue();
+                    return new FloatGwtValue(trimmedValue, field).getValue();
                 case INTEGER:
-                    return new IntegerGwtValue(trimmedValue, field, errors).getValue();
+                    return new IntegerGwtValue(trimmedValue, field).getValue();
                 case SHORT:
-                    return new ShortGwtValue(trimmedValue, field, errors).getValue();
+                    return new ShortGwtValue(trimmedValue, field).getValue();
                 case BYTE:
-                    return new ByteGwtValue(trimmedValue, field, errors).getValue();
+                    return new ByteGwtValue(trimmedValue, field).getValue();
                 case LONG:
-                    return new LongGwtValue(trimmedValue, field, errors).getValue();
+                    return new LongGwtValue(trimmedValue, field).getValue();
                 case DOUBLE:
-                    return new DoubleGwtValue(trimmedValue, field, errors).getValue();
+                    return new DoubleGwtValue(trimmedValue, field).getValue();
                 case BOOLEAN:
-                    return new BooleanGwtValue(trimmedValue, field, errors).getValue();
+                    return new BooleanGwtValue(trimmedValue, field).getValue();
                 default:
-                    errors.add("Unsupported data type: " + field.getType().toString());
-                    break;
+                    throw new ValidationException();
                 }
             } catch (NumberFormatException ex) {
-                errors.add(errorString(lineNumber, field, value));
                 throw new ValidationException();
             }
         }
@@ -414,11 +391,6 @@ public class AssetConfigValidator {
         return !isEmpty || convertNullToEmptyString;
     }
 
-    protected interface ValidationErrorConsumer {
-
-        public void addError(String errorMsg);
-    }
-
     protected class ValidationException extends Exception {
 
         private static final long serialVersionUID = 5954147929480218028L;
@@ -436,11 +408,11 @@ public class AssetConfigValidator {
 
         T value;
 
-        public GwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            setValue(csvInput, param, errors);
+        public GwtValue(String csvInput, Tad param) throws ValidationException {
+            setValue(csvInput, param);
         }
 
-        public abstract void setValue(String csvInput, Tad param, List<String> errors) throws ValidationException;
+        public abstract void setValue(String csvInput, Tad param) throws ValidationException;
 
         public Object getValue() {
             return this.value;
@@ -449,12 +421,12 @@ public class AssetConfigValidator {
 
     private class BooleanGwtValue extends GwtValue<Object> {
 
-        public BooleanGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public BooleanGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad param) throws ValidationException {
             this.value = Boolean.parseBoolean(csvInput);
 
         }
@@ -463,23 +435,20 @@ public class AssetConfigValidator {
 
     private class CharGwtValue extends GwtValue<Object> {
 
-        public CharGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public CharGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = csvInput.charAt(0);
             if (csvInput.length() > 1) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMin() != null && field.getMin().charAt(0) > csvInput.charAt(0)) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && field.getMax().charAt(0) < csvInput.charAt(0)) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
 
@@ -488,12 +457,12 @@ public class AssetConfigValidator {
 
     private class StringGwtValue extends GwtValue<Object> {
 
-        public StringGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public StringGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = csvInput;
             int configMinValue = 0;
             int configMaxValue = Integer.MAX_VALUE;
@@ -509,11 +478,9 @@ public class AssetConfigValidator {
             }
 
             if (String.valueOf(csvInput).length() < configMinValue) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (String.valueOf(csvInput).length() > configMaxValue) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
         }
@@ -521,19 +488,17 @@ public class AssetConfigValidator {
 
     private class LongGwtValue extends GwtValue<Object> {
 
-        public LongGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public LongGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = Long.parseLong(csvInput);
             if (field.getMin() != null && Long.parseLong(field.getMin()) > (Long) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && Long.parseLong(field.getMax()) < (Long) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
 
@@ -542,19 +507,17 @@ public class AssetConfigValidator {
 
     private class DoubleGwtValue extends GwtValue<Object> {
 
-        public DoubleGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public DoubleGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = Double.parseDouble(csvInput);
             if (field.getMin() != null && Double.parseDouble(field.getMin()) > (Double) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && Double.parseDouble(field.getMax()) < (Double) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
 
@@ -563,19 +526,17 @@ public class AssetConfigValidator {
 
     private class ByteGwtValue extends GwtValue<Object> {
 
-        public ByteGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public ByteGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = Byte.parseByte(csvInput);
             if (field.getMin() != null && Byte.parseByte(field.getMin()) > (Byte) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && Byte.parseByte(field.getMax()) < (Byte) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
         }
@@ -583,19 +544,17 @@ public class AssetConfigValidator {
 
     private class ShortGwtValue extends GwtValue<Object> {
 
-        public ShortGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public ShortGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = Short.parseShort(csvInput);
             if (field.getMin() != null && Short.parseShort(field.getMin()) > (Short) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && Short.parseShort(field.getMax()) < (Short) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
 
@@ -604,19 +563,17 @@ public class AssetConfigValidator {
 
     private class IntegerGwtValue extends GwtValue<Object> {
 
-        public IntegerGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public IntegerGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = Integer.parseInt(csvInput);
             if (field.getMin() != null && Integer.parseInt(field.getMin()) > (Integer) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && Integer.parseInt(field.getMax()) < (Integer) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
 
@@ -625,19 +582,17 @@ public class AssetConfigValidator {
 
     private class FloatGwtValue extends GwtValue<Object> {
 
-        public FloatGwtValue(String csvInput, Tad param, List<String> errors) throws ValidationException {
-            super(csvInput, param, errors);
+        public FloatGwtValue(String csvInput, Tad param) throws ValidationException {
+            super(csvInput, param);
         }
 
         @Override
-        public void setValue(String csvInput, Tad field, List<String> errors) throws ValidationException {
+        public void setValue(String csvInput, Tad field) throws ValidationException {
             this.value = Float.parseFloat(csvInput);
             if (field.getMin() != null && Float.parseFloat(field.getMin()) > (Float) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
             if (field.getMax() != null && Float.parseFloat(field.getMax()) < (Float) this.value) {
-                errors.add(errorString(AssetConfigValidator.this.lineNumber, field, csvInput));
                 throw new ValidationException();
             }
         }
