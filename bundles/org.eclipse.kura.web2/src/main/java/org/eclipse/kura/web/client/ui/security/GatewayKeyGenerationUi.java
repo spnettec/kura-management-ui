@@ -23,6 +23,7 @@ public final class GatewayKeyGenerationUi extends Composite {
     private static final Messages M = GWT.create(Messages.class);
     private static final String STORAGE = "yofc.kura.gateway-key-generation.workflow.v1";
     private static final String[] IDS = {"preparationId", "verificationId", "handoffId", "publicationId", "startOperationId"};
+    private static final int RECENT_CLOSED_ATTEMPTS = 32;
     private final GwtGatewayKeyHandoffServiceAsync service = GWT.create(GwtGatewayKeyHandoffService.class);
     private final GwtSecurityTokenServiceAsync tokens = GWT.create(GwtSecurityTokenService.class);
     private final Button sourceButton = button(M.gatewayGenerationReadSource()), query = button(M.gatewayGenerationQuery()),
@@ -314,8 +315,12 @@ public final class GatewayKeyGenerationUi extends Composite {
         if (!step.equals(unsentStep())) { finish(generation,M.gatewayGenerationUnknown()); return; }
         try {
             boolean rootClosed=closedStep();JSONObject next=parse(stored), closed=new JSONObject();
-            JSONArray attempts=next.get("closedAttempts")==null?new JSONArray():next.get("closedAttempts").isArray();
-            if (attempts.size()>=32) { throw new IllegalStateException(); }
+            JSONArray previous=next.get("closedAttempts")==null?new JSONArray():next.get("closedAttempts").isArray();
+            JSONArray attempts=new JSONArray();
+            // The server retains the proofs for these closed steps. The browser only displays the most recent ones.
+            for (int i=Math.max(0,previous.size()-RECENT_CLOSED_ATTEMPTS+1);i<previous.size();i++) {
+                attempts.set(attempts.size(),previous.get(i));
+            }
             closed.put("step",new JSONString(step)); for (String name:IDS) { closed.put(name,new JSONString(id(name))); } attempts.set(attempts.size(),closed); next.put("closedAttempts",attempts);
             if(rootClosed)closed.put("resultSource",new JSONString("ROOT_ADMISSION_CLOSED"));
             if ("preparationId".equals(step)) {
@@ -378,7 +383,7 @@ public final class GatewayKeyGenerationUi extends Composite {
         if ((!value.get("preparationSent").isBoolean().booleanValue() && (value.get("verificationSent").isBoolean().booleanValue() || value.get("issuanceSent").isBoolean().booleanValue()))
                 || (value.get("issuanceSent").isBoolean().booleanValue() && !value.get("verificationSent").isBoolean().booleanValue())) { throw new IllegalArgumentException(); }
         if (value.get("closedAttempts")!=null) {
-            JSONArray attempts=value.get("closedAttempts").isArray(); if (attempts==null || attempts.size()>32) { throw new IllegalArgumentException(); }
+            JSONArray attempts=value.get("closedAttempts").isArray(); if (attempts==null || attempts.size()>RECENT_CLOSED_ATTEMPTS) { throw new IllegalArgumentException(); }
             for (int i=0;i<attempts.size();i++) {
                 JSONObject closed=attempts.get(i).isObject(); if (closed==null || (closed.size()!=6 && !(closed.size()==7 && "ROOT_ADMISSION_CLOSED".equals(text(closed,"resultSource"))))
                         || !java.util.Set.of("preparationId","verificationId","handoffId","revokedHandoff","closedHandoff").contains(text(closed,"step"))) { throw new IllegalArgumentException(); }
