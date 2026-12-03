@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -115,6 +117,95 @@ class GatewayKeySenderAdmissionTest {
     private GatewayKeyWorkflowAdmission gate(GatewayKeySenderAdmission sender) throws Exception {
         return new GatewayKeyWorkflowAdmission(temporary.toRealPath(),GatewayKeyJournalTest::absent,r->null,r->null,sender);
     }
+    private Path fullNoDispatchHistory() throws Exception {
+        Path data = temporary.toRealPath();
+        var receipts = new GatewayKeyNoDispatchJournal(data);
+        for (int i = 0; i < 64; i++) {
+            String id = GatewayKeyProtocolTest.id();
+            JsonObject operation = request();
+            operation.addProperty("operationId", id);
+            var kind = GatewayKeyWorkflowAdmission.Kind.LEGACY;
+            receipts.record(kind, id, GatewayKeyNoDispatchJournal.metadata(kind, operation, "admin"));
+        }
+        return data.resolve("gateway-key-not-dispatched");
+    }
+
+    private void blockGenerationSender() throws Exception {
+        Path journal = Files.createDirectory(temporary.toRealPath().resolve("gateway-key-generations"),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        String id = GatewayKeyProtocolTest.id();
+        JsonObject intent = GatewayKeyProtocol.request("generation-prepare");
+        intent.addProperty("operationId", id);
+        intent.addProperty("operator", "admin");
+        JsonObject source = new JsonObject();
+        source.addProperty("keySha256", "a".repeat(64));
+        source.add("ringSha256", JsonNull.INSTANCE);
+        intent.add("expectedSource", source);
+        var file = Files.createFile(journal.resolve(id + ".json"),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        Files.writeString(file, intent.toString());
+    }
+
+    @Test void aFullNoDispatchJournalClosesTheFreshBlockedRequestWithoutAKeyWriter() throws Exception {
+        Path history = fullNoDispatchHistory();
+        var before = GatewayKeyJournalTest.files(history);
+        blockGenerationSender();
+        Root root = new Root();
+        var kind = GatewayKeyWorkflowAdmission.Kind.LEGACY;
+        String id = GatewayKeySenderNamespaceTest.ID;
+
+        var denied = assertThrows(GatewayKeyWorkflowAdmission.NotDispatched.class,
+                () -> gate(sender(root)).submit(kind, id, request(), "admin", () -> fail("unexpected key writer")));
+        assertEquals("NOT_ADMITTED", denied.legacyResult().state);
+        assertEquals("ROOT_ADMISSION_CLOSED", denied.legacyResult().resultSource);
+        assertEquals(1, root.reservations);
+        assertEquals(1, root.closes);
+        assertEquals(before, GatewayKeyJournalTest.files(history));
+        assertEquals("NOT_ADMITTED", gate(sender(root)).originalReceipt(kind, id, "admin").legacyResult().state);
+        assertThrows(IOException.class, () -> gate(sender(root)).originalReceipt(kind, id, "other-admin"));
+        assertThrows(GatewayKeyWorkflowAdmission.NotDispatched.class,
+                () -> gate(sender(root)).submit(kind, id, request(), "admin", () -> fail("old ID became a writer")));
+        assertEquals(1, root.reservations);
+        assertEquals(1, root.closes);
+        assertFalse(Files.exists(temporary.resolve("gateway-key-operations")));
+    }
+
+    @Test void positiveRootRejectionAtCapacityNeedsOnlyTheOriginalRead() throws Exception {
+        var before = GatewayKeyJournalTest.files(fullNoDispatchHistory());
+        Root root = new Root();
+        root.denied = true;
+        var kind = GatewayKeyWorkflowAdmission.Kind.LEGACY;
+        String id = GatewayKeySenderNamespaceTest.ID;
+
+        assertThrows(GatewayKeyWorkflowAdmission.NotDispatched.class,
+                () -> gate(sender(root)).submit(kind, id, request(), "admin", () -> fail("unexpected key writer")));
+        assertEquals("NOT_ADMITTED", gate(sender(root)).originalReceipt(kind, id, "admin").legacyResult().state);
+        assertEquals(1, root.reservations);
+        assertEquals(0, root.closes);
+        assertEquals(before, GatewayKeyJournalTest.files(temporary.resolve("gateway-key-not-dispatched")));
+    }
+
+    @Test void lostCapacityClosureStaysUnknownUntilTheOriginalIsExplicitlyClosed() throws Exception {
+        fullNoDispatchHistory();
+        blockGenerationSender();
+        Root root = new Root();
+        root.loseClose = true;
+        var kind = GatewayKeyWorkflowAdmission.Kind.LEGACY;
+        String id = GatewayKeySenderNamespaceTest.ID;
+
+        assertThrows(IOException.class,
+                () -> gate(sender(root)).submit(kind, id, request(), "admin", () -> fail("unexpected key writer")));
+        assertEquals(1, root.reservations);
+        assertEquals(1, root.closes);
+        assertNull(gate(sender(root)).originalReceipt(kind, id, "admin"));
+        root.loseClose = false;
+        assertTrue(gate(sender(root)).senderAdmissions("admin").get(0).closeAllowed);
+        gate(sender(root)).closeSenderAdmission(kind, id, "admin");
+        assertEquals("NOT_ADMITTED", gate(sender(root)).originalReceipt(kind, id, "admin").legacyResult().state);
+        assertEquals(1, root.reservations);
+        assertEquals(2, root.closes);
+    }
+
     private GatewayKeySenderAdmission lostReservation(Root root) throws Exception {
         root.lose=true;var sender=sender(root);
         assertThrows(IOException.class,()->sender.submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,GatewayKeySenderNamespaceTest.ID,request(),"admin",()->fail("lost permit cannot call writer")));

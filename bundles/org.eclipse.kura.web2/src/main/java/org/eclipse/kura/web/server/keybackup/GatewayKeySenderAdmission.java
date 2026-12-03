@@ -136,6 +136,17 @@ public final class GatewayKeySenderAdmission {
         return value.metadata.deepCopy();
     }
 
+    void refuseFresh(GatewayKeyWorkflowAdmission.Kind kind, String id, JsonObject request, String operator)
+            throws Exception {
+        try {
+            // Reserve this ID without entering the key journal or issuing a sender-command.
+            submit(kind, id, request, operator, () -> null);
+        } catch (NotAdmitted alreadyRefused) {
+            return;
+        }
+        close(kind, id, operator);
+    }
+
     JsonObject metadata(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator) throws Exception {
         Attempt value=attempt(id);
         if(value.kind!=kind || operator!=null && !operator.equals(text(value.metadata,"operator")))throw new IOException("FORBIDDEN");

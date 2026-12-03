@@ -23,6 +23,12 @@ import com.google.gson.JsonObject;
 final class GatewayKeyNoDispatchJournal {
     private static final String SCHEMA = "yofc.kura.gateway-key.no-dispatch.v1";
     private static final int LIMIT = 64;
+    static final class Capacity extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        Capacity() { super("CAPACITY"); }
+    }
+
     private final Path data, root;
     private final GatewayKeyNoDispatchArchive archive;
     private final GatewayKeyPrivateArchive history;
@@ -103,7 +109,7 @@ final class GatewayKeyNoDispatchJournal {
         validate(kind,request); if (!id.equals(id(kind,request))) { throw new IllegalArgumentException(); }
         list();
         List<Path> slots=new ArrayList<>();if(Files.exists(this.root,LinkOption.NOFOLLOW_LINKS))try(Stream<Path> files=Files.list(this.root)){slots=files.collect(Collectors.toList());}
-        if(active(slots)>=LIMIT) { throw new IOException("CAPACITY"); }
+        if(active(slots)>=LIMIT) { throw new Capacity(); }
         if (!Files.exists(this.root,LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectory(this.root,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))); sync(this.data);
         }

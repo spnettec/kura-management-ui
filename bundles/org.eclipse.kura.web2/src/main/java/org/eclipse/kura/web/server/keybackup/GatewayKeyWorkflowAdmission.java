@@ -137,7 +137,7 @@ public final class GatewayKeyWorkflowAdmission {
                     // Also refuse to conceal a Root UUID that predates this sender's inventory.
                     requireNoOwningIntent(id);
                     requireMissingOriginal(kind,id);
-                    throw receipts.record(kind,id,metadata);
+                    throw recordRefusal(receipts, kind, id, metadata, request, operator, false);
                 }
             }
             if(first && this.sender!=null) {
@@ -146,11 +146,24 @@ public final class GatewayKeyWorkflowAdmission {
                 catch(GatewayKeySenderAdmission.NotAdmitted rootDenied) {
                     // Root durably refused intake and this key-journal callback never ran.
                     requireNoOwningIntent(id);requireMissingOriginal(kind,id);
-                    throw receipts.record(kind,id,metadata);
+                    throw recordRefusal(receipts, kind, id, metadata, request, operator, true);
                 }
             }
             return originalOrFirstWriter.call();
         });
+    }
+
+    private NotDispatched recordRefusal(GatewayKeyNoDispatchJournal receipts, Kind kind, String id,
+            JsonObject metadata, JsonObject request, String operator, boolean rootRefused) throws Exception {
+        try {
+            return receipts.record(kind, id, metadata);
+        } catch (GatewayKeyNoDispatchJournal.Capacity full) {
+            if (this.sender == null) { throw full; }
+            if (!rootRefused) { this.sender.refuseFresh(kind, id, request, operator); }
+            requireMissingOriginal(kind, id);
+            this.sender.retainClosed(kind, id, operator, new JsonObject());
+            return new NotDispatched(kind, metadata, true);
+        }
     }
     public NotDispatched originalReceipt(Kind kind,String id,String operator) throws Exception {
         GatewayKeyProtocol.id(id); return readLocked(() -> receiptLocked(kind,id,operator));
@@ -200,7 +213,14 @@ public final class GatewayKeyWorkflowAdmission {
                 requireMissingOriginal(kind,id);this.sender.retainClosed(kind,id,operator,files);return null;
             }
             NotDispatched previous=receiptLocked(kind,id,operator);
-            if(previous==null) { new GatewayKeyNoDispatchJournal(this.data.toRealPath()).record(kind,id,metadata); }
+            if (previous == null) {
+                GatewayKeyNoDispatchJournal receipts = new GatewayKeyNoDispatchJournal(this.data.toRealPath());
+                try {
+                    receipts.record(kind, id, metadata);
+                } catch (GatewayKeyNoDispatchJournal.Capacity full) {
+                    this.sender.retainClosed(kind, id, operator, new JsonObject());
+                }
+            }
             else if(!previous.request.equals(metadata)) { throw new IOException("CONFLICT"); }
             return null;
         });

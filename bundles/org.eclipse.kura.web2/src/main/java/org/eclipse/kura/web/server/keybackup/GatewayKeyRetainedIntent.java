@@ -21,13 +21,16 @@ final class GatewayKeyRetainedIntent {
     }
     static JsonObject snapshot(Path data,GatewayKeyWorkflowAdmission.Kind kind,String id,JsonObject metadata) throws Exception {
         GatewayKeyNoDispatchJournal.validate(kind,metadata);JsonObject files=new JsonObject();Path owning=path(data,kind,id);
+        boolean found = false;
         for(var candidate:GatewayKeyWorkflowAdmission.Kind.values()) {
             Path slot=path(data,candidate,id),parent=slot.getParent();
             try { directory(data,parent); } catch(NoSuchFileException absent) { continue; }
             try { Files.readAttributes(slot,java.nio.file.attribute.BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS); }
             catch(NoSuchFileException absent) { continue; }
             if(candidate!=kind)throw new IOException("CONFLICT");
+            found = true;
         }
+        if (!found) { return files; }
         if(kind==GatewayKeyWorkflowAdmission.Kind.LEGACY) {
             if(!new GatewayKeyJournal(owning.getParent()).retainedMetadata(id).equals(metadata))throw new IOException("CONFLICT");
             directory(data,owning);List<Path> entries;
