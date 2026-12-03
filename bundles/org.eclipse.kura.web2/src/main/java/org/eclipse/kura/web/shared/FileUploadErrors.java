@@ -20,6 +20,7 @@ public final class FileUploadErrors {
 
     private static final String SIZE_LIMIT_EXCEEDED_PREFIX = "UPLOAD_SIZE_LIMIT_EXCEEDED:";
     private static final String UPLOAD_ALREADY_IN_PROGRESS = "UPLOAD_ALREADY_IN_PROGRESS";
+    private static final String INVALID_CHANNEL_CSV_PREFIX = "INVALID_CHANNEL_CSV:";
 
     private FileUploadErrors() {}
 
@@ -29,6 +30,10 @@ public final class FileUploadErrors {
 
     public static String uploadAlreadyInProgress() {
         return UPLOAD_ALREADY_IN_PROGRESS;
+    }
+
+    public static String invalidChannelCsv(long recordNumber) {
+        return INVALID_CHANNEL_CSV_PREFIX + recordNumber;
     }
 
     /**
@@ -42,16 +47,25 @@ public final class FileUploadErrors {
      * Returns the maximum upload size reported in the response, or -1 if the response is not a size limit error.
      */
     public static long parseSizeLimitExceeded(String response) {
+        return parseNumber(response, SIZE_LIMIT_EXCEEDED_PREFIX);
+    }
+
+    /** Returns a CSV record number, zero for a file-wide error, or -1 for other responses. */
+    public static long parseInvalidChannelCsv(String response) {
+        return parseNumber(response, INVALID_CHANNEL_CSV_PREFIX);
+    }
+
+    private static long parseNumber(String response, String prefix) {
         if (response == null) {
             return -1;
         }
 
-        int start = response.indexOf(SIZE_LIMIT_EXCEEDED_PREFIX);
+        int start = response.indexOf(prefix);
         if (start == -1) {
             return -1;
         }
 
-        start += SIZE_LIMIT_EXCEEDED_PREFIX.length();
+        start += prefix.length();
         int end = start;
         while (end < response.length() && Character.isDigit(response.charAt(end))) {
             end++;

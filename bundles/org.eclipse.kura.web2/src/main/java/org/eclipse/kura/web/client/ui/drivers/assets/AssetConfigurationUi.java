@@ -285,7 +285,7 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
                             EntryClassUi.hideWaitModal();
                             if (!FailureHandler.handleUploadRejected(htmlResponse)) {
                                 logger.log(Level.SEVERE, MSGS.information() + ": " + MSGS.fileUploadFailure());
-                                FailureHandler.handle(new Exception(htmlResponse));
+                                FailureHandler.showErrorMessage(MSGS.fileUploadFailure());
                             }
                         }
                     });

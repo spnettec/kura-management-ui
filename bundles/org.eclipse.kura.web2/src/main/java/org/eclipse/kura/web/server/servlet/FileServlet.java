@@ -62,7 +62,9 @@ import org.eclipse.kura.util.service.ServiceUtil;
 import org.eclipse.kura.web.server.KuraRemoteServiceServlet;
 import org.eclipse.kura.web.server.RequiredPermissions.Mode;
 import org.eclipse.kura.web.server.util.AssetConfigValidator;
+import org.eclipse.kura.web.server.util.AssetConfigValidator.InvalidCsvException;
 import org.eclipse.kura.web.server.util.ServiceLocator;
+import org.eclipse.kura.web.shared.FileUploadErrors;
 import org.eclipse.kura.web.shared.GwtKuraErrorCode;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.KuraPermission;
@@ -313,14 +315,12 @@ public class FileServlet extends AuditServlet {
     private void doPostAsset(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         try (UploadRequest upload = new UploadRequest(this.diskFileItemFactory)) {
             upload.setHeaderCharset(StandardCharsets.UTF_8);
-            List<String> errors = new ArrayList<>();
 
             HttpSession session = req.getSession(false);
 
             try {
                 upload.parse(req);
             } catch (FileUploadException e) {
-                errors.add(ERROR_PARSING_THE_FILE_UPLOAD_REQUEST);
                 resp.getWriter().write("Error parsing the file upload request.");
                 throw new IOException(e);
             }
@@ -336,8 +336,7 @@ public class FileServlet extends AuditServlet {
                 int fileItemsSize = fileItems.size();
                 if (fileItemsSize != 1) {
                     logger.error(EXPECTED_1_FILE_PATTERN, fileItemsSize);
-                    errors.add("Security error: please retry this operation.");
-                    throw new ServletException();
+                    throw new ServletException("Expected one channel CSV file.");
                 }
 
                 DiskFileItem fileItem = fileItems.get(0);
@@ -345,31 +344,25 @@ public class FileServlet extends AuditServlet {
                 String csvString = new String(data, StandardCharsets.UTF_8);
                 String assetPid = formFields.get("assetPid");
                 String driverPid = formFields.get("driverPid");
-                Boolean nullValueAsEmptyString = Boolean.parseBoolean(formFields.get("doEmptyStringConversion"));
+                boolean nullValueAsEmptyString = Boolean.parseBoolean(formFields.get("doEmptyStringConversion"));
 
                 List<GwtConfigParameter> parametersFromCsv = AssetConfigValidator.get().validateCsv(csvString, driverPid,
-                        errors, nullValueAsEmptyString);
+                        nullValueAsEmptyString);
 
                 final GwtConfigComponent config = new GwtConfigComponent();
                 config.setParameters(parametersFromCsv);
 
                 session.setAttribute("kura.csv.config." + assetPid, config);
 
+            } catch (InvalidCsvException e) {
+                resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                resp.setContentType("text/plain;charset=UTF-8");
+                resp.getWriter().write(FileUploadErrors.invalidChannelCsv(e.getRecordNumber()));
             } catch (GwtKuraException e) {
                 logger.error("Error updating device configuration", e);
                 throw new ServletException(e);
             } catch (ServletException ex) {
-                if (!errors.isEmpty()) {
-                    StringBuilder sb = new StringBuilder();
-                    errors.forEach(line -> sb.append(line).append("\n"));
-                    try {
-                        resp.getWriter().write(sb.toString());
-                    } catch (Exception e) {
-                        logger.error("Error while writing output", e);
-                    }
-                } else {
-                    logger.error("Servlet exception.", ex);
-                }
+                logger.error("Servlet exception.", ex);
                 throw ex;
             } catch (Exception ex2) {
                 logger.warn("Security error: please retry this operation correctly.", ex2);

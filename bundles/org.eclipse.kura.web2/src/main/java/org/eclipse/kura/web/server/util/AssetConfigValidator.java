@@ -15,6 +15,8 @@ package org.eclipse.kura.web.server.util;
 import static java.lang.String.format;
 import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_PID;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -59,8 +61,6 @@ public class AssetConfigValidator {
 
     private static Logger logger = LoggerFactory.getLogger(AssetConfigValidator.class);
 
-    private int lineNumber;
-
     public static AssetConfigValidator get() {
         return new AssetConfigValidator();
     }
@@ -87,23 +87,17 @@ public class AssetConfigValidator {
     }
 
     @SuppressWarnings("unchecked")
-    private void fillLists(List<Tad> metatypes, List<String> properties, String driverPid) throws Exception {
+    private void fillMetatypes(List<Tad> metatypes, String driverPid) throws Exception {
         ComponentConfiguration componentConfiguration = toComponentConfiguration(driverPid,
                 WireAssetChannelDescriptor.get().getDescriptor());
         if (componentConfiguration == null) {
             return;
         }
         OCD ocd = componentConfiguration.getLocalizedDefinition(LocaleContextHolder.getLocale().getLanguage());
-        ocd.getAD().forEach(element -> {
-            metatypes.add((Tad) element);
-            properties.add(element.getId());
-        });
+        ocd.getAD().forEach(element -> metatypes.add((Tad) element));
 
-        withDriver(driverPid,
-                descriptor -> ((List<Tad>) descriptor.getChannelDescriptor().getDescriptor()).forEach(element -> {
-                    metatypes.add(element);
-                    properties.add(element.getId());
-                }));
+        withDriver(driverPid, descriptor -> metatypes.addAll((List<Tad>) descriptor.getChannelDescriptor()
+                .getDescriptor()));
     }
 
     private static class ColumnHeaderInfo {
@@ -231,35 +225,30 @@ public class AssetConfigValidator {
             return result;
         }
 
-        public String scan(final CSVRecord line, final Consumer<GwtConfigParameter> parameterConsumer,
-                List<String> errors, Boolean nullValueAsEmptyString) {
-            String channelName = "";
-            boolean errorInChannel = false;
-            if (line.size() != adsByIndex.size()) {
-                errors.add("Incorrect number of fields in CSV line " + lineNumber);
-                errorInChannel = true;
+        public String scan(CSVRecord record, Consumer<GwtConfigParameter> parameterConsumer,
+                boolean nullValueAsEmptyString) throws InvalidCsvException {
+            if (record.size() != adsByIndex.size()) {
+                throw new InvalidCsvException(record.getRecordNumber());
             }
-            if (!errorInChannel) {
-                for (int i = 0; i < line.size(); i++) {
-                    try {
-                        String token = line.get(i);
-                        if (adsByIndex.get(i).getId().substring(1).equals("name")) {
-                            token = token.replace(" ", "_");
-                            token = token.replace("#", "_");
-                            token = token.replace("+", "_");
-                            channelName = token;
-                        }
-                        final Tad ad = adsByIndex.get(i);
-                        final Object value = validate(ad, token, errors, lineNumber, nullValueAsEmptyString);
 
-                        parameterConsumer.accept(GwtServerUtil.toGwtConfigParameter(ad, value));
-                    } catch (Exception ex) {
-                        errorInChannel = true;
+            String channelName = "";
+            List<String> errors = new ArrayList<>();
+            for (int i = 0; i < record.size(); i++) {
+                final Tad ad = adsByIndex.get(i);
+                String token = record.get(i);
+                if (ad.getId().equals("+name")) {
+                    token = token.replace(" ", "_").replace("#", "_").replace("+", "_");
+                    channelName = token;
+                }
+                try {
+                    final Object value = validate(ad, token, errors, record.getRecordNumber(),
+                            nullValueAsEmptyString);
+                    if (!errors.isEmpty()) {
+                        throw new InvalidCsvException(record.getRecordNumber());
                     }
-                    if (errorInChannel) {
-                        channelName = "";
-                        break;
-                    }
+                    parameterConsumer.accept(GwtServerUtil.toGwtConfigParameter(ad, value));
+                } catch (ValidationException ex) {
+                    throw new InvalidCsvException(record.getRecordNumber());
                 }
             }
 
@@ -268,50 +257,60 @@ public class AssetConfigValidator {
         }
     }
 
-    public List<GwtConfigParameter> validateCsv(String csv, String driverPid, List<String> errors,
-            Boolean nullValueAsEmptyString) throws ServletException {
-
+    public List<GwtConfigParameter> validateCsv(String csv, String driverPid, boolean nullValueAsEmptyString)
+            throws ServletException, InvalidCsvException {
+        final List<CSVRecord> records;
         try (CSVParser parser = CSVParser.parse(csv, CSVFormat.RFC4180)) {
-            errors.clear();
-            List<Tad> fullChannelMetatype = new ArrayList<>();
-            List<String> propertyNames = new ArrayList<>();
-            fillLists(fullChannelMetatype, propertyNames, driverPid);
-            List<GwtConfigParameter> updatedAssetProps = new ArrayList<>();
-            List<CSVRecord> lines = parser.getRecords();
-            Set<String> channels = new HashSet<>();
-            if (lines.size() <= 1) {
-                errors.add("Empty CSV file.");
-                throw new ValidationException();
-            }
-            this.lineNumber = 1;
-            final List<String> header = StreamSupport.stream(lines.remove(0).spliterator(), false)
-                    .collect(Collectors.toList());
-
-            final LineScanner scanner = new LineScanner(fullChannelMetatype, header, nullValueAsEmptyString);
-
-            lines.forEach(record -> {
-                final List<GwtConfigParameter> params = new ArrayList<>();
-                String channelName = scanner.scan(record, params::add, errors, nullValueAsEmptyString);
-                if (!channelName.isEmpty() && !channels.contains(channelName)) {
-                    channels.add(channelName);
-                    for (final GwtConfigParameter param : params) {
-                        final String id = channelName + "#" + param.getId();
-                        param.setId(id);
-                        updatedAssetProps.add(param);
-                    }
-                }
-            });
-            if (!errors.isEmpty()) {
-                throw new ValidationException();
-            }
-
-            return updatedAssetProps;
-
+            records = parser.getRecords();
+        } catch (IOException | UncheckedIOException ex) {
+            throw new InvalidCsvException(0);
+        }
+        if (records.size() <= 1) {
+            throw new InvalidCsvException(0);
+        }
+        List<Tad> fullChannelMetatype = new ArrayList<>();
+        try {
+            fillMetatypes(fullChannelMetatype, driverPid);
         } catch (Exception ex) {
-            errors.add("Validation exception on CSV file.");
-            throw new ServletException("Validation exception on CSV file.");
+            throw new ServletException("Cannot read channel metadata.", ex);
         }
 
+        final List<String> header = StreamSupport.stream(records.get(0).spliterator(), false)
+                .collect(Collectors.toList());
+        final LineScanner scanner;
+        try {
+            scanner = new LineScanner(fullChannelMetatype, header, nullValueAsEmptyString);
+        } catch (ValidationException ex) {
+            throw new InvalidCsvException(1);
+        }
+
+        List<GwtConfigParameter> updatedAssetProps = new ArrayList<>();
+        Set<String> channels = new HashSet<>();
+        for (CSVRecord record : records.subList(1, records.size())) {
+            List<GwtConfigParameter> params = new ArrayList<>();
+            String channelName = scanner.scan(record, params::add, nullValueAsEmptyString);
+            if (!channelName.isEmpty() && channels.add(channelName)) {
+                for (GwtConfigParameter param : params) {
+                    param.setId(channelName + "#" + param.getId());
+                    updatedAssetProps.add(param);
+                }
+            }
+        }
+        return updatedAssetProps;
+    }
+
+    public static final class InvalidCsvException extends Exception {
+
+        private static final long serialVersionUID = 1L;
+        private final long recordNumber;
+
+        private InvalidCsvException(long recordNumber) {
+            this.recordNumber = recordNumber;
+        }
+
+        public long getRecordNumber() {
+            return this.recordNumber;
+        }
     }
 
     private void withDriver(final String kuraServicePid, final ServiceConsumer<Driver> consumer) throws Exception {
@@ -333,13 +332,13 @@ public class AssetConfigValidator {
         }
     }
 
-    private String errorString(int lineNumber, Tad field, String value) {
+    private String errorString(long lineNumber, Tad field, String value) {
         return new StringBuilder().append("\"").append(value).append("\" is not a valid value for field ")
                 .append(field.getName()).append(" on line ").append(String.valueOf(lineNumber)).append(".").toString();
     }
 
     // Validates all the entered values
-    protected Object validate(Tad field, String value, List<String> errors, int lineNumber,
+    protected Object validate(Tad field, String value, List<String> errors, long lineNumber,
             Boolean nullValueAsEmptyString) throws ValidationException {
 
         String trimmedValue = value.trim();

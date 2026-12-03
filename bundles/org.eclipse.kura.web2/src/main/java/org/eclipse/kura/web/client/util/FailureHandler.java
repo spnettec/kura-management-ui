@@ -141,6 +141,13 @@ public class FailureHandler {
             showErrorMessage(MSGS.error(), MSGS.fileUploadAlreadyInProgress(), null);
             return true;
         }
+        long record = FileUploadErrors.parseInvalidChannelCsv(response);
+        if (record >= 0) {
+            String error = record == 0 ? MSGS.fileUploadInvalidChannelCsv()
+                    : MSGS.fileUploadInvalidChannelCsvRecord(Long.toString(record));
+            showErrorMessage(MSGS.error(), error, null);
+            return true;
+        }
         long limit = FileUploadErrors.parseSizeLimitExceeded(response);
         if (limit < 0) {
             return false;
