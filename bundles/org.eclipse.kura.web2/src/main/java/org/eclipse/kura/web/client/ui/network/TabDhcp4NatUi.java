@@ -184,7 +184,7 @@ public class TabDhcp4NatUi extends AbstractServicesUi implements NetworkTab {
     }
 
     @Override
-    public void setDirty(boolean flag) {
+    protected void onDirtyStateChanged(boolean flag) {
         this.dirty = flag;
         if (this.tabs.getButtons() != null) {
             this.tabs.getButtons().setButtonsDirty(flag);

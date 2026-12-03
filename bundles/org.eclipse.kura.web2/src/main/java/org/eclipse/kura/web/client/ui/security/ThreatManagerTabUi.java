@@ -114,11 +114,11 @@ public class ThreatManagerTabUi extends AbstractServicesUi implements Tab {
     }
 
     @Override
-    public void setDirty(boolean b) {
-        this.dirty = b;
-        if (this.dirty && this.initialized) {
-            this.apply.setEnabled(true);
-            this.reset.setEnabled(true);
+    protected void onDirtyStateChanged(boolean dirty) {
+        this.dirty = dirty;
+        if (this.initialized) {
+            this.apply.setEnabled(dirty);
+            this.reset.setEnabled(dirty);
         }
     }
 
@@ -194,6 +194,7 @@ public class ThreatManagerTabUi extends AbstractServicesUi implements Tab {
 
     @Override
     protected void renderForm() {
+        clearTrackedFields();
         this.fields.clear();
         for (GwtConfigParameter param : this.configurableComponent.getParameters()) {
             if (!param.isMultiValued()) {

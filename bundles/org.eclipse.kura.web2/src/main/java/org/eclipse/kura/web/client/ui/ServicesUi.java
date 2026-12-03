@@ -191,7 +191,7 @@ public class ServicesUi extends AbstractServicesUi {
     }
 
     @Override
-    public void setDirty(boolean flag) {
+    protected void onDirtyStateChanged(boolean flag) {
         this.dirty = flag;
         if (this.initialized) {
             // Drive the buttons both ways: previously only the dirty->enable path existed, so reverting a change back
@@ -365,6 +365,7 @@ public class ServicesUi extends AbstractServicesUi {
     // GwtConfigComponent
     @Override
     public void renderForm() {
+        clearTrackedFields();
         this.fields.clear();
         for (GwtConfigParameter param : this.configurableComponent.getParameters()) {
             if (!param.isMultiValued()) {
@@ -441,7 +442,7 @@ public class ServicesUi extends AbstractServicesUi {
 
     private void submitConfiguration(final GwtConfigComponent submitted, boolean watchLogs) {
         this.saveInProgress = true;
-        setDirty(this.dirty);
+        onDirtyStateChanged(this.dirty);
         this.fields.getElement().setPropertyBoolean("disabled", true);
         this.apply.setEnabled(false); this.applyAndWatch.setEnabled(false);
         this.reset.setEnabled(false); this.delete.setEnabled(false);
@@ -495,7 +496,7 @@ public class ServicesUi extends AbstractServicesUi {
         handleConfigurationWriteFailure(failure);
         if (isConfigurationWritable()) {
             this.fields.getElement().setPropertyBoolean("disabled", false);
-            setDirty(this.dirty); this.delete.setEnabled(this.originalConfig.isFactoryComponent());
+            onDirtyStateChanged(this.dirty); this.delete.setEnabled(this.originalConfig.isFactoryComponent());
         }
         this.onApply.ifPresent(action -> action.accept(Optional.of(failure)));
     }

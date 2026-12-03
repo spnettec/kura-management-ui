@@ -404,6 +404,7 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
 
     @Override
     public void renderForm() {
+        clearTrackedFields();
         this.fields.clear();
 
         final GwtConfigComponent nonChannelFields = new GwtConfigComponent();
@@ -454,7 +455,7 @@ public class AssetConfigurationUi extends AbstractServicesUi implements HasConfi
     }
 
     @Override
-    public void setDirty(final boolean flag) {
+    protected void onDirtyStateChanged(final boolean flag) {
         boolean isDirtyStateChanged = flag != this.dirty;
         this.dirty = flag;
 

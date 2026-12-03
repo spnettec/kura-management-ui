@@ -90,6 +90,8 @@ public abstract class AbstractServicesUi extends Composite {
 
     protected HashMap<String, Boolean> valid = new HashMap<>();
 
+    private final FormEditState editState = new FormEditState();
+
     // Code editors whose language follows another parameter's value (|Editor:$<param> or |code), keyed by the id of
     // that controlling parameter; updated live when the controlling field changes.
     private final Map<String, List<CodeEditorTextArea>> dynamicLangEditors = new HashMap<>();
@@ -97,7 +99,28 @@ public abstract class AbstractServicesUi extends Composite {
     // Conventional ids of a "script language" field that a bare |code marker follows, in priority order.
     private static final String[] CONVENTIONAL_LANGUAGE_PARAMS = { "language", "scriptEngineName", "lang" };
 
-    public abstract void setDirty(boolean flag);
+    public final void setDirty(boolean dirty) {
+        if (dirty) {
+            this.editState.markModelChanged();
+        } else {
+            acceptFormValues();
+        }
+        onDirtyStateChanged(dirty);
+    }
+
+    protected abstract void onDirtyStateChanged(boolean dirty);
+
+    protected final void acceptFormValues() {
+        this.editState.acceptValues();
+    }
+
+    protected final void clearTrackedFields() {
+        this.editState.clearFields();
+    }
+
+    private void fieldChanged() {
+        onDirtyStateChanged(this.editState.isDirty());
+    }
 
     public abstract boolean isDirty();
 
@@ -256,13 +279,8 @@ public abstract class AbstractServicesUi extends Composite {
         textBox.addKeyUpHandler(event -> {
             textBox.validate(true);
         });
-        final String originValue = formattedValue == null ? "" : formattedValue;
         textBox.addValueChangeHandler(event -> {
-            if (originValue.equals(event.getValue())) {
-                setDirty(false);
-            } else {
-                setDirty(true);
-            }
+            fieldChanged();
             updateDynamicEditors(param.getId(), event.getValue());
         });
 
@@ -287,6 +305,7 @@ public abstract class AbstractServicesUi extends Composite {
             dropDown.add(dropDownMenu);
             KuraTextBox kuraTextBox = (KuraTextBox) textBox;
             kuraTextBox.setData(formattedValue);
+            this.editState.track(kuraTextBox::getData);
             kuraTextBox.setText(MSGS.noTargetsAvailable());
             RequestQueue.submit(context -> this.gwtXSRFService.generateSecurityToken(
                     context.callback(token -> AbstractServicesUi.this.gwtComponentService.getPidNamesFromTarget(token,
@@ -309,6 +328,8 @@ public abstract class AbstractServicesUi extends Composite {
                             })))));
 
             formGroup.add(dropDown);
+        } else {
+            this.editState.track(textBox::getValue);
         }
 
         textBox.validate(true);
@@ -418,7 +439,7 @@ public abstract class AbstractServicesUi extends Composite {
             KuraAnchor eventGenerator = (KuraAnchor) event.getSource();
             textBox.setData(eventGenerator.getData());
             textBox.setText(eventGenerator.getText());
-            setDirty(true);
+            fieldChanged();
         });
         return listItem;
     }
@@ -747,6 +768,7 @@ public abstract class AbstractServicesUi extends Composite {
 
         radioTrue.setValue(Boolean.parseBoolean(param.getValue()));
         radioFalse.setValue(!Boolean.parseBoolean(param.getValue()));
+        this.editState.track(radioTrue::getValue);
 
         if (param.getMin() != null && param.getMin().equals(param.getMax())) {
             radioTrue.setEnabled(false);
@@ -762,7 +784,7 @@ public abstract class AbstractServicesUi extends Composite {
             if (box.getValue()) {
                 param.setValue(String.valueOf(true));
             }
-            setDirty(true);
+            fieldChanged();
         });
 
         radioFalse.addValueChangeHandler(event -> {
@@ -770,7 +792,7 @@ public abstract class AbstractServicesUi extends Composite {
             if (box.getValue()) {
                 param.setValue(String.valueOf(false));
             }
-            setDirty(true);
+            fieldChanged();
         });
 
         formGroup.add(flowPanel);
@@ -818,10 +840,11 @@ public abstract class AbstractServicesUi extends Composite {
             i++;
         }
 
+        this.editState.track(listBox::getSelectedValue);
         listBox.addChangeHandler(event -> {
             ListBox box = (ListBox) event.getSource();
             param.setValue(box.getSelectedValue());
-            setDirty(true);
+            fieldChanged();
             updateDynamicEditors(param.getId(), box.getSelectedValue());
         });
 

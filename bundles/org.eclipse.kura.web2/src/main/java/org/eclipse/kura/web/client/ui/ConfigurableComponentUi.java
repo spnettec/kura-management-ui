@@ -58,7 +58,7 @@ public class ConfigurableComponentUi extends AbstractServicesUi implements HasCo
     }
 
     @Override
-    public void setDirty(final boolean flag) {
+    protected void onDirtyStateChanged(final boolean flag) {
         boolean isDirtyStateChanged = flag != this.dirty;
         this.dirty = flag;
         if (this.listener != null) {
@@ -78,6 +78,7 @@ public class ConfigurableComponentUi extends AbstractServicesUi implements HasCo
 
     @Override
     public void renderForm() {
+        clearTrackedFields();
         this.fields.clear();
         for (GwtConfigParameter param : this.configurableComponent.getParameters()) {
             if (!param.isMultiValued()) {
@@ -140,6 +141,7 @@ public class ConfigurableComponentUi extends AbstractServicesUi implements HasCo
 
     @Override
     public void clearDirtyState() {
+        acceptFormValues();
         this.dirty = false;
     }
 
