@@ -23,6 +23,7 @@ import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
 
 /** A local admission attempt is consumed before any reservation RPC; a key intent follows Root reservation. */
 public final class GatewayKeySenderAdmission {
+    static final int MAX_ACTIVE = 256;
     static final class NotAdmitted extends IOException { private static final long serialVersionUID=1L; }
     @FunctionalInterface interface Endpoint { byte[] exchange(byte[] request) throws Exception; }
     private static final ThreadLocal<Scope> CURRENT = new ThreadLocal<>();
@@ -96,12 +97,35 @@ public final class GatewayKeySenderAdmission {
             });
         } catch(Exception failure) { if(close) { throw failure; }return result; }
     }
+    List<String> operationIds() throws IOException {
+        if (!Files.exists(this.root, LinkOption.NOFOLLOW_LINKS)) { return List.of(); }
+        directory(this.root);
+        try (Stream<Path> files = Files.list(this.root)) {
+            return files.map(path -> path.getFileName().toString()).sorted()
+                    .collect(java.util.stream.Collectors.toList());
+        }
+    }
+
+    boolean archived(String id) throws Exception {
+        return this.history.archived(GatewayKeyPrivateArchive.Kind.ADMISSION, id);
+    }
+
+    GwtGatewayKeyAdmission view(String id, String operator) throws Exception {
+        Attempt value = attempt(id);
+        return operator == null || operator.equals(text(value.metadata, "operator")) ? inspect(value, false) : null;
+    }
+
     public List<GwtGatewayKeyAdmission> list(String operator) throws Exception {
-        List<GwtGatewayKeyAdmission> result=new ArrayList<>();if(!Files.exists(this.root,LinkOption.NOFOLLOW_LINKS)) { return result; }
-        directory(this.root);List<Path> paths;
-        try(Stream<Path> files=Files.list(this.root)) { paths=files.sorted().collect(java.util.stream.Collectors.toList()); }
-        if(active(paths)>256) { throw new IOException("CAPACITY"); }
-        for(Path path:paths) { Attempt value=attempt(path.getFileName().toString());if(operator==null || operator.equals(text(value.metadata,"operator"))) { result.add(inspect(value,false)); } }
+        List<String> ids = operationIds();
+        int active = 0;
+        for (String id : ids) {
+            if (!archived(id) && ++active > MAX_ACTIVE) { throw new IOException("CAPACITY"); }
+        }
+        List<GwtGatewayKeyAdmission> result = new ArrayList<>();
+        for (String id : ids) {
+            GwtGatewayKeyAdmission row = view(id, operator);
+            if (row != null) { result.add(row); }
+        }
         return result;
     }
     JsonObject close(GatewayKeyWorkflowAdmission.Kind kind,String id,String operator) throws Exception {
@@ -121,7 +145,7 @@ public final class GatewayKeySenderAdmission {
         List<GwtGatewayKeyAdmission> rows=new ArrayList<>();
         try{directory(this.root);}catch(java.nio.file.NoSuchFileException absent){return rows;}
         List<Path> paths;try(Stream<Path> files=Files.list(this.root)){paths=files.sorted().collect(java.util.stream.Collectors.toList());}
-        if(active(paths)>256)throw new IOException("CAPACITY");
+        if(active(paths)>MAX_ACTIVE)throw new IOException("CAPACITY");
         for(Path slot:paths){
             Attempt value=attempt(slot.getFileName().toString());
             if(operator!=null && !operator.equals(text(value.metadata,"operator")))continue;
@@ -175,7 +199,7 @@ public final class GatewayKeySenderAdmission {
             // Even a reservation with no response is query-only. Never create a later first writer.
             throw new IOException("ADMISSION_PENDING");
         }
-        try (Stream<Path> files=Files.list(this.root)) { if(active(files.collect(java.util.stream.Collectors.toList()))>=256) { throw new IOException("CAPACITY"); } }
+        try (Stream<Path> files=Files.list(this.root)) { if(active(files.collect(java.util.stream.Collectors.toList()))>=MAX_ACTIVE) { throw new IOException("CAPACITY"); } }
         Files.createDirectory(slot,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));sync(this.root);
         String admission=UUID.randomUUID().toString();JsonObject intent=new JsonObject();intent.addProperty("schema",1);
         intent.addProperty("purpose","yofc.kura.sender-attempt.v1");intent.addProperty("admissionId",admission);

@@ -10,7 +10,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
@@ -115,6 +119,55 @@ class GatewayKeySenderAdmissionTest {
         root.lose=true;var sender=sender(root);
         assertThrows(IOException.class,()->sender.submit(GatewayKeyWorkflowAdmission.Kind.LEGACY,GatewayKeySenderNamespaceTest.ID,request(),"admin",()->fail("lost permit cannot call writer")));
         root.lose=false;return sender;
+    }
+    @Test void archiveReadRunsBetweenOriginalReservationLookups() throws Exception {
+        Root root = new Root();
+        Path data = temporary.toRealPath();
+        CountDownLatch first = new CountDownLatch(1), releaseFirst = new CountDownLatch(1);
+        CountDownLatch second = new CountDownLatch(1), releaseSecond = new CountDownLatch(1);
+        AtomicInteger reads = new AtomicInteger();
+        var sender = new GatewayKeySenderAdmission(data, raw -> {
+            JsonObject input = GatewayKeyGenerationProtocol.strict(raw);
+            if ("sender-admission-read".equals(input.get("action").getAsString())) {
+                boolean firstRead = reads.incrementAndGet() == 1;
+                (firstRead ? first : second).countDown();
+                assertTrue((firstRead ? releaseFirst : releaseSecond).await(5, TimeUnit.SECONDS));
+            }
+            return root.exchange(raw);
+        }, new GatewayKeySenderNamespace(data, new GatewayKeySenderNamespaceTest.Root()));
+        for (int i = 0; i < 2; i++) {
+            String id = GatewayKeyProtocolTest.id();
+            JsonObject operation = request();
+            operation.addProperty("operationId", id);
+            sender.submit(GatewayKeyWorkflowAdmission.Kind.LEGACY, id, operation, "admin", () -> null);
+        }
+        root.records.values().forEach(row -> row.addProperty("state", "TERMINAL"));
+        var gate = gate(sender);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var admissions = executor.submit(() -> gate.senderAdmissions("admin"));
+            assertTrue(first.await(5, TimeUnit.SECONDS));
+            AtomicReference<Thread> reader = new AtomicReference<>();
+            var page = executor.submit(() -> {
+                reader.set(Thread.currentThread());
+                return gate.listArchives("admin", null);
+            });
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(750);
+            while (reader.get() == null || reader.get().getState() != Thread.State.TIMED_WAITING) {
+                assertTrue(System.nanoTime() < deadline, "archive reader did not queue behind the first lookup");
+                Thread.sleep(1);
+            }
+            releaseFirst.countDown();
+            assertTrue(second.await(5, TimeUnit.SECONDS));
+            assertEquals(2, page.get(2, TimeUnit.SECONDS).records.size());
+            assertFalse(admissions.isDone());
+            releaseSecond.countDown();
+            assertEquals(2, admissions.get(5, TimeUnit.SECONDS).size());
+        } finally {
+            releaseFirst.countDown();
+            releaseSecond.countDown();
+            executor.shutdownNow();
+        }
     }
     @Test void lostReservationCanBeReadThenExplicitlyClosedAndItsOriginalNeverBecomesAWriter() throws Exception {
         Root root=new Root();var sender=lostReservation(root);var gate=gate(sender);

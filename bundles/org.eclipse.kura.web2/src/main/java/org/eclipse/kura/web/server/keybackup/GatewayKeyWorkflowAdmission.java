@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import com.google.gson.JsonObject;
+import org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyGeneration;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyHandoff;
 import org.eclipse.kura.web.shared.model.GwtGatewayKeyResult;
@@ -154,21 +155,38 @@ public final class GatewayKeyWorkflowAdmission {
     public NotDispatched originalReceipt(Kind kind,String id,String operator) throws Exception {
         GatewayKeyProtocol.id(id); return readLocked(() -> receiptLocked(kind,id,operator));
     }
-    public List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> senderAdmissions(String operator) throws Exception {
-        if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
-        return readLocked(()->{
-            List<org.eclipse.kura.web.shared.model.GwtGatewayKeyAdmission> rows=this.sender.list(operator);
-            for(var row:rows) {
-                try {
-                    Kind kind=Kind.valueOf(row.kind);
-                    if(receiptLocked(kind,row.operationId,operator)!=null){row.closeAllowed=false;continue;}
-                    retainedFiles(kind,row.operationId,this.sender.metadata(kind,row.operationId,operator));
-                    requireMissingOriginal(kind,row.operationId);
-                }
-                catch(Exception failure) { row.closeAllowed=false; }
+    public List<GwtGatewayKeyAdmission> senderAdmissions(String operator) throws Exception {
+        if (this.sender == null) { throw new IOException("UNAVAILABLE"); }
+        List<String> ids = readLocked(this.sender::operationIds);
+        int active = 0;
+        for (String id : ids) {
+            if (!readLocked(() -> this.sender.archived(id)) && ++active > GatewayKeySenderAdmission.MAX_ACTIVE) {
+                throw new IOException("CAPACITY");
             }
-            return rows;
-        });
+        }
+        List<GwtGatewayKeyAdmission> rows = new ArrayList<>();
+        // Yield between Root lookups so a long reservation list cannot hold up
+        // archive and original-operation reads. Closing a reservation rechecks
+        // every condition under the writer lock.
+        for (String id : ids) {
+            GwtGatewayKeyAdmission row = readLocked(() -> readSenderAdmission(operator, id));
+            if (row != null) { rows.add(row); }
+        }
+        return rows;
+    }
+
+    private GwtGatewayKeyAdmission readSenderAdmission(String operator, String id) throws Exception {
+        GwtGatewayKeyAdmission row = this.sender.view(id, operator);
+        if (row == null || !row.closeAllowed) { return row; }
+        try {
+            Kind kind = Kind.valueOf(row.kind);
+            if (receiptLocked(kind, id, operator) != null) { row.closeAllowed = false; }
+            else {
+                retainedFiles(kind, id, this.sender.metadata(kind, id, operator));
+                requireMissingOriginal(kind, id);
+            }
+        } catch (Exception failure) { row.closeAllowed = false; }
+        return row;
     }
     public void closeSenderAdmission(Kind kind,String id,String operator) throws Exception {
         if(this.sender==null) { throw new IOException("UNAVAILABLE"); }
@@ -267,7 +285,7 @@ public final class GatewayKeyWorkflowAdmission {
     }
     private <T> T locked(Callable<T> action,boolean readOnly) throws Exception {
         Path canonical = this.data.toRealPath();
-        ReentrantLock local = LOCKS.computeIfAbsent(canonical, ignored -> new ReentrantLock());
+        ReentrantLock local = LOCKS.computeIfAbsent(canonical, ignored -> new ReentrantLock(true));
         // Do not open a second FD in this JVM: closing it could release the first POSIX lock.
         // Queue simultaneous page reads before opening any descriptor. Native
         // writes still fail immediately on contention; cross-process kernel
