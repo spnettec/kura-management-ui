@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0" name="org.eclipse.kura.management.local.internal.operations.DiagnosticsResource">
+    <implementation class="org.eclipse.kura.management.local.internal.operations.DiagnosticsResource"/>
+    <service><provide interface="org.eclipse.kura.management.local.internal.operations.DiagnosticsResource"/></service>
+    <reference name="Identity" interface="org.eclipse.kura.identity.IdentityService" field="identities"/>
+    <reference name="System" interface="org.eclipse.kura.system.SystemService" field="system"/>
+    <reference name="SystemAdmin" interface="org.eclipse.kura.system.SystemAdminService" field="systemAdmin" cardinality="0..1" policy="dynamic"/>
+    <reference name="Position" interface="org.eclipse.kura.position.PositionService" field="position" cardinality="0..1" policy="dynamic"/>
+    <reference name="Watchdog" interface="org.eclipse.kura.watchdog.WatchdogService" field="watchdog" cardinality="0..1" policy="dynamic"/>
+    <reference name="Workloads" interface="org.eclipse.kura.container.orchestration.ContainerOrchestrationService" field="workloads" cardinality="0..1" policy="dynamic"/>
+    <property name="osgi.jakartars.resource" type="Boolean" value="true"/>
+</scr:component>

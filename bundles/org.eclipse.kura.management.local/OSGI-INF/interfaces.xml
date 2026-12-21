@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0" name="org.eclipse.kura.management.local.internal.operations.NetworkResource" activate="activate">
+    <implementation class="org.eclipse.kura.management.local.internal.operations.NetworkResource"/>
+    <service><provide interface="org.eclipse.kura.management.local.internal.operations.NetworkResource"/></service>
+    <reference name="Identity" interface="org.eclipse.kura.identity.IdentityService" field="identities"/>
+    <reference name="Status" interface="org.eclipse.kura.net.status.NetworkStatusService" field="status"/>
+    <reference name="Admin" interface="org.eclipse.kura.net.NetworkAdminService" field="admin" cardinality="0..1" policy="dynamic"/>
+    <property name="osgi.jakartars.resource" type="Boolean" value="true"/>
+</scr:component>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0" name="org.eclipse.kura.management.local.internal.operations.EventsResource">
+    <implementation class="org.eclipse.kura.management.local.internal.operations.EventsResource"/>
+    <service><provide interface="org.eclipse.kura.management.local.internal.operations.EventsResource"/><provide interface="org.osgi.service.event.EventHandler"/></service>
+    <reference name="Identity" interface="org.eclipse.kura.identity.IdentityService" field="identities"/>
+    <property name="event.topics" type="String">
+        org/eclipse/kura/cloud/CloudConnectionStatus/ESTABLISHED
+        org/eclipse/kura/cloud/CloudConnectionStatus/LOST
+        org/eclipse/kura/deployment/agent/INSTALLED
+        org/eclipse/kura/deployment/agent/UNINSTALLED
+        org/osgi/framework/BundleEvent/INSTALLED
+        org/osgi/framework/BundleEvent/STARTED
+        org/osgi/framework/BundleEvent/STOPPED
+        org/osgi/framework/BundleEvent/UPDATED
+        org/osgi/framework/BundleEvent/UNINSTALLED
+        org/osgi/framework/BundleEvent/RESOLVED
+        org/osgi/framework/BundleEvent/UNRESOLVED
+        com/eurotech/framework/docker/configurable/STARTED
+        com/eurotech/framework/configurable/STOPPED
+        com/eurotech/framework/configurable/RUNNING
+        org/osgi/service/useradmin/UserAdmin/ROLE_CREATED
+        org/osgi/service/useradmin/UserAdmin/ROLE_CHANGED
+        org/osgi/service/useradmin/UserAdmin/ROLE_REMOVED
+        ROLE_CREATED
+        ROLE_CHANGED
+        ROLE_REMOVED
+        org/eclipse/kura/security/tamper/detection/TamperEvent/TAMPER_STATUS_CHANGED
+        org/eclipse/kura/core/configuration/event/CONF_CHANGE_EVENT_TOPIC
+    </property>
+    <property name="osgi.jakartars.resource" type="Boolean" value="true"/>
+</scr:component>
