@@ -1,0 +1,1036 @@
+{
+  "baseline": {
+    "chrome": "159.0.8154.113",
+    "readOnly": 0,
+    "directory": {
+      "n": 10,
+      "median": 63.05,
+      "min": 56.8,
+      "max": 63.7,
+      "p95": 63.7,
+      "maxTask": 0,
+      "last": 11.9
+    },
+    "driver": {
+      "n": 10,
+      "median": 61.6,
+      "min": 59.8,
+      "max": 65.3,
+      "p95": 65.3,
+      "maxTask": 0,
+      "last": 14.15
+    },
+    "asset": {
+      "n": 10,
+      "median": 77.95,
+      "min": 62.2,
+      "max": 80.5,
+      "p95": 80.5,
+      "maxTask": 0,
+      "last": 29.4
+    },
+    "wires": {
+      "n": 10,
+      "median": 79.9,
+      "min": 77.6,
+      "max": 81.2,
+      "p95": 81.2,
+      "maxTask": 0,
+      "last": 19.6
+    },
+    "toAsset": {
+      "n": 10,
+      "median": 201.55,
+      "min": 187.2,
+      "max": 205.1,
+      "p95": 205.1
+    },
+    "all": {
+      "n": 10,
+      "median": 281.0,
+      "min": 266.0,
+      "max": 285.1,
+      "p95": 285.1
+    },
+    "switchTraffic": 22,
+    "small": {
+      "n": 10,
+      "median": 63.95,
+      "min": 63.3,
+      "max": 64.4,
+      "p95": 64.4,
+      "visibleCalls": 10
+    },
+    "large": {
+      "n": 10,
+      "median": 63.75,
+      "min": 59.6,
+      "max": 65.1,
+      "p95": 65.1,
+      "visibleCalls": 10
+    },
+    "pagingTraffic": 77,
+    "next": {
+      "n": 38,
+      "median": 64.0,
+      "min": 62.8,
+      "max": 80.4,
+      "p95": 80.3,
+      "visibleCalls": 38,
+      "totals": [
+        1314.2,
+        1341.5
+      ]
+    },
+    "prev": {
+      "n": 38,
+      "median": 63.7,
+      "min": 61.7,
+      "max": 129.2,
+      "p95": 81,
+      "visibleCalls": 38,
+      "totals": [
+        1336.3,
+        1259.3
+      ]
+    },
+    "api": {
+      "directory": {
+        "n": 24,
+        "median": 11.6,
+        "min": 4.4,
+        "max": 17.9,
+        "p95": 14.2
+      },
+      "driver": {
+        "n": 24,
+        "median": 11.35,
+        "min": 6.2,
+        "max": 12.8,
+        "p95": 12.3
+      },
+      "small": {
+        "n": 24,
+        "median": 14.25,
+        "min": 6.9,
+        "max": 16.6,
+        "p95": 16.5
+      },
+      "large": {
+        "n": 24,
+        "median": 27.7,
+        "min": 20.5,
+        "max": 33.9,
+        "p95": 33.3
+      },
+      "last": {
+        "n": 24,
+        "median": 26.75,
+        "min": 13.7,
+        "max": 30.7,
+        "p95": 30.5
+      },
+      "wires": {
+        "n": 24,
+        "median": 19.0,
+        "min": 9,
+        "max": 32.5,
+        "p95": 24.4
+      }
+    }
+  },
+  "after": {
+    "chrome": "159.0.8154.113",
+    "readOnly": 0,
+    "directory": {
+      "n": 10,
+      "median": 62.85,
+      "min": 62.4,
+      "max": 63.8,
+      "p95": 63.8,
+      "maxTask": 0,
+      "last": 13.55
+    },
+    "driver": {
+      "n": 10,
+      "median": 62.15,
+      "min": 59.1,
+      "max": 80,
+      "p95": 80,
+      "maxTask": 0,
+      "last": 19.75
+    },
+    "asset": {
+      "n": 10,
+      "median": 69.6,
+      "min": 62.3,
+      "max": 127.4,
+      "p95": 127.4,
+      "maxTask": 0,
+      "last": 26.15
+    },
+    "wires": {
+      "n": 10,
+      "median": 79.55,
+      "min": 76.6,
+      "max": 94.9,
+      "p95": 94.9,
+      "maxTask": 0,
+      "last": 21.35
+    },
+    "toAsset": {
+      "n": 10,
+      "median": 195.15,
+      "min": 186.0,
+      "max": 250.3,
+      "p95": 250.3
+    },
+    "all": {
+      "n": 10,
+      "median": 280.15,
+      "min": 264.5,
+      "max": 345.2,
+      "p95": 345.2
+    },
+    "switchTraffic": 3,
+    "small": {
+      "n": 10,
+      "median": 45.15,
+      "min": 44.2,
+      "max": 47.9,
+      "p95": 47.9,
+      "visibleCalls": 0
+    },
+    "large": {
+      "n": 10,
+      "median": 46.3,
+      "min": 44.2,
+      "max": 47.9,
+      "p95": 47.9,
+      "visibleCalls": 0
+    },
+    "pagingTraffic": 40,
+    "next": {
+      "n": 38,
+      "median": 47.15,
+      "min": 45.5,
+      "max": 48.9,
+      "p95": 48.9,
+      "visibleCalls": 0,
+      "totals": [
+        894.3,
+        896.5
+      ]
+    },
+    "prev": {
+      "n": 38,
+      "median": 47.3,
+      "min": 44.7,
+      "max": 63.6,
+      "p95": 48.9,
+      "visibleCalls": 1,
+      "totals": [
+        887.1,
+        913.9
+      ]
+    },
+    "api": {
+      "directory": {
+        "n": 24,
+        "median": 9.9,
+        "min": 6.3,
+        "max": 12.9,
+        "p95": 12.1
+      },
+      "driver": {
+        "n": 24,
+        "median": 11.5,
+        "min": 6.1,
+        "max": 19,
+        "p95": 18.6
+      },
+      "small": {
+        "n": 24,
+        "median": 12.75,
+        "min": 8.1,
+        "max": 19.3,
+        "p95": 17.3
+      },
+      "large": {
+        "n": 24,
+        "median": 12.15,
+        "min": 8.3,
+        "max": 38.6,
+        "p95": 37.4
+      },
+      "last": {
+        "n": 24,
+        "median": 11.75,
+        "min": 7.3,
+        "max": 21.4,
+        "p95": 19.8
+      },
+      "wires": {
+        "n": 24,
+        "median": 18.8,
+        "min": 11.4,
+        "max": 26.7,
+        "p95": 24.9
+      }
+    }
+  },
+  "stress": {
+    "chrome": "159.0.8154.113",
+    "readOnly": 1,
+    "directory": {
+      "n": 10,
+      "median": 63.4,
+      "min": 62.4,
+      "max": 78.8,
+      "p95": 78.8,
+      "maxTask": 0,
+      "last": 14.9
+    },
+    "driver": {
+      "n": 10,
+      "median": 61.95,
+      "min": 57.8,
+      "max": 77.1,
+      "p95": 77.1,
+      "maxTask": 0,
+      "last": 15.15
+    },
+    "asset": {
+      "n": 10,
+      "median": 78.25,
+      "min": 63.8,
+      "max": 96.9,
+      "p95": 96.9,
+      "maxTask": 0,
+      "last": 34.35
+    },
+    "wires": {
+      "n": 10,
+      "median": 95.95,
+      "min": 80.7,
+      "max": 113.3,
+      "p95": 113.3,
+      "maxTask": 0,
+      "last": 37.5
+    },
+    "toAsset": {
+      "n": 10,
+      "median": 203.6,
+      "min": 199.9,
+      "max": 235.6,
+      "p95": 235.6
+    },
+    "all": {
+      "n": 10,
+      "median": 299.45,
+      "min": 285.4,
+      "max": 348.9,
+      "p95": 348.9
+    },
+    "switchTraffic": 4,
+    "small": {
+      "n": 10,
+      "median": 46.95,
+      "min": 42.7,
+      "max": 48.1,
+      "p95": 48.1,
+      "visibleCalls": 0
+    },
+    "large": {
+      "n": 10,
+      "median": 46.9,
+      "min": 44.8,
+      "max": 48.3,
+      "p95": 48.3,
+      "visibleCalls": 0
+    },
+    "pagingTraffic": 40,
+    "next": {
+      "n": 38,
+      "median": 46.5,
+      "min": 43.6,
+      "max": 48.6,
+      "p95": 48.4,
+      "visibleCalls": 0,
+      "totals": [
+        897.7,
+        871.4
+      ]
+    },
+    "prev": {
+      "n": 38,
+      "median": 46.15,
+      "min": 43.9,
+      "max": 78.7,
+      "p95": 49,
+      "visibleCalls": 1,
+      "totals": [
+        874.8,
+        915.3
+      ]
+    },
+    "api": {
+      "directory": {
+        "n": 24,
+        "median": 10.9,
+        "min": 4.2,
+        "max": 16.6,
+        "p95": 14
+      },
+      "driver": {
+        "n": 24,
+        "median": 10.3,
+        "min": 5.9,
+        "max": 17.1,
+        "p95": 12.4
+      },
+      "small": {
+        "n": 24,
+        "median": 12.75,
+        "min": 6.3,
+        "max": 18.8,
+        "p95": 18.5
+      },
+      "large": {
+        "n": 24,
+        "median": 12.1,
+        "min": 5.7,
+        "max": 28.4,
+        "p95": 20.5
+      },
+      "last": {
+        "n": 24,
+        "median": 12.35,
+        "min": 5.7,
+        "max": 33.9,
+        "p95": 16.1
+      },
+      "wires": {
+        "n": 24,
+        "median": 36.0,
+        "min": 14.8,
+        "max": 54.6,
+        "p95": 38.6
+      }
+    }
+  },
+  "push": {
+    "chrome": "159.0.8154.113",
+    "readOnly": 1,
+    "directory": {
+      "n": 10,
+      "median": 63.5,
+      "min": 62.7,
+      "max": 65.4,
+      "p95": 65.4,
+      "maxTask": 0,
+      "last": 8.5
+    },
+    "driver": {
+      "n": 10,
+      "median": 62.3,
+      "min": 57.8,
+      "max": 64.7,
+      "p95": 64.7,
+      "maxTask": 0,
+      "last": 9.9
+    },
+    "asset": {
+      "n": 10,
+      "median": 62.65,
+      "min": 59.4,
+      "max": 64.8,
+      "p95": 64.8,
+      "maxTask": 0,
+      "last": 18.55
+    },
+    "wires": {
+      "n": 10,
+      "median": 95.9,
+      "min": 93.2,
+      "max": 110,
+      "p95": 110,
+      "maxTask": 0,
+      "last": 33.85
+    },
+    "toAsset": {
+      "n": 10,
+      "median": 189.1,
+      "min": 182.5,
+      "max": 193.7,
+      "p95": 193.7
+    },
+    "all": {
+      "n": 10,
+      "median": 284.25,
+      "min": 279.0,
+      "max": 302.5,
+      "p95": 302.5
+    },
+    "switchTraffic": 4,
+    "small": {
+      "n": 10,
+      "median": 46.05,
+      "min": 44.4,
+      "max": 47.7,
+      "p95": 47.7,
+      "visibleCalls": 0
+    },
+    "large": {
+      "n": 10,
+      "median": 46.6,
+      "min": 45.1,
+      "max": 48.8,
+      "p95": 48.8,
+      "visibleCalls": 0
+    },
+    "pagingTraffic": 40,
+    "next": {
+      "n": 38,
+      "median": 46.4,
+      "min": 43.4,
+      "max": 49.6,
+      "p95": 47.9,
+      "visibleCalls": 0,
+      "totals": [
+        878.8,
+        877.9
+      ]
+    },
+    "prev": {
+      "n": 38,
+      "median": 46.5,
+      "min": 43.3,
+      "max": 49.7,
+      "p95": 49.6,
+      "visibleCalls": 0,
+      "totals": [
+        889.0,
+        878.1
+      ]
+    },
+    "api": {
+      "directory": {
+        "n": 24,
+        "median": 8.25,
+        "min": 5.2,
+        "max": 39.8,
+        "p95": 10.5
+      },
+      "driver": {
+        "n": 24,
+        "median": 7.75,
+        "min": 4.1,
+        "max": 10.3,
+        "p95": 9.8
+      },
+      "small": {
+        "n": 24,
+        "median": 9.25,
+        "min": 5.8,
+        "max": 20.3,
+        "p95": 12.5
+      },
+      "large": {
+        "n": 24,
+        "median": 9.6,
+        "min": 4.7,
+        "max": 27.1,
+        "p95": 22.8
+      },
+      "last": {
+        "n": 24,
+        "median": 8.45,
+        "min": 4.3,
+        "max": 23.2,
+        "p95": 11.6
+      },
+      "wires": {
+        "n": 24,
+        "median": 31.05,
+        "min": 14.3,
+        "max": 37.8,
+        "p95": 35.9
+      }
+    }
+  },
+  "load": [
+    {
+      "clients": 1,
+      "total": 400,
+      "seconds": 1.15,
+      "rps": 347.69,
+      "p50": 1.76,
+      "p95": 8.33,
+      "p99": 11.9,
+      "maximum": 37.73,
+      "errors": 0
+    },
+    {
+      "clients": 4,
+      "total": 400,
+      "seconds": 0.467,
+      "rps": 855.74,
+      "p50": 2.42,
+      "p95": 12.64,
+      "p99": 23.6,
+      "maximum": 40.83,
+      "errors": 0
+    },
+    {
+      "clients": 8,
+      "total": 400,
+      "seconds": 0.366,
+      "rps": 1093.7,
+      "p50": 3.5,
+      "p95": 22.54,
+      "p99": 34.1,
+      "maximum": 37.9,
+      "errors": 0
+    }
+  ],
+  "inventory": {
+    "drivers": 250,
+    "assets": 1000,
+    "pages": 2018,
+    "channels": 30370,
+    "nodes": 1000,
+    "edges": 750,
+    "assetRevisions": 1000,
+    "graphRevision": true,
+    "sampleStatus": "12/12 SUCCESS"
+  },
+  "resources": {
+    "samples": 104,
+    "rssMiB": 977.9,
+    "peakMiB": 1499.1,
+    "minAvailableMiB": 970.8,
+    "maxThreads": 1107,
+    "swapChangeKiB": 0,
+    "restarts": 0
+  },
+  "health": "已验证全部 2,018 个详情页、30,370 个通道标识、1,000 份资产修订、750 条边及 12 个模拟采样结果。每约 2 秒采样一次，Java 进程 RSS 最高 977.9 MiB，服务控制组峰值 1,499.1 MiB，最高 1,107 个线程。虚拟机最低可用内存 970.8 MiB，服务未重启。RSS 和服务控制组指标均包含堆外开销。",
+  "startup": "从本次启动 Kura 服务后开始轮询，约 133.2 秒取得新版静态入口，134.5 秒确认目录、千节点和首个大资产均可用。这是单次就绪测量，包含轮询与校验开销。进入已运行的画布要快得多。",
+  "sustained": {
+    "total": 114402,
+    "seconds": 60.031,
+    "rps": 1905.7,
+    "p50": 2.57,
+    "p95": 14.33,
+    "p99": 24.8,
+    "maximum": 210.99,
+    "errors": 0,
+    "intervals": [
+      {
+        "total": 13222,
+        "seconds": 10,
+        "rps": 1322.2,
+        "p50": 3.26,
+        "p95": 21.32,
+        "p99": 36.21,
+        "maximum": 210.99,
+        "errors": 0
+      },
+      {
+        "total": 17248,
+        "seconds": 10,
+        "rps": 1724.8,
+        "p50": 2.79,
+        "p95": 16.48,
+        "p99": 26.6,
+        "maximum": 63.26,
+        "errors": 0
+      },
+      {
+        "total": 20051,
+        "seconds": 10,
+        "rps": 2005.1,
+        "p50": 2.56,
+        "p95": 13.36,
+        "p99": 22.93,
+        "maximum": 54.17,
+        "errors": 0
+      },
+      {
+        "total": 21424,
+        "seconds": 10,
+        "rps": 2142.4,
+        "p50": 2.42,
+        "p95": 12.38,
+        "p99": 20.58,
+        "maximum": 69.65,
+        "errors": 0
+      },
+      {
+        "total": 20853,
+        "seconds": 10,
+        "rps": 2085.3,
+        "p50": 2.44,
+        "p95": 12.67,
+        "p99": 22.53,
+        "maximum": 72.18,
+        "errors": 0
+      },
+      {
+        "total": 21604,
+        "seconds": 10,
+        "rps": 2160.4,
+        "p50": 2.39,
+        "p95": 12.49,
+        "p99": 20.75,
+        "maximum": 43.55,
+        "errors": 0
+      }
+    ],
+    "wires": {
+      "n": 10,
+      "median": 97.45,
+      "min": 80.5,
+      "max": 114.2,
+      "p95": 114.2
+    }
+  },
+  "stream": [
+    {
+      "mode": "single",
+      "ms": 1092,
+      "clients": 1,
+      "received": 3,
+      "dropped": 0,
+      "pixels": 60,
+      "browser": [
+        {
+          "events": 3,
+          "batches": 1,
+          "frames": 25,
+          "dropped": 0,
+          "peakLit": 3,
+          "litAtEnd": 0,
+          "first": 379.80000000074506,
+          "rafHz": 59.677914783438396,
+          "tasks": 0,
+          "maxTask": 0
+        }
+      ],
+      "triggers": 1,
+      "expected": 3
+    },
+    {
+      "mode": "sweep",
+      "ms": 13900,
+      "clients": 4,
+      "received": 6900,
+      "dropped": 0,
+      "pixels": 3320,
+      "browser": [
+        {
+          "events": 6900,
+          "batches": 136,
+          "frames": 862,
+          "dropped": 0,
+          "peakLit": 372,
+          "litAtEnd": 0,
+          "first": 306.09999999962747,
+          "rafHz": 60.020911364932005,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 6900,
+          "batches": 132,
+          "frames": 861,
+          "dropped": 0,
+          "peakLit": 372,
+          "litAtEnd": 0,
+          "first": 323,
+          "rafHz": 60.02011699621631,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 6900,
+          "batches": 133,
+          "frames": 863,
+          "dropped": 0,
+          "peakLit": 354,
+          "litAtEnd": 0,
+          "first": 293.79999999981374,
+          "rafHz": 60.02011699621631,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 6900,
+          "batches": 134,
+          "frames": 861,
+          "dropped": 0,
+          "peakLit": 372,
+          "litAtEnd": 0,
+          "first": 320.70000000018626,
+          "rafHz": 60.02011699621261,
+          "tasks": 0,
+          "maxTask": 0
+        }
+      ],
+      "triggers": 2300,
+      "expected": 6900
+    },
+    {
+      "mode": "burst",
+      "ms": 13926,
+      "clients": 4,
+      "received": 14098,
+      "dropped": 0,
+      "pixels": null,
+      "browser": [
+        {
+          "events": 14098,
+          "batches": 137,
+          "frames": 857,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 348.8999999994412,
+          "rafHz": 59.98388098352647,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 14098,
+          "batches": 136,
+          "frames": 857,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 349.20000000018626,
+          "rafHz": 59.983484723369116,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 14098,
+          "batches": 136,
+          "frames": 854,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 352.59999999962747,
+          "rafHz": 60.04994252645617,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 14098,
+          "batches": 135,
+          "frames": 856,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 363.20000000018626,
+          "rafHz": 59.98388098352277,
+          "tasks": 0,
+          "maxTask": 0
+        }
+      ],
+      "triggers": 4700,
+      "expected": 14100
+    },
+    {
+      "mode": "demo",
+      "ms": 17444,
+      "clients": 1,
+      "received": 684,
+      "dropped": 0,
+      "pixels": null,
+      "browser": [
+        {
+          "events": 684,
+          "batches": 59,
+          "frames": 1071,
+          "dropped": 0,
+          "peakLit": 24,
+          "litAtEnd": 0,
+          "first": 250.3999999994412,
+          "rafHz": 60.02059688043202,
+          "tasks": 0,
+          "maxTask": 0
+        }
+      ],
+      "triggers": 228,
+      "expected": 684
+    }
+  ],
+  "streamResource": {
+    "peak": 2116,
+    "maxRssMiB": 1041.0,
+    "minAvailMiB": 882.4,
+    "denied": 0
+  },
+  "renew": [
+    {
+      "mode": "burst",
+      "ms": 59926,
+      "clients": 4,
+      "received": 73800,
+      "dropped": 0,
+      "pixels": null,
+      "browser": [
+        {
+          "events": 73500,
+          "batches": 578,
+          "frames": 3619,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 311.1000000005588,
+          "rafHz": 60.0065747187347,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 73650,
+          "batches": 577,
+          "frames": 3615,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 378.09999999962747,
+          "rafHz": 60.00647657801132,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 73518,
+          "batches": 578,
+          "frames": 3619,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 316.70000000018626,
+          "rafHz": 60.006280297529464,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 73647,
+          "batches": 577,
+          "frames": 3617,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 341,
+          "rafHz": 60.005985879213355,
+          "tasks": 0,
+          "maxTask": 0
+        }
+      ],
+      "connections": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "triggers": 24600,
+      "expected": 73800,
+      "totalExpected": 295200,
+      "actual": 294315,
+      "missed": 885
+    },
+    {
+      "mode": "burst",
+      "ms": 59947,
+      "clients": 4,
+      "received": 72900,
+      "dropped": 0,
+      "pixels": null,
+      "browser": [
+        {
+          "events": 72900,
+          "batches": 575,
+          "frames": 3617,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 292.90000000037253,
+          "rafHz": 59.99391721526172,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 72900,
+          "batches": 577,
+          "frames": 3617,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 306.3999999994412,
+          "rafHz": 60.00997440991554,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 72900,
+          "batches": 575,
+          "frames": 3618,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 276.09999999962747,
+          "rafHz": 59.99372101693418,
+          "tasks": 0,
+          "maxTask": 0
+        },
+        {
+          "events": 72900,
+          "batches": 578,
+          "frames": 3617,
+          "dropped": 0,
+          "peakLit": 75,
+          "litAtEnd": 0,
+          "first": 292.5,
+          "rafHz": 59.99391721526172,
+          "tasks": 0,
+          "maxTask": 0
+        }
+      ],
+      "connections": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "triggers": 24300,
+      "expected": 72900,
+      "totalExpected": 291600,
+      "actual": 291600,
+      "missed": 0
+    }
+  ],
+  "cleanup": {
+    "closed": {
+      "listening": false,
+      "subscribers": 0,
+      "received": 21685,
+      "dropped": 0
+    },
+    "reopened": {
+      "listening": true,
+      "subscribers": 1,
+      "received": 21685,
+      "dropped": 0
+    },
+    "left": {
+      "listening": false,
+      "subscribers": 0,
+      "received": 21685,
+      "dropped": 0
+    },
+    "requests": 3,
+    "errors": []
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "drivers": 250,
+  "assets": 1000,
+  "pages": 2018,
+  "channels": 30370,
+  "nodes": 1000,
+  "edges": 750,
+  "assetRevisions": 1000,
+  "graphRevision": true,
+  "sampleStatus": "12/12 SUCCESS"
+}

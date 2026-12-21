@@ -1,0 +1,3 @@
+2026-12-19T05:21:56,604 [pool-2009-thread-1] WARN  o.e.k.i.w.a.c.WireAsset - Driver:PLC-163  not attached
+1888
+2026-12-19T05:22:02,410 [pool-252-thread-1] INFO  o.e.k.i.a.p.BaseAssetConfiguration - updating asset configuration...done in 0 ms

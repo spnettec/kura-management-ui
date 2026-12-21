@@ -1,0 +1,2 @@
+WireActivityFixture mode=off triggers=0 failures=0
+WireActivityFixture mode=burst triggers=24600 failures=0

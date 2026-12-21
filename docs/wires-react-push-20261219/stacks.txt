@@ -1,0 +1,18 @@
+"Start Level: Equinox Container: 7f7ef386-8ba5-4819-bea8-36b37b6c4140" #25 [2979] daemon prio=5 os_prio=0 cpu=62651.82ms elapsed=70.09s tid=0x0000b036f3a24b20 nid=2979 runnable  [0x0000f92e6ea01000]
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.getServicePidByKuraServicePid(WireGraphServiceImpl.java:834)
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.createConfiguration(WireGraphServiceImpl.java:214)
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.createWires(WireGraphServiceImpl.java:249)
+	at org.eclipse.kura.internal.wire.WireComponentTrackerCustomizer.addingService(WireComponentTrackerCustomizer.java:62)
+	at org.eclipse.kura.internal.wire.WireComponentTrackerCustomizer.addingService(WireComponentTrackerCustomizer.java:29)
+"Start Level: Equinox Container: 7f7ef386-8ba5-4819-bea8-36b37b6c4140" #25 [2979] daemon prio=5 os_prio=0 cpu=34647.71ms elapsed=41.57s tid=0x0000b036f3a24b20 nid=2979 runnable  [0x0000f92e6ea01000]
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.getServicePidByKuraServicePid(WireGraphServiceImpl.java:834)
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.createConfiguration(WireGraphServiceImpl.java:215)
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.createWires(WireGraphServiceImpl.java:249)
+	at org.eclipse.kura.internal.wire.WireComponentTrackerCustomizer.addingService(WireComponentTrackerCustomizer.java:62)
+	at org.eclipse.kura.internal.wire.WireComponentTrackerCustomizer.addingService(WireComponentTrackerCustomizer.java:29)
+"Start Level: Equinox Container: 7f7ef386-8ba5-4819-bea8-36b37b6c4140" #25 [2979] daemon prio=5 os_prio=0 cpu=96662.52ms elapsed=104.99s tid=0x0000b036f3a24b20 nid=2979 runnable  [0x0000f92e6ea01000]
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.getServicePidByKuraServicePid(WireGraphServiceImpl.java:834)
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.createConfiguration(WireGraphServiceImpl.java:215)
+	at org.eclipse.kura.internal.wire.WireGraphServiceImpl.createWires(WireGraphServiceImpl.java:249)
+	at org.eclipse.kura.internal.wire.WireComponentTrackerCustomizer.addingService(WireComponentTrackerCustomizer.java:62)
+	at org.eclipse.kura.internal.wire.WireComponentTrackerCustomizer.addingService(WireComponentTrackerCustomizer.java:29)
