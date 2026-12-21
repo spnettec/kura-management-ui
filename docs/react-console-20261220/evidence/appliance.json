@@ -1,0 +1,134 @@
+{
+  "before": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": null,
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797674858237
+  },
+  "cold": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797674858237
+  },
+  "warm": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797674858237
+  },
+  "afterBrowser": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797674858237
+  },
+  "channels": {
+    "assets": 1000,
+    "channels": 30370,
+    "byChannels": {
+      "30": 999,
+      "400": 1
+    }
+  },
+  "hashChecks": {
+    "snapshots": 34,
+    "agentPair": 2,
+    "siteProfile": 20
+  },
+  "legacyKeyStatus": {
+    "state": "STATUS",
+    "resultSource": "ROOT_READ",
+    "keyReady": true,
+    "matchesWeb2": true
+  },
+  "runtime": {
+    "total": 234,
+    "ui": [
+      {
+        "name": "org.eclipse.kura.management.local",
+        "state": "ACTIVE",
+        "version": "3.0.0.20261220134146"
+      },
+      {
+        "name": "org.eclipse.kura.web.react",
+        "state": "ACTIVE",
+        "version": "3.0.0.20261220134146"
+      },
+      {
+        "name": "org.eclipse.kura.web2",
+        "state": "ACTIVE",
+        "version": "3.0.0.20261220134146"
+      }
+    ]
+  },
+  "push": {
+    "mode": "dual",
+    "loginPage": true,
+    "authenticated": true,
+    "pages": [
+      "home",
+      "configuration",
+      "snapshots",
+      "inventory",
+      "drivers",
+      "wires",
+      "users",
+      "certificates",
+      "keys",
+      "account"
+    ],
+    "graph": "1000-750",
+    "push": {
+      "events": 1740,
+      "frames": 2712,
+      "batches": 148,
+      "dropped": 0,
+      "streams": 2,
+      "resumed": true
+    }
+  },
+  "services": [
+    "kura active enabled",
+    "kura-management-agent-v2 active enabled",
+    "yofc-agent-logs active enabled",
+    "yofc-agent-bridge-observer active enabled"
+  ],
+  "nRestarts": 0,
+  "installedJarSHA256": {
+    "plugins/4s/org.eclipse.kura.core.configuration-3.0.0-SNAPSHOT.jar": "1c77d99b3705073529f4355fccf80feaccee89e57d4966a71bdfca76ffc4a251",
+    "libexec/key-recovery/lib/org.eclipse.kura.core.configuration-3.0.0-SNAPSHOT.jar": "1c77d99b3705073529f4355fccf80feaccee89e57d4966a71bdfca76ffc4a251",
+    "siblings/management-ui/6s/commons-csv-1.14.0.jar": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+    "siblings/management-ui/6s/org.eclipse.kura.management.local_3.0.0-SNAPSHOT.jar": "8f92e1a20a8375d1eb486a2e2229ee47ffd82587058d3bddcfeb8e5249c291ea",
+    "siblings/management-ui/6s/org.eclipse.kura.web2_3.0.0-SNAPSHOT.jar": "11fd548061c82aa0b09335d310a45120a4f72b7cc37ed4bade6ac6c8eafe751f",
+    "siblings/management-ui/6s/org.eclipse.kura.web.react.jar": "33f62057f45c7b4ffe3388ca96b000b556f6c211122446508233d6801d62805a"
+  }
+}

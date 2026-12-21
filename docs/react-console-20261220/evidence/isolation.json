@@ -1,0 +1,211 @@
+{
+  "modes": [
+    {
+      "mode": "dual",
+      "menus": [
+        "home",
+        "configuration",
+        "snapshots",
+        "inventory",
+        "drivers",
+        "wires",
+        "users",
+        "certificates",
+        "keys",
+        "account"
+      ],
+      "alerts": {},
+      "passed": true
+    },
+    {
+      "mode": "pure",
+      "menus": [
+        "home",
+        "configuration",
+        "snapshots",
+        "inventory",
+        "drivers",
+        "wires",
+        "users",
+        "certificates",
+        "keys",
+        "account"
+      ],
+      "alerts": {},
+      "passed": true
+    },
+    {
+      "mode": "without-wires",
+      "menus": [
+        "home",
+        "configuration",
+        "snapshots",
+        "inventory",
+        "users",
+        "certificates",
+        "keys",
+        "account"
+      ],
+      "alerts": {},
+      "passed": true
+    },
+    {
+      "mode": "static-only",
+      "menus": null,
+      "alerts": {
+        "missing-local": [
+          "本机管理服务不可用。请检查共享模块及权限。重新读取"
+        ]
+      },
+      "passed": true
+    }
+  ],
+  "oppositeStaleConflicts": {
+    "localWrites": 2,
+    "centerWrites": 2,
+    "sessionIndependent": true,
+    "centerTaskTypes": [
+      "kura.configuration.list",
+      "kura.configuration.get",
+      "kura.configuration.update",
+      "kura.configuration.get",
+      "kura.configuration.update",
+      "kura.configuration.get",
+      "kura.configuration.get"
+    ]
+  },
+  "withoutUiRemoteRead": true,
+  "roleAndExpiry": true,
+  "staleRollbackRejected": true,
+  "optionalOperations": [
+    [
+      200,
+      "POST",
+      "/services/deploy/v2/_upload"
+    ],
+    [
+      200,
+      "DELETE",
+      "/services/deploy/v2/lab.fixture.dp"
+    ],
+    [
+      200,
+      "POST",
+      "/services/cloudconnection/v1/cloudEndpoint"
+    ],
+    [
+      200,
+      "POST",
+      "/services/cloudconnection/v1/cloudEndpoint/stackComponentPids"
+    ],
+    [
+      200,
+      "POST",
+      "/services/cloudconnection/v1/pubSub"
+    ],
+    [
+      200,
+      "DELETE",
+      "/services/cloudconnection/v1/pubSub"
+    ],
+    [
+      200,
+      "DELETE",
+      "/services/cloudconnection/v1/cloudEndpoint"
+    ]
+  ],
+  "csv": {
+    "bytes": 79252,
+    "rows": 400,
+    "restored": true
+  },
+  "layout": {
+    "bytes": 170610,
+    "nodes": 1000,
+    "edges": 750,
+    "restored": true
+  },
+  "download": {
+    "xml": {
+      "size": 22288161
+    },
+    "json": {
+      "size": 12512013
+    },
+    "components": 1267
+  },
+  "beforeRestart": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797693558095
+  },
+  "afterRestart": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797693558095
+  },
+  "uninstallInIsolatedCopy": {
+    "dpkgRemove": true,
+    "trigger": "CONFIGURED",
+    "unchangedFiles": 390,
+    "packageAudit": "clean",
+    "liveDpkgAndSiblingRegistryUnchanged": true,
+    "recoveryWithoutJvm": {
+      "root": 200,
+      "handoff": 200,
+      "resources": 3,
+      "restoredKeys": false
+    },
+    "uninstalledRemoteTest": {
+      "build": "Core 152531 / UI 153528",
+      "system": 200,
+      "console": 404,
+      "web2": 404,
+      "features": 404,
+      "keys": 404,
+      "center": [
+        "kura.configuration.list",
+        "kura.configuration.get"
+      ]
+    }
+  },
+  "historicalViews": {
+    "fallbackMatchesIsolatedAndDeployed": true,
+    "digests": {
+      "h0_directory": "08e8b55540c1440541eb8fbbe9cb61d5009a982129d86f53bcee860b91956e86",
+      "h0_driver": "5a85e27d875fa157f1426be202dace415440f2f4b3d0695b467dfa6820bf75a1",
+      "h0_last": "cf0e7aadea459307f30dd780bf412134bdd98e027721243768c9bdb069cc01fa",
+      "h0_large": "7a53f500c2175794ad4339b521256b17c7ef0c43dda1fa291b250c3b747c5736",
+      "h0_large2": "ad527b2b2451c41d243cc4f69e8e269405506de598b0c61ae1762df727e17649",
+      "h0_graph": "7cd851595b98979ed51f22ec415477b4a6dd44ab50960de19f63739873edbfd6",
+      "h1_directory": "c65a7a42e7185ff98837e701a96e3d1e7e010135b8efcbd5f4124001d1eb46e8",
+      "h1_driver": "fc9fdd3a0009a21cdd274f8440e677107b26be8669c851d7c5040d2b80f4b2ca",
+      "h1_last": "26bc9855c021a42e5455ce8f82547b1ba435f50248a0f35ab897284832d7dd2c",
+      "h1_large": "31fdcaaaaae265208fb6f654c7b6dc5389aa30a6c0c2c1fe7a1c2b9afcec5220",
+      "h1_graph": "bed627bb5abdfc7c924ce17fc11a22517de4b4fbd2770ef01f4e2901ff895ff5",
+      "h4_directory": "b9ad03ce4890ce5f97641b473c175743bbc6b6000a1a5c174a6d2797bd180efe",
+      "h4_driver": "9f4fd710310b0121e3b6e1bfc564d88f12cc77a7f15c89a8f0b7f0b66a3a9d4e",
+      "h4_last": "fccde09aa51ddef5d6dbf5097e9e5d906498efb50e66b59bd5b7c67d39402045",
+      "h4_large": "9c0abf2636e4a576bbe4e485b65a81202ff1b57821466d0a30009e573ffee2cd",
+      "h4_graph": "c4e2fbb7ca0e696802724e6dace6d71edc0d9812dd0b8c65789c18a3107a7e1a"
+    },
+    "historyRoundtrip": true,
+    "staleRollback": 409
+  }
+}

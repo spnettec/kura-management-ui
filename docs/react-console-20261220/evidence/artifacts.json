@@ -1,0 +1,35 @@
+{
+  "sha256": {
+    "core/kura_6.0.0+api2~git20261220161301.a533ae7-1_arm64.deb": "dbd1ce511c9c1bdc3fde2204580791004f84b05c15334df3ed748786ab276d04",
+    "dual/kura-management-ui_3.0.0+api2~git20261220161220.1c07e13-1+react5_all.deb": "41d8c5a527ac34dc7c746b031ee32f5a1103c346d82c43dd09f417f26f0ae4e3",
+    "embedded/yofc-console-0.1.0-b23ec5a48c22dc49.zip": "b23ec5a48c22dc497874a8b1bfca4f828c7f53065e7af051ec514737da9676f7",
+    "react/kura-management-ui_3.0.0+api2~git20261220161215.1c07e13-1+react5.pure_all.deb": "3c4970e5ea463da1a5e30640947d089e787f2e64ce9c026c6f06e611c3463f0a",
+    "web2/kura-management-ui_3.0.0+api2~git20261220161307.1c07e13-1_all.deb": "228d33eb03d3eb4dde60fb6da1c74e3a37f1117221e6fd3296cde20427c1016d"
+  },
+  "centerFrontend": {
+    "path": "center/yofc-center-frontend-0789e6a29e74ce5e.zip",
+    "sha256": "0789e6a29e74ce5ed861973822b81eb7538635a95d06585aabd00b25301d5832",
+    "files": {
+      "assets/index-Cc0RLrvw.css": "b357a180f731095ed0d46a0ecaf0d6e7be4d4ad366d9afa525df6ce00b2f3084",
+      "assets/index-Db9I3vKq.js": "225479c84b6af0b46c9f55ece055b7294902fbe8df1e48d62aedfe05b5cfa545",
+      "index.html": "4ad5e4484c1ac94b058fff2c6907ea658a2a773dc904cabb5b92a1c48144e233"
+    }
+  },
+  "uiBundles": {
+    "web2": {
+      "org.eclipse.kura.management.local": "8f92e1a20a8375d1eb486a2e2229ee47ffd82587058d3bddcfeb8e5249c291ea",
+      "org.eclipse.kura.web2": "11fd548061c82aa0b09335d310a45120a4f72b7cc37ed4bade6ac6c8eafe751f",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+    },
+    "dual": {
+      "org.eclipse.kura.management.local": "8f92e1a20a8375d1eb486a2e2229ee47ffd82587058d3bddcfeb8e5249c291ea",
+      "org.eclipse.kura.web2": "11fd548061c82aa0b09335d310a45120a4f72b7cc37ed4bade6ac6c8eafe751f",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+      "org.eclipse.kura.web.react": "33f62057f45c7b4ffe3388ca96b000b556f6c211122446508233d6801d62805a"
+    },
+    "react": {
+      "org.eclipse.kura.management.local": "8f92e1a20a8375d1eb486a2e2229ee47ffd82587058d3bddcfeb8e5249c291ea",
+      "org.eclipse.kura.web.react": "33f62057f45c7b4ffe3388ca96b000b556f6c211122446508233d6801d62805a"
+    }
+  }
+}

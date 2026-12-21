@@ -1,0 +1,728 @@
+{
+  "format": 1,
+  "tested": "2026-12-21",
+  "target": "Parallels Ubuntu 26.04 ARM64",
+  "default": "react",
+  "compatibility": "dual",
+  "installation": "Local snapshot package on retained gateway. Release-format packages verified locally, no public release.",
+  "rollbackSnapshot": "05f607da-2a93-440e-bb27-07eab2db4adb",
+  "packages": {
+    "installedBuildAndCompatibility": {
+      "react": {
+        "file": "kura-management-ui_3.0.0+api2~git20261221044829.1c07e13-1+react8.pure_all.deb",
+        "bytes": 1010716,
+        "sha256": "9be232b5f8bf8fe74bfab5fd7e78cb5be3fc86ae3505101aac38c591ba15661f",
+        "version": "3.0.0+api2~git20261221044829.1c07e13-1+react8.pure",
+        "bundles": {
+          "org.eclipse.kura.management.local": "54a00e4d0949076ee53a7f2af5be9727e74e7ed2feb42fa369bcc1c03a713b4a",
+          "org.eclipse.kura.web.react": "0025a6665b17c0c0b0c3523468ddcd05c4192c39c9ecb7b4a6246f68735b72cc"
+        }
+      },
+      "dual": {
+        "file": "kura-management-ui_3.0.0+api2~git20261221045125.1c07e13-1+react8.dual_all.deb",
+        "bytes": 34967566,
+        "sha256": "b4199fa7072699a286675c896f8fb267731cc2e31b65ef29fdc5bc51ffdac76e",
+        "version": "3.0.0+api2~git20261221045125.1c07e13-1+react8.dual",
+        "bundles": {
+          "org.eclipse.kura.management.local": "54a00e4d0949076ee53a7f2af5be9727e74e7ed2feb42fa369bcc1c03a713b4a",
+          "org.eclipse.kura.web2": "780ecfcfa642cbbf6ba52babd46dcb17e63efd31e52593d76f8ece6af229a7c1",
+          "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+          "org.eclipse.kura.web.react": "0025a6665b17c0c0b0c3523468ddcd05c4192c39c9ecb7b4a6246f68735b72cc"
+        }
+      }
+    },
+    "release": {
+      "react": {
+        "file": "kura-management-ui_3.0.0+api2-1+react8.pure_all.deb",
+        "bytes": 1010696,
+        "sha256": "fc7dbbfbd62a934fff00fcbd4b7f235646f4ea3ca4c582ad257fa5eb7a49f08d",
+        "version": "3.0.0+api2-1+react8.pure",
+        "bundles": {
+          "org.eclipse.kura.management.local": "54a00e4d0949076ee53a7f2af5be9727e74e7ed2feb42fa369bcc1c03a713b4a",
+          "org.eclipse.kura.web.react": "0025a6665b17c0c0b0c3523468ddcd05c4192c39c9ecb7b4a6246f68735b72cc"
+        }
+      },
+      "dual": {
+        "file": "kura-management-ui_3.0.0+api2-1+react8.dual_all.deb",
+        "bytes": 34967550,
+        "sha256": "0463b5402d4982c8e35cc798b354b8575e56d64defb71349942b74149bb63570",
+        "version": "3.0.0+api2-1+react8.dual",
+        "bundles": {
+          "org.eclipse.kura.management.local": "54a00e4d0949076ee53a7f2af5be9727e74e7ed2feb42fa369bcc1c03a713b4a",
+          "org.eclipse.kura.web2": "780ecfcfa642cbbf6ba52babd46dcb17e63efd31e52593d76f8ece6af229a7c1",
+          "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+          "org.eclipse.kura.web.react": "0025a6665b17c0c0b0c3523468ddcd05c4192c39c9ecb7b4a6246f68735b72cc"
+        }
+      }
+    },
+    "zip": {
+      "file": "yofc-console-0.1.0-40b7e7d09157cd19.zip",
+      "bytes": 450921,
+      "sha256": "40b7e7d09157cd1949fdc777a6336c5234c8b9eadda47d3ce52b99280feef53f"
+    }
+  },
+  "live": {
+    "before": {
+      "pidCount": 1267,
+      "drivers": 250,
+      "assets": 1000,
+      "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+      "nodes": 1000,
+      "edges": 750,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+      "station": "1",
+      "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+      "latest": 1797674858237
+    },
+    "afterReboot": {
+      "pidCount": 1266,
+      "drivers": 250,
+      "assets": 1000,
+      "pidSHA": "6725332fd3961529da074700ec9cc6f7eff0b1ad28fdd7ddbd0227d54b7a9f26",
+      "nodes": 1000,
+      "edges": 750,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+      "station": "1",
+      "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+      "latest": 1797674858237
+    },
+    "site": {
+      "routes": {
+        "/": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/auth": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/console": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/auth?src=old": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/login/loginInfo": {
+          "status": 404,
+          "location": null
+        },
+        "/admin/auth.html": {
+          "status": 404,
+          "location": null
+        },
+        "/admin/denali.html": {
+          "status": 404,
+          "location": null
+        },
+        "/console/": {
+          "status": 200,
+          "location": null
+        },
+        "/services/session/v1/authenticationInfo": {
+          "status": 200,
+          "location": null
+        }
+      },
+      "bundlesBefore": 234,
+      "bundlesAfter": 232,
+      "removed": [
+        [
+          "org.apache.commons.commons-csv",
+          "ACTIVE"
+        ],
+        [
+          "org.eclipse.kura.web2",
+          "ACTIVE"
+        ]
+      ],
+      "configurationPids": [
+        1267,
+        1266
+      ],
+      "removedPID": "org.eclipse.kura.web.Console",
+      "modes": {
+        "features": [
+          "certificates",
+          "components",
+          "configuration",
+          "device",
+          "diagnostics",
+          "events",
+          "exchange",
+          "icons",
+          "inventory",
+          "keys",
+          "logs",
+          "points",
+          "protection",
+          "remote",
+          "scripts",
+          "snapshotFiles",
+          "snapshots",
+          "ssl",
+          "stores",
+          "users",
+          "wires"
+        ],
+        "web2": false
+      },
+      "jarChecksumsPassed": true,
+      "coreUntouched": true
+    },
+    "agent": {
+      "installed": true,
+      "bridge": true,
+      "readStatus": true,
+      "readEnrollment": true,
+      "readRenewal": false,
+      "bound": true,
+      "remoteEnabled": true,
+      "connectionState": "DISCONNECTED",
+      "legacyIdentity": true,
+      "recoveryRequired": false,
+      "requests": 0,
+      "renewals": 0
+    },
+    "unchangedFileCounts": {
+      "snapshotFiles": 34,
+      "fixedFiles": 19,
+      "pairingFiles": 2
+    },
+    "rebooted": true,
+    "cacheRebuilt": true,
+    "intentsComplete": 145,
+    "servicesEnabledAndActive": [
+      "kura",
+      "kura-management-agent-v2",
+      "yofc-agent-logs",
+      "yofc-agent-bridge-observer"
+    ],
+    "legacyConffilesRetained": 4
+  },
+  "data": {
+    "configurations": 1251,
+    "properties": 225842,
+    "canonicalSHA256": {
+      "before": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "cold": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "retained": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "final": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7"
+    },
+    "fullPageChecks": {
+      "before": {
+        "drivers": 250,
+        "assets": 1000,
+        "channels": 30370,
+        "assetPages": 2018,
+        "allPages": 2531,
+        "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+        "elapsedSeconds": 4.11,
+        "latencyMs": {
+          "directory": {
+            "p50": 0.5,
+            "p95": 1.32
+          },
+          "detail": {
+            "p50": 1.24,
+            "p95": 2.96
+          }
+        }
+      },
+      "retained": {
+        "drivers": 250,
+        "assets": 1000,
+        "channels": 30370,
+        "assetPages": 2018,
+        "allPages": 2531,
+        "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+        "elapsedSeconds": 5.34,
+        "latencyMs": {
+          "directory": {
+            "p50": 0.71,
+            "p95": 1.53
+          },
+          "detail": {
+            "p50": 1.61,
+            "p95": 3.71
+          }
+        }
+      },
+      "final": {
+        "drivers": 250,
+        "assets": 1000,
+        "channels": 30370,
+        "assetPages": 2018,
+        "allPages": 2531,
+        "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+        "elapsedSeconds": 4.96,
+        "latencyMs": {
+          "directory": {
+            "p50": 0.65,
+            "p95": 1.54
+          },
+          "detail": {
+            "p50": 1.55,
+            "p95": 3.6
+          }
+        }
+      }
+    },
+    "channelsPerAsset": {
+      "30": 999,
+      "400": 1
+    }
+  },
+  "chrome": {
+    "smoke": {
+      "retained": {
+        "mode": "react",
+        "loginPage": true,
+        "authenticated": true,
+        "web2": false,
+        "pages": [
+          "home",
+          "configuration",
+          "snapshots",
+          "logs",
+          "diagnostics",
+          "events",
+          "inventory",
+          "drivers",
+          "wires",
+          "scripts",
+          "users",
+          "certificates",
+          "ssl",
+          "remote",
+          "protection",
+          "keys",
+          "account"
+        ],
+        "migration": [
+          "catalog",
+          "receipts",
+          "snapshot-import",
+          "drivers",
+          "assets",
+          "nodes",
+          "wires-snapshot"
+        ],
+        "maintenance": [
+          "ssl",
+          "logs",
+          "scripts"
+        ],
+        "parity": [
+          "diagnostics",
+          "stack",
+          "events",
+          "protection",
+          "remote",
+          "stores",
+          "descriptor"
+        ],
+        "graph": "1000-750",
+        "push": {
+          "events": 1740,
+          "frames": 2703,
+          "batches": 147,
+          "dropped": 0,
+          "streams": 2,
+          "resumed": true
+        }
+      },
+      "final": {
+        "mode": "react",
+        "loginPage": true,
+        "authenticated": true,
+        "web2": false,
+        "pages": [
+          "home",
+          "configuration",
+          "snapshots",
+          "logs",
+          "diagnostics",
+          "events",
+          "inventory",
+          "drivers",
+          "wires",
+          "scripts",
+          "users",
+          "certificates",
+          "ssl",
+          "remote",
+          "protection",
+          "keys",
+          "account"
+        ],
+        "migration": [
+          "catalog",
+          "receipts",
+          "snapshot-import",
+          "drivers",
+          "assets",
+          "nodes",
+          "wires-snapshot"
+        ],
+        "maintenance": [
+          "ssl",
+          "logs",
+          "scripts"
+        ],
+        "parity": [
+          "diagnostics",
+          "stack",
+          "events",
+          "protection",
+          "remote",
+          "stores",
+          "descriptor"
+        ],
+        "graph": "1000-750",
+        "push": {
+          "events": 1740,
+          "frames": 2704,
+          "batches": 148,
+          "dropped": 0,
+          "streams": 2,
+          "resumed": true
+        }
+      },
+      "dual": {
+        "mode": "dual",
+        "loginPage": true,
+        "authenticated": true,
+        "web2": true,
+        "pages": [
+          "home",
+          "configuration",
+          "snapshots",
+          "logs",
+          "diagnostics",
+          "events",
+          "inventory",
+          "drivers",
+          "wires",
+          "scripts",
+          "users",
+          "certificates",
+          "ssl",
+          "remote",
+          "protection",
+          "keys",
+          "account"
+        ],
+        "migration": [
+          "catalog",
+          "receipts",
+          "snapshot-import",
+          "drivers",
+          "assets",
+          "nodes",
+          "wires-snapshot"
+        ],
+        "maintenance": [
+          "ssl",
+          "logs",
+          "scripts"
+        ],
+        "parity": [
+          "diagnostics",
+          "stack",
+          "events",
+          "protection",
+          "remote",
+          "stores",
+          "descriptor"
+        ],
+        "graph": "1000-750"
+      }
+    },
+    "capture": {
+      "dual-before": {
+        "views": 16,
+        "requests": 81,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "cold": {
+        "views": 16,
+        "requests": 81,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "retained": {
+        "views": 16,
+        "requests": 81,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "final": {
+        "views": 16,
+        "requests": 81,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "dual": {
+        "views": 16,
+        "requests": 80,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      }
+    },
+    "afterClosing": {
+      "subscribers": 0,
+      "received": 1788,
+      "dropped": 0,
+      "listening": false
+    }
+  },
+  "isolated": {
+    "editLog": [
+      {
+        "phase": "move",
+        "marker": "baseline",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1405,
+          6994
+        ]
+      },
+      {
+        "phase": "move",
+        "name": "move",
+        "status": 200,
+        "ms": 300,
+        "bytes": 154,
+        "moves": [
+          {
+            "pid": "Asset-250-04",
+            "x": 1437,
+            "y": 7032
+          }
+        ],
+        "added": [],
+        "removed": [],
+        "responseBytes": 18
+      },
+      {
+        "phase": "move",
+        "name": "move",
+        "verifiedMs": 383
+      },
+      {
+        "phase": "move",
+        "marker": "moved",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "move",
+        "name": "stale",
+        "status": 409,
+        "ms": 36,
+        "bytes": 152,
+        "moves": [
+          {
+            "pid": "Asset-002-02",
+            "x": 1029,
+            "y": 70
+          }
+        ],
+        "added": [],
+        "removed": [],
+        "responseBytes": 20
+      },
+      {
+        "phase": "move",
+        "marker": "stale rejected",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "link",
+        "marker": "moved reload",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "link",
+        "name": "link",
+        "status": 200,
+        "ms": 200,
+        "bytes": 284,
+        "moves": [],
+        "added": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-03",
+            "receiverPort": 0
+          }
+        ],
+        "removed": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-02",
+            "receiverPort": 0
+          }
+        ],
+        "responseBytes": 18
+      },
+      {
+        "phase": "link",
+        "name": "link",
+        "verifiedMs": 279
+      },
+      {
+        "phase": "link",
+        "marker": "rewired",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "restart",
+        "marker": "restarted",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "restore",
+        "marker": "restore baseline",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "restore",
+        "name": "restored",
+        "status": 200,
+        "ms": 331,
+        "bytes": 324,
+        "moves": [
+          {
+            "pid": "Asset-250-04",
+            "x": 1405,
+            "y": 6994
+          }
+        ],
+        "added": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-02",
+            "receiverPort": 0
+          }
+        ],
+        "removed": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-03",
+            "receiverPort": 0
+          }
+        ],
+        "responseBytes": 18
+      },
+      {
+        "phase": "restore",
+        "name": "restored",
+        "verifiedMs": 415
+      },
+      {
+        "phase": "restore",
+        "marker": "restored",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1405,
+          6994
+        ]
+      },
+      {
+        "phase": "final",
+        "marker": "final",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1405,
+          6994
+        ]
+      }
+    ],
+    "afterRestartMatched": true,
+    "originalLayoutRestored": true,
+    "rootRedirects": {
+      "dualDefault": "/console/",
+      "dualWithWeb2Preference": "/admin/console",
+      "pureWithWeb2Preference": "/console/#/"
+    },
+    "dualReactAndGwtLogin": true,
+    "agentBridgeInCopy": false,
+    "temporaryCopyRemoved": true
+  },
+  "tests": {
+    "embeddedNodeAndChrome": 51,
+    "reactJava": 3,
+    "sharedJavaMac": {
+      "discovered": 84,
+      "skipped": 2
+    },
+    "sharedJavaGuest": 84,
+    "web2JavaGroups": [
+      47,
+      517
+    ],
+    "runtime": 21,
+    "ci": 8,
+    "debianQualifier": 2,
+    "negativeChecks": 9
+  }
+}
