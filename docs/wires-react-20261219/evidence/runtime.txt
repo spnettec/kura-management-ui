@@ -1,0 +1,20 @@
+fb698a347665826c4bd4dbea37b36ac09d0692aeec8cb4a373a9ac8f9d21172f  primary.xml
+0a384c058e16eb4583d1beaee5249b46c08ce99a8683aacaf4f099488fbc13ce  regular.xml
+d5c76294262917bc5358862d48bd756d8a6aeb8c1c5e0a4e3ce7d7e8959c690c  boundary511.xml
+e8c1dadb8e824b6b59011ecd63467ed011b19383610018ea317daaedb70eeb72  boundary512.xml
+12b9128c16cfee18366c4746b32c39417b3e6f99e1bc39c2828d77a6f4de2a14  boundary513.xml
+6b5d99f9664c9c8702b7ee53f9e8e434c3f0cc5972f0bbd83f92b10381112efc  stock.jar
+56d1fd3b49d4027dec2dc2dfa441cc395dce658e07eaeb2eddef1ebce95a9918  expanded.jar
+c9c7701a712b0ff0da2a7d89835285f1be18490c1414edd319ed43210848fde2  root/siblings/bench/4s/driver.jar
+2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726  root/siblings/management-ui/6s/commons-csv-1.14.0.jar
+a3e8bc0d15234472237db86cb54b326482c2d90bd690420b930f792315edf673  root/siblings/management-ui/6s/org.eclipse.kura.web2_3.0.0-SNAPSHOT.jar
+f76690286819f57096651834445d8576418e5f4a4e9da6e116857b3d8a321b3f  root/siblings/management-ui/6s/org.eclipse.kura.web.react.jar
+724b2133e856a91557bd4e9291cf5ae5519bc107a287158c452bcbf4cf6d3e71  root/siblings/wires/4s/org.eclipse.kura.wire.provider-3.0.0-SNAPSHOT.jar
+7988fc0aeb5a13d4a52d52df077ea87f685c383fac184a7ce89329c52028cb53  root/siblings/wires/6s/org.eclipse.kura.rest.wire.provider-3.0.0-SNAPSHOT.jar
+457753add9174444298139daa3528c362eb26f81063abe960642e4d5c23cc772  combo.deb
+4940799 primary.xml
+4640894 regular.xml
+9581693 total
+openjdk version "21.0.13.1" 2026-11-17
+kura-core	6.0.0+api2~git20261208144228.1011f51-1
+aarch64

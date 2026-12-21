@@ -1,0 +1,263 @@
+{
+  "chrome": "159.0.8154.113",
+  "regular": {
+    "gwt": {
+      "directory": {
+        "ms": 495,
+        "requests": 2,
+        "bodyBytes": 5180499,
+        "transferBytes": 104755,
+        "maxTask": 77,
+        "dom": 3165,
+        "range": [
+          462,
+          610
+        ]
+      },
+      "driver": {
+        "ms": 45,
+        "requests": 0,
+        "bodyBytes": 0,
+        "transferBytes": 0,
+        "maxTask": 0,
+        "dom": 3207,
+        "range": [
+          43,
+          47
+        ]
+      },
+      "asset": {
+        "ms": 48,
+        "requests": 0,
+        "bodyBytes": 0,
+        "transferBytes": 0,
+        "maxTask": 0,
+        "dom": 4140,
+        "range": [
+          45,
+          48
+        ]
+      },
+      "wires": {
+        "ms": 730,
+        "requests": 2,
+        "bodyBytes": 4212423,
+        "transferBytes": 92070,
+        "maxTask": 313,
+        "dom": 2930,
+        "range": [
+          714,
+          782
+        ]
+      },
+      "toAsset": {
+        "ms": 588,
+        "range": [
+          556,
+          701
+        ]
+      },
+      "all": {
+        "ms": 1317,
+        "range": [
+          1273,
+          1483
+        ]
+      }
+    },
+    "react": {
+      "directory": {
+        "ms": 64,
+        "requests": 1,
+        "bodyBytes": 2018,
+        "transferBytes": 613,
+        "maxTask": 0,
+        "dom": 165,
+        "range": [
+          63,
+          65
+        ]
+      },
+      "driver": {
+        "ms": 77,
+        "requests": 2,
+        "bodyBytes": 1052,
+        "transferBytes": 1074,
+        "maxTask": 0,
+        "dom": 206,
+        "range": [
+          63,
+          97
+        ]
+      },
+      "asset": {
+        "ms": 63,
+        "requests": 1,
+        "bodyBytes": 32896,
+        "transferBytes": 2592,
+        "maxTask": 0,
+        "dom": 395,
+        "range": [
+          60,
+          78
+        ]
+      },
+      "wires": {
+        "ms": 80,
+        "requests": 1,
+        "bodyBytes": 10843,
+        "transferBytes": 1249,
+        "maxTask": 0,
+        "dom": 103,
+        "range": [
+          78,
+          93
+        ]
+      },
+      "toAsset": {
+        "ms": 205,
+        "range": [
+          186,
+          224
+        ]
+      },
+      "all": {
+        "ms": 298,
+        "range": [
+          264,
+          304
+        ]
+      }
+    }
+  },
+  "large": {
+    "gwt": {
+      "directory": {
+        "ms": 532,
+        "requests": 2,
+        "bodyBytes": 5673940,
+        "transferBytes": 159878,
+        "maxTask": 77,
+        "dom": 3165,
+        "range": [
+          478,
+          595
+        ]
+      },
+      "driver": {
+        "ms": 45,
+        "requests": 0,
+        "bodyBytes": 0,
+        "transferBytes": 0,
+        "maxTask": 0,
+        "dom": 3207,
+        "range": [
+          44,
+          47
+        ]
+      },
+      "asset": {
+        "ms": 47,
+        "requests": 0,
+        "bodyBytes": 0,
+        "transferBytes": 0,
+        "maxTask": 0,
+        "dom": 4140,
+        "range": [
+          46,
+          48
+        ]
+      },
+      "wires": {
+        "ms": 6647,
+        "requests": 2,
+        "bodyBytes": 4816394,
+        "transferBytes": 146797,
+        "maxTask": 6155,
+        "dom": 10994,
+        "range": [
+          6481,
+          6684
+        ]
+      },
+      "toAsset": {
+        "ms": 624,
+        "range": [
+          571,
+          689
+        ]
+      },
+      "all": {
+        "ms": 7282,
+        "range": [
+          7121,
+          7308
+        ]
+      }
+    },
+    "react": {
+      "directory": {
+        "ms": 63,
+        "requests": 1,
+        "bodyBytes": 2018,
+        "transferBytes": 603,
+        "maxTask": 0,
+        "dom": 165,
+        "range": [
+          63,
+          65
+        ]
+      },
+      "driver": {
+        "ms": 62,
+        "requests": 2,
+        "bodyBytes": 1052,
+        "transferBytes": 1075,
+        "maxTask": 0,
+        "dom": 206,
+        "range": [
+          60,
+          64
+        ]
+      },
+      "asset": {
+        "ms": 81,
+        "requests": 1,
+        "bodyBytes": 32897,
+        "transferBytes": 2595,
+        "maxTask": 0,
+        "dom": 395,
+        "range": [
+          80,
+          83
+        ]
+      },
+      "wires": {
+        "ms": 81,
+        "requests": 1,
+        "bodyBytes": 54059,
+        "transferBytes": 4055,
+        "maxTask": 0,
+        "dom": 103,
+        "range": [
+          80,
+          95
+        ]
+      },
+      "toAsset": {
+        "ms": 206,
+        "range": [
+          204,
+          212
+        ]
+      },
+      "all": {
+        "ms": 293,
+        "range": [
+          284,
+          300
+        ]
+      }
+    }
+  }
+}

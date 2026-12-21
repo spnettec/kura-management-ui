@@ -1,0 +1,67 @@
+{
+  "defaultPreserved": true,
+  "extra": "./opt/eclipse/kura/siblings/management-ui/6s/org.eclipse.kura.web.react.jar",
+  "combined": "kura-management-ui_3.0.0+api2~git20261218180358.1c07e13-1+react1_all.deb",
+  "files": {
+    "./opt/eclipse/kura/siblings/management-ui/6s/org.eclipse.kura.web2_3.0.0-SNAPSHOT.jar": [
+      420,
+      0,
+      0,
+      "a3e8bc0d15234472237db86cb54b326482c2d90bd690420b930f792315edf673"
+    ],
+    "./opt/eclipse/kura/siblings/management-ui/6s/commons-csv-1.14.0.jar": [
+      420,
+      0,
+      0,
+      "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+    ],
+    "./opt/eclipse/kura/console/skin/favicon-16x16.png": [
+      384,
+      0,
+      0,
+      "d95c49aef87f65b5afa66439707f8a92266a6a526d61bb0a9897292a05d0a4b7"
+    ],
+    "./opt/eclipse/kura/console/skin/favicon-32x32.png": [
+      384,
+      0,
+      0,
+      "44b1ccd70a7d2d7f3e687adce88d357c269af8220416ebf61dfb2080e2388ae0"
+    ],
+    "./opt/eclipse/kura/console/skin/favicon-96x96.png": [
+      384,
+      0,
+      0,
+      "e7bcdc27085e805b1cff337a6ff5234ade281238d429d41e0a6abd6c31a97a43"
+    ],
+    "./opt/eclipse/kura/console/skin/favicon.ico": [
+      384,
+      0,
+      0,
+      "6967027d9679b5ab037bf2c0903684ce5e334c646716af8e61a100aea22048c3"
+    ],
+    "./opt/eclipse/kura/libexec/addons/management-ui/kura_management_ui_install.sh": [
+      493,
+      0,
+      0,
+      "efdc36f8ba34721148e25d73e9f9d38d28ff49fa1fde1f945b93cc8da0c0afb1"
+    ],
+    "./opt/eclipse/kura/libexec/addons/management-ui/sibling_registry.sh": [
+      493,
+      0,
+      0,
+      "9a18cb1007d635d82f5fe310d61285df840540a79a6b5e58d297d7163e968e43"
+    ],
+    "./opt/eclipse/kura/libexec/addons/management-ui/kura_management_ui_uninstall.sh": [
+      493,
+      0,
+      0,
+      "e653f45924ce20e46f6d42b061fdb18b2ed118350880b0014a28c963756facd4"
+    ],
+    "./opt/eclipse/kura/siblings/management-ui/6s/org.eclipse.kura.web.react.jar": [
+      420,
+      0,
+      0,
+      "f76690286819f57096651834445d8576418e5f4a4e9da6e116857b3d8a321b3f"
+    ]
+  }
+}

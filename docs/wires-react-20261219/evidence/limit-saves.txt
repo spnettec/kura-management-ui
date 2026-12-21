@@ -1,0 +1,3 @@
+511 {"submitted":true} {'pid': 'Asset-001-01', 'name': 'Asset-001-01', 'kind': 'asset', 'inputs': 1, 'outputs': 1, 'x': 63.0, 'y': 71.0}
+512 {"submitted":true} {'pid': 'Asset-001-01', 'name': 'Asset-001-01', 'kind': 'asset', 'inputs': 1, 'outputs': 1, 'x': 63.0, 'y': 71.0}
+513 {"submitted":true} {'pid': 'Asset-001-01', 'name': 'Asset-001-01', 'kind': 'asset', 'inputs': 1, 'outputs': 1, 'x': 63.0, 'y': 71.0}

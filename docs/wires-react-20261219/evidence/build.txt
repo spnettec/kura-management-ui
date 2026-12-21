@@ -1,0 +1,16 @@
+core-build2.log
+[INFO] Tests run: 321, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-19T01:55:13+08:00
+build-final.log
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-19T01:59:36+08:00
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-19T01:59:39+08:00
+pack-embedded.log
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-19T02:04:00+08:00
+pack-default.log
+[INFO] BUILD SUCCESS
+[INFO] Finished at: 2026-12-19T02:04:02+08:00
