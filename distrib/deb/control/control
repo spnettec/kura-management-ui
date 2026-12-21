@@ -18,7 +18,6 @@ Depends: kura-core (>= 6.0.0~), kura-core (<< 7.0.0~), util-linux
 Architecture: [[deb.architecture]]
 Maintainer: YOFC IoT Edge Team <iot@yofc.com>
 Description: YOFC SMART IOT EDGE GATEWAY - Management UI add-on
-  Provides the GWT-based web management console (org.eclipse.kura.web2) for
-  the YOFC SMART IOT EDGE GATEWAY. Installs the bundle at
-  /opt/eclipse/kura/plugins/6s/ and console resources at /opt/eclipse/kura/console/.
+  Installs local management services and the selected Kura web consoles
+  under /opt/eclipse/kura/siblings/management-ui/6s/.
 Homepage: https://eclipse-kura.github.io/kura/

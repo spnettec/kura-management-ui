@@ -13,12 +13,7 @@
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <!--
-        Self-contained addon distrib pom — no parent. Builds the kura-management-ui addon
-        .deb using the web2 bundle jar already in ~/.m2 (built by the kura monorepo
-        reactor). Run with:
-            mvn -f kura-management-ui/distrib/pom.xml clean install
-    -->
+    <!-- Compatibility, dual entry and React-only use the same sibling registry. -->
     <groupId>org.eclipse.kura</groupId>
     <artifactId>kura-management-ui-distrib</artifactId>
     <version>3.0.0-SNAPSHOT</version>
@@ -32,24 +27,16 @@
         <web2.version>3.0.0-SNAPSHOT</web2.version>
         <!-- Sibling-only support libs (previously shipped via monorepo kura-core.deb). -->
         <commons-csv.version>1.14.0</commons-csv.version>
-        <!-- pure-Java GWT artifact: no native bits, deb is arch-neutral -->
+        <!-- pure-Java UI artifacts: no native bits, deb is arch-neutral -->
         <deb.architecture>all</deb.architecture>
         <package.name>kura-management-ui</package.name>
+        <react.variant>pure</react.variant>
     </properties>
-    <!-- Declared so the Maven reactor orders distrib AFTER the web2 bundle.
-         Without it, a parallel build (`mvn -T 1C`) can run this module's
-         copy-resources before web2 has finished packaging, and the deb gets
-         packed with a stale jar from the previous build. -->
     <dependencies>
         <dependency>
             <groupId>org.eclipse.kura</groupId>
-            <artifactId>${web2.jar.name}</artifactId>
+            <artifactId>org.eclipse.kura.management.local</artifactId>
             <version>${web2.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-csv</artifactId>
-            <version>${commons-csv.version}</version>
         </dependency>
     </dependencies>
     <build>
@@ -101,18 +88,13 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Stage the web2 JAR from ~/.m2 (Tycho installed it there in the
-                 previous reactor step) into a known location so jdeb can pick
-                 it up. Resolving via maven-dependency-plugin guarantees we
-                 read the artifact that was just `install`-ed, not whatever
-                 partial file may still be in the sibling bundle's target/. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
                 <version>3.6.1</version>
                 <executions>
                     <execution>
-                        <id>stage-web2-jar</id>
+                        <id>stage-local-jar</id>
                         <phase>prepare-package</phase>
                         <goals>
                             <goal>copy</goal>
@@ -121,18 +103,11 @@
                             <artifactItems>
                                 <artifactItem>
                                     <groupId>org.eclipse.kura</groupId>
-                                    <artifactId>${web2.jar.name}</artifactId>
+                                    <artifactId>org.eclipse.kura.management.local</artifactId>
                                     <version>${web2.version}</version>
                                     <type>jar</type>
                                     <outputDirectory>${project.build.directory}/input_files</outputDirectory>
-                                    <destFileName>${web2.jar.name}-${web2.version}.jar</destFileName>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.apache.commons</groupId>
-                                    <artifactId>commons-csv</artifactId>
-                                    <version>${commons-csv.version}</version>
-                                    <type>jar</type>
-                                    <outputDirectory>${project.build.directory}/input_files</outputDirectory>
+                                    <destFileName>org.eclipse.kura.management.local-${web2.version}.jar</destFileName>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>
@@ -160,8 +135,8 @@
                             <skipPOMs>false</skipPOMs>
                             <dataSet>
                                 <data>
-                                    <src>${project.build.directory}/input_files/${web2.jar.name}-${web2.version}.jar</src>
-                                    <dst>${web2.jar.name}_${web2.version}.jar</dst>
+                                    <src>${project.build.directory}/input_files/org.eclipse.kura.management.local-${web2.version}.jar</src>
+                                    <dst>org.eclipse.kura.management.local_${web2.version}.jar</dst>
                                     <type>file</type>
                                     <mapper>
                                         <type>perm</type>
@@ -169,29 +144,6 @@
                                         <user>root</user>
                                         <group>root</group>
                                         <filemode>644</filemode>
-                                    </mapper>
-                                </data>
-                                <data>
-                                    <src>${project.build.directory}/input_files/commons-csv-${commons-csv.version}.jar</src>
-                                    <type>file</type>
-                                    <mapper>
-                                        <type>perm</type>
-                                        <prefix>${addon.installation.dir}/6s</prefix>
-                                        <user>root</user>
-                                        <group>root</group>
-                                        <filemode>644</filemode>
-                                    </mapper>
-                                </data>
-                                <data>
-                                    <src>${basedir}/extra/console</src>
-                                    <type>directory</type>
-                                    <conffile>true</conffile>
-                                    <mapper>
-                                        <type>perm</type>
-                                        <prefix>${console.files.installation.dir}</prefix>
-                                        <user>root</user>
-                                        <group>root</group>
-                                        <filemode>600</filemode>
                                     </mapper>
                                 </data>
                                 <!-- Root maintainer code must stay outside daemon-writable .data. -->
@@ -262,6 +214,183 @@
                 <package.version>${release.version}+api2</package.version>
                 <package.revision>1</package.revision>
             </properties>
+        </profile>
+        <!-- Keep activation in sync with bundles/pom.xml. -->
+        <profile>
+            <id>web2-compat</id>
+            <activation><property><name>kura.ui.reactOnly</name><value>false</value></property></activation>
+            <properties><react.variant>dual</react.variant></properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.eclipse.kura</groupId>
+                    <artifactId>${web2.jar.name}</artifactId>
+                    <version>${web2.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.apache.commons</groupId>
+                    <artifactId>commons-csv</artifactId>
+                    <version>${commons-csv.version}</version>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <version>3.6.1</version>
+                        <executions>
+                            <execution>
+                                <id>stage-web2-jar</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>copy</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>org.eclipse.kura</groupId>
+                                            <artifactId>${web2.jar.name}</artifactId>
+                                            <version>${web2.version}</version>
+                                            <type>jar</type>
+                                            <outputDirectory>${project.build.directory}/input_files</outputDirectory>
+                                            <destFileName>${web2.jar.name}-${web2.version}.jar</destFileName>
+                                        </artifactItem>
+                                        <artifactItem>
+                                            <groupId>org.apache.commons</groupId>
+                                            <artifactId>commons-csv</artifactId>
+                                            <version>${commons-csv.version}</version>
+                                            <type>jar</type>
+                                            <outputDirectory>${project.build.directory}/input_files</outputDirectory>
+                                        </artifactItem>
+                                    </artifactItems>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.vafer</groupId>
+                        <artifactId>jdeb</artifactId>
+                        <executions>
+                            <execution>
+                                <id>generate-management-ui-deb</id>
+                                <configuration>
+                                    <dataSet combine.children="append">
+                                        <data>
+                                            <src>${project.build.directory}/input_files/${web2.jar.name}-${web2.version}.jar</src>
+                                            <dst>${web2.jar.name}_${web2.version}.jar</dst>
+                                            <type>file</type>
+                                            <mapper>
+                                                <type>perm</type>
+                                                <prefix>${addon.installation.dir}/6s</prefix>
+                                                <user>root</user>
+                                                <group>root</group>
+                                                <filemode>644</filemode>
+                                            </mapper>
+                                        </data>
+                                        <data>
+                                            <src>${project.build.directory}/input_files/commons-csv-${commons-csv.version}.jar</src>
+                                            <type>file</type>
+                                            <mapper>
+                                                <type>perm</type>
+                                                <prefix>${addon.installation.dir}/6s</prefix>
+                                                <user>root</user>
+                                                <group>root</group>
+                                                <filemode>644</filemode>
+                                            </mapper>
+                                        </data>
+                                        <data>
+                                            <src>${basedir}/extra/console</src>
+                                            <type>directory</type>
+                                            <conffile>true</conffile>
+                                            <mapper>
+                                                <type>perm</type>
+                                                <prefix>${console.files.installation.dir}</prefix>
+                                                <user>root</user>
+                                                <group>root</group>
+                                                <filemode>600</filemode>
+                                            </mapper>
+                                        </data>
+                                    </dataSet>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>embedded-console</id>
+            <activation><property><name>kura.ui.reactOnly</name><value>!false</value></property></activation>
+            <properties>
+                <!-- Separate Debian versions even with -DreleaseBuild and no timestamp. -->
+                <package.revision>1+react10.${react.variant}</package.revision>
+                <embedded.bundle>org.eclipse.kura.web.react</embedded.bundle>
+                <reactor.jar>${project.basedir}/../bundles/${embedded.bundle}/target/${embedded.bundle}-${project.version}.jar</reactor.jar>
+                <embedded.jar>${reactor.jar}</embedded.jar>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.eclipse.kura</groupId>
+                    <artifactId>org.eclipse.kura.web.react</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>verify-embedded-console</id>
+                                <phase>prepare-package</phase>
+                                <goals><goal>run</goal></goals>
+                                <configuration>
+                                    <target>
+                                        <available file="${embedded.jar}" property="embedded.present"/>
+                                        <fail unless="embedded.present" message="Build the management UI from its root pom.xml."/>
+                                        <!-- An explicitly pinned digest takes precedence. Only trust
+                                             the reactor output as a source of a generated digest. -->
+                                        <loadfile property="embedded.sha256" srcFile="${reactor.jar}.sha256" failonerror="false">
+                                            <filterchain><striplinebreaks/></filterchain>
+                                        </loadfile>
+                                        <fail unless="embedded.sha256" message="Missing React bundle SHA-256."/>
+                                        <checksum file="${embedded.jar}" algorithm="SHA-256" property="${embedded.sha256}" verifyproperty="embedded.matches"/>
+                                        <fail message="Pass the SHA-256 of the freshly built React bundle with -Dembedded.sha256 or run build.sh with WITH_REACT_DEB=1">
+                                            <condition><not><equals arg1="${embedded.matches}" arg2="true"/></not></condition>
+                                        </fail>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.vafer</groupId>
+                        <artifactId>jdeb</artifactId>
+                        <executions>
+                            <execution>
+                                <id>generate-management-ui-deb</id>
+                                <configuration>
+                                    <dataSet combine.children="append">
+                                        <data>
+                                            <src>${embedded.jar}</src>
+                                            <dst>${embedded.bundle}.jar</dst>
+                                            <type>file</type>
+                                            <mapper>
+                                                <type>perm</type>
+                                                <prefix>${addon.installation.dir}/6s</prefix>
+                                                <user>root</user>
+                                                <group>root</group>
+                                                <filemode>644</filemode>
+                                            </mapper>
+                                        </data>
+                                    </dataSet>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
 </project>
