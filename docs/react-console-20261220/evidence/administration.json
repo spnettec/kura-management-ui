@@ -1,0 +1,402 @@
+{
+  "date": "2026-12-21",
+  "host": "Parallels Ubuntu 26.04 ARM64",
+  "route": "https://10.211.55.55/console/#/services",
+  "sitePackages": {
+    "kura-core": "6.0.0+api2~git20261220171154.a533ae7-1",
+    "kura-deployment": "2.0.0+api2~git20261221050447.5bd3dfe-1",
+    "kura-management-agent": "0.1.0~r415.update2-1",
+    "kura-management-ui": "3.0.0+api2~git20261221073702.1c07e13-1+react10.pure",
+    "kura-wires": "3.0.0+api2~git20261219065456.36b6aff-1",
+    "kura-yofc-runtime": "1.0.0~git20261221062956.b48f7ea-1"
+  },
+  "ui": {
+    "installed": {
+      "mode": "react",
+      "version": "3.0.0+api2~git20261221073702.1c07e13-1+react10.pure",
+      "bundles": {
+        "org.eclipse.kura.management.local": "4b6a228a22dd5e84f0d027f93dd5e52d69fb2d2544695d931e17d680f8531066",
+        "org.eclipse.kura.web.react": "f10accf92d7404dea6b0a8588ea58620eb6ea4b5c39831bbd302444cf6524eef"
+      },
+      "sha256": "f758f5fcae34641de6b2680ab225a7d32fa0f932579e0687356b0f891d2f45df"
+    },
+    "compatibilityBuildOnly": {
+      "mode": "dual",
+      "version": "3.0.0+api2~git20261221073716.1c07e13-1+react10.dual",
+      "bundles": {
+        "org.eclipse.kura.management.local": "4b6a228a22dd5e84f0d027f93dd5e52d69fb2d2544695d931e17d680f8531066",
+        "org.eclipse.kura.web2": "275dd5ffe98d786902cd91016b3945cb7d37a0df050b746ecab5d489b2b61c95",
+        "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+        "org.eclipse.kura.web.react": "f10accf92d7404dea6b0a8588ea58620eb6ea4b5c39831bbd302444cf6524eef"
+      },
+      "sha256": "2c58992839e1f011ecc921b54a3ec75cfb736fa06dd59055db08893eaca490dd"
+    },
+    "earlierBuildForFirstThreeCreatesAndEdits": "3.0.0+api2~git20261221073157.1c07e13-1+react10.pure",
+    "finalBuildAllFiveReadsAndDeletes": true
+  },
+  "privileges": {
+    "localAdmin": "kura.admin",
+    "explicitPidGrantsInLiveOrSiteConfig": 0,
+    "ordinaryServiceAccess": "registered service, matching factory, eligible component and writable field, current revision",
+    "visible": 15,
+    "ordinaryFactories": 9,
+    "updateEnabled": [
+      "YOFC-Guard",
+      "YOFC-MQTT3",
+      "YOFC-MQTT5",
+      "YOFC-OPCUA",
+      "YOFC-TCP",
+      "com.yofc.vertx.osgi.VertxActivator",
+      "filesystem-kura-audit-log",
+      "filesystem-kura-log",
+      "org.eclipse.kura.clock.ClockService",
+      "org.eclipse.kura.db.H2DbService",
+      "org.eclipse.kura.deployment.agent",
+      "org.eclipse.kura.watchdog.WatchdogService"
+    ],
+    "readOnlyVisible": [
+      "org.eclipse.kura.core.token.jwt.issuer.JwtIssuingService",
+      "org.eclipse.kura.core.token.jwt.verifier.JwtVerificationService",
+      "org.eclipse.kura.internal.rest.provider.RestService"
+    ],
+    "separateReadOnlyChecks": [
+      "HttpsKeystore",
+      "SSLKeystore",
+      "org.eclipse.kura.ssl.SslManagerService",
+      "org.eclipse.kura.identity.PasswordStrengthVerificationService",
+      "org.eclipse.kura.identity.LoginBannerService",
+      "org.eclipse.kura.http.server.manager.HttpService",
+      "org.eclipse.kura.wire.graph.WireGraphService",
+      "Asset-001-01",
+      "PLC-001"
+    ],
+    "remoteSettingChanged": false
+  },
+  "examples": [
+    "YOFC-Guard",
+    "YOFC-MQTT3",
+    "YOFC-MQTT5",
+    "YOFC-OPCUA",
+    "YOFC-TCP"
+  ],
+  "examplesInactive": true,
+  "examplesRetained": true,
+  "instances": [
+    {
+      "pid": "LineA-MQTT-01",
+      "service": "MQTT 3.1.1",
+      "generation": "manual",
+      "copiedExact": true,
+      "readOnlyPidMatches": true,
+      "changedFields": [
+        "clientId",
+        "brokeUrl",
+        "keepAliveInterval"
+      ],
+      "readbackAfterLogin": true,
+      "recheckedAfterKuraRestart": true,
+      "receipts": [
+        {
+          "what": "create",
+          "operation": "op-c82a36e0-8eac-4cb6-9cde-2f6206e33763",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        },
+        {
+          "what": "delete",
+          "operation": "op-5885e76d-c114-4104-ae2e-454be50406ba",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        }
+      ]
+    },
+    {
+      "pid": "service-54b99553-eb68-4e63-b4ab-1e107cdcb7a8",
+      "service": "OPC UA",
+      "generation": "auto",
+      "copiedExact": true,
+      "readOnlyPidMatches": true,
+      "changedFields": [
+        "serverConfig"
+      ],
+      "readbackAfterLogin": true,
+      "recheckedAfterKuraRestart": true,
+      "receipts": [
+        {
+          "what": "create",
+          "operation": "op-678e09d0-a883-42f8-bd3b-b3e24682e681",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        },
+        {
+          "what": "delete",
+          "operation": "op-37d293b0-152d-47a6-b710-963997f3bee9",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        }
+      ]
+    },
+    {
+      "pid": "LineA-Guard-01",
+      "service": "Industrial protection example",
+      "generation": "manual",
+      "copiedExact": true,
+      "readOnlyPidMatches": true,
+      "changedFields": [
+        "MqttClientService.target",
+        "mqttTopic",
+        "timeout"
+      ],
+      "readbackAfterLogin": true,
+      "recheckedAfterKuraRestart": true,
+      "receipts": [
+        {
+          "what": "create",
+          "operation": "op-2c1a7adf-7e14-4a9c-bec8-90649d7ed1ba",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        },
+        {
+          "what": "delete",
+          "operation": "op-30c71025-65f8-46c2-921e-c36a3c9707be",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        }
+      ]
+    },
+    {
+      "pid": "LineB-TCP-01",
+      "service": "Text socket",
+      "generation": "manual",
+      "copiedExact": true,
+      "readOnlyPidMatches": true,
+      "changedFields": [
+        "port",
+        "connectTimeout"
+      ],
+      "readbackAfterLogin": true,
+      "recheckedAfterKuraRestart": false,
+      "receipts": [
+        {
+          "what": "create",
+          "operation": "op-5b466add-4cec-4d8a-89e4-c8be982d707a",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        },
+        {
+          "what": "delete",
+          "operation": "op-b2293c48-ccaf-455f-b9eb-cc25c13f7cd8",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        }
+      ]
+    },
+    {
+      "pid": "service-27d58258-9995-4950-ba11-223e497182b9",
+      "service": "MQTT 5",
+      "generation": "auto",
+      "copiedExact": true,
+      "readOnlyPidMatches": true,
+      "changedFields": [
+        "clientId",
+        "brokeUrl",
+        "keepAliveInterval"
+      ],
+      "readbackAfterLogin": true,
+      "recheckedAfterKuraRestart": false,
+      "receipts": [
+        {
+          "what": "create",
+          "operation": "op-e664fad7-f0ee-41de-83d3-e3913dd29713",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        },
+        {
+          "what": "delete",
+          "operation": "op-36559710-3424-4661-b81d-660f08efe4c9",
+          "status": 200,
+          "state": "CORE_COMMITTED"
+        }
+      ]
+    }
+  ],
+  "reference": {
+    "pid": "LineA-Guard-01",
+    "target": "LineA-MQTT-01",
+    "filter": "(kura.service.pid=LineA-MQTT-01)",
+    "check": "MQTT reference read before and after configuration change and after Kura restart. No external connection or Camel script execution."
+  },
+  "integrity": {
+    "sameFinalPidSet": true,
+    "sameInventory": true,
+    "sameFilteredExampleFields": true,
+    "samePagedDigest": true,
+    "sameSceneDigest": true,
+    "directory": {
+      "drivers": 250,
+      "assets": 1000,
+      "channels": 30370,
+      "assetPages": 2018,
+      "allPages": 2531,
+      "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15"
+    },
+    "scene": {
+      "pidCount": 1273,
+      "pidSHA": "12da9b56a18f57a1be25313ba36f6a3c7d685dbbb8265b6f794109e2ec3cacba",
+      "nodes": 1000,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edges": 750,
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450"
+    },
+    "canonicalProperties": 225842,
+    "canonicalSha256": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+    "registeredPackages": [
+      {
+        "name": "yofc-iot-apps-comp",
+        "version": "0.0.1.20261221062949"
+      },
+      {
+        "name": "yofc-iot-api-comp",
+        "version": "0.0.1.20261221062949"
+      },
+      {
+        "name": "yofc-iot-apps-opcuaserver",
+        "version": "0.0.1.20261221062949"
+      }
+    ],
+    "xmlSnapshots": 27,
+    "deltaSnapshots": 13,
+    "completedWrites": 185,
+    "systemdActiveEnabled": [
+      "kura",
+      "kura-management-agent-v2",
+      "yofc-agent-logs",
+      "yofc-agent-bridge-observer"
+    ]
+  },
+  "liveChrome": {
+    "pages": [
+      "home",
+      "services",
+      "configuration",
+      "snapshots",
+      "logs",
+      "diagnostics",
+      "events",
+      "inventory",
+      "deployment",
+      "drivers",
+      "wires",
+      "scripts",
+      "users",
+      "certificates",
+      "ssl",
+      "remote",
+      "protection",
+      "keys",
+      "account"
+    ],
+    "web2": false,
+    "push": {
+      "events": 1776,
+      "frames": 2712,
+      "batches": 152,
+      "dropped": 0,
+      "streams": 2,
+      "resumed": true
+    },
+    "locales": [
+      "zh",
+      "en"
+    ],
+    "testedWidths": [
+      390,
+      1480
+    ]
+  },
+  "builds": {
+    "pkg-final": {
+      "host": "macOS",
+      "passed": 96,
+      "skipped": 2
+    },
+    "pkg-dual": {
+      "host": "macOS",
+      "passed": 660,
+      "skipped": 2
+    },
+    "ubuntuArm64LocalBundle": {
+      "passed": 95,
+      "skipped": 0
+    },
+    "chrome": {
+      "passed": 56,
+      "skipped": 0
+    }
+  },
+  "idea": {
+    "profile": "JAR Application.Kura macOS",
+    "jdk": 21,
+    "runtime": {
+      "personalFiles": 21,
+      "unchanged": true,
+      "jars": 280,
+      "web2": false,
+      "business": [
+        "com.yofc.iot.runtime",
+        "com.yofc.iot.yofc-iot-api-comp",
+        "com.yofc.iot.yofc-iot-apps-abplc",
+        "com.yofc.iot.yofc-iot-apps-comp",
+        "com.yofc.iot.yofc-iot-apps-influxdb",
+        "com.yofc.iot.yofc-iot-apps-influxdbv1",
+        "com.yofc.iot.yofc-iot-apps-opcuaserver"
+      ],
+      "staticEntries": 32
+    },
+    "reactLoginChecks": [
+      {
+        "path": "/console/",
+        "status": 200,
+        "final": "/console/",
+        "title": "YOFC · 网关控制台",
+        "login": true
+      },
+      {
+        "path": "/admin/auth",
+        "status": 200,
+        "final": "/console/",
+        "title": "YOFC · 网关控制台",
+        "login": true
+      },
+      {
+        "path": "/admin/console",
+        "status": 200,
+        "final": "/console/",
+        "title": "YOFC · 网关控制台",
+        "login": true
+      },
+      {
+        "path": "/",
+        "status": 200,
+        "final": "/console/",
+        "title": "YOFC · 网关控制台",
+        "login": true
+      }
+    ],
+    "businessFactories": [
+      "com.yofc.capture.IotProtocolPrevent",
+      "com.yofc.iot.component.impl.MqttClientServiceImpl",
+      "com.yofc.iot.component.impl.MqttV5ClientServiceImpl",
+      "com.yofc.iot.component.impl.TextSocketClientServiceImpl",
+      "com.yofc.opc.impl.OPCUAServerServiceImpl"
+    ],
+    "jdiConnected": true,
+    "isolatedProfile": true,
+    "guiLaunched": false
+  },
+  "limits": [
+    "No production broker, OPC UA client, physical device, network capture or Camel route exercised.",
+    "A Kura service restart was used for this change. No VM reboot, dual installation or remote center changes.",
+    "Components retain their own lifecycle and field restrictions."
+  ]
+}

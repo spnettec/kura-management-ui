@@ -1,0 +1,1150 @@
+{
+  "dateHost": "2026-12-21",
+  "gateway": "yofc-health-parallels",
+  "gatewayClock": "about 26h48m behind host, left unchanged",
+  "scope": "Retained dual UI with no configuration test writes. Separate temporary Kura runtime on the same VM for writes, negative cases, TLS peers and optional Camel. No external OCSP or live site test.",
+  "rollbackBeforeUpgrade": "98749fdb-05eb-48c9-b7a3-1284e892731e",
+  "installed": {
+    "kura-core": "6.0.0+api2~git20261220171154.a533ae7-1",
+    "kura-management-agent": "0.1.0~r415.update2-1",
+    "kura-management-agent-bridge": "0.1.0~r412.bridge4-1",
+    "kura-management-agent-logs": "0.1.0~r411.logs2-1",
+    "kura-management-ui": "3.0.0+api2~git20261221021301.1c07e13-1+react6",
+    "kura-wires": "3.0.0+api2~git20261219065456.36b6aff-1"
+  },
+  "packageSHA256": {
+    "dual/kura-management-ui_3.0.0+api2~git20261221021301.1c07e13-1+react6_all.deb": "974127739921de9d1d42b21ebb1876a1fedc351bfade62a69ff9d658bc4c9878",
+    "embedded/yofc-console-0.1.0-1fd26e900d636f4d.zip": "1fd26e900d636f4d384517a5d251ef4b7e85fc68c8bfcc11d01e1f6e1b7ae8e4",
+    "react/kura-management-ui_3.0.0+api2~git20261221021255.1c07e13-1+react6.pure_all.deb": "f8cd97353887d9048948f2f6b293ceb60e7469fa3d3f1d84347af242269e8af7",
+    "web2/kura-management-ui_3.0.0+api2~git20261221020242.1c07e13-1_all.deb": "dfefb3e64794cffdd7655100b47af6ceed987c6f9ebd4ad0631217ef145b230f"
+  },
+  "bundleSHA256": {
+    "web2": {
+      "org.eclipse.kura.management.local": "19d90387f4dc9fe5af4a83d32ad8f8a4775ec1154f56a705e7b114fd428b6c63",
+      "org.eclipse.kura.web2": "43a8c9be5ed667642ddbc30ab3cc069c722174b076701dc03b026bf1cae1499e",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+    },
+    "dual": {
+      "org.eclipse.kura.management.local": "19d90387f4dc9fe5af4a83d32ad8f8a4775ec1154f56a705e7b114fd428b6c63",
+      "org.eclipse.kura.web2": "43a8c9be5ed667642ddbc30ab3cc069c722174b076701dc03b026bf1cae1499e",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+      "org.eclipse.kura.web.react": "0ef97d0ab6afbacfc09a984a887f8ebebcfe1ae9f4a3c484054a297e45b1ec95"
+    },
+    "react": {
+      "org.eclipse.kura.management.local": "19d90387f4dc9fe5af4a83d32ad8f8a4775ec1154f56a705e7b114fd428b6c63",
+      "org.eclipse.kura.web.react": "0ef97d0ab6afbacfc09a984a887f8ebebcfe1ae9f4a3c484054a297e45b1ec95"
+    }
+  },
+  "retained": {
+    "scene": {
+      "pidCount": 1267,
+      "drivers": 250,
+      "assets": 1000,
+      "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+      "nodes": 1000,
+      "edges": 750,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+      "station": "1",
+      "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+      "latest": 1797674858237
+    },
+    "identicalBeforeAndAfter": [
+      "preflight",
+      "cold",
+      "shared cache restart",
+      "after browser checks"
+    ],
+    "wiresExport": {
+      "configurations": 1251,
+      "channelNames": 30370,
+      "properties": 225842,
+      "canonicalSHA256": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "includesPositionsComparison": true,
+      "canonicalChecks": 8
+    },
+    "hashChecks": {
+      "snapshotRelated": 34,
+      "pair": 2,
+      "siteAndBinaries": 19
+    },
+    "final": {
+      "activeAndEnabled": [
+        "kura",
+        "kura-management-agent-v2",
+        "yofc-agent-logs",
+        "yofc-agent-bridge-observer"
+      ],
+      "automaticRestarts": 0,
+      "sharedCache": true,
+      "legacyLogin": true
+    },
+    "smoke": {
+      "mode": "dual",
+      "loginPage": true,
+      "authenticated": true,
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "logs",
+        "inventory",
+        "drivers",
+        "wires",
+        "scripts",
+        "users",
+        "certificates",
+        "ssl",
+        "keys",
+        "account"
+      ],
+      "migration": [
+        "catalog",
+        "receipts",
+        "snapshot-import",
+        "drivers",
+        "assets",
+        "nodes",
+        "wires-snapshot"
+      ],
+      "maintenance": [
+        "ssl",
+        "logs",
+        "scripts"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1728,
+        "frames": 2677,
+        "batches": 144,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "directLinksAfterSignIn": [
+      "ssl",
+      "scripts",
+      "logs"
+    ],
+    "sslCatalog": {
+      "instances": [
+        "org.eclipse.kura.ssl.SslManagerService"
+      ],
+      "protocols": [
+        "TLS",
+        "TLSv1.2",
+        "TLSv1.3"
+      ],
+      "enabled": {
+        "TLS": 30,
+        "TLSv1.2": 27,
+        "TLSv1.3": 30
+      },
+      "stores": [
+        "HttpsKeystore",
+        "SSLKeystore"
+      ]
+    },
+    "logDownload": {
+      "status": "partial",
+      "detail": {
+        "pages": {
+          "filesystem-kura-log": {
+            "loaded": 400,
+            "fileBytes": 16821456
+          },
+          "filesystem-kura-audit-log": {
+            "loaded": 400,
+            "fileBytes": 14635181
+          }
+        },
+        "bytes": 9630618,
+        "ms": 1218.1,
+        "headers": {
+          "X-Kura-Journal": "true",
+          "X-System-Journal": "false",
+          "X-Skipped-Logs": "14",
+          "Content-Length": "9630618",
+          "Content-Type": "application/zip",
+          "Cache-Control": "no-store"
+        },
+        "files": 72,
+        "rolled": 19,
+        "sizes": {
+          "kura.log": 16821456,
+          "kura-audit.log": 14639314,
+          "kura_journal.log": 473693
+        },
+        "crcOK": true
+      },
+      "journal": {
+        "limitPerScope": 33554432,
+        "systemBytes": 77270304,
+        "kuraBytes": 473693,
+        "helperError": "EXPORT_TOO_LARGE",
+        "scope": "retained"
+      },
+      "browserNotice": "Kura_Logs.zip · 9.18 MiB · 不含系统 journal · 跳过不可读项 14",
+      "allRolledGzipReadable": true
+    },
+    "syntax": {
+      "engines": {
+        "maxBytes": 262144,
+        "languages": [
+          "ecmascript",
+          "groovy",
+          "javascript",
+          "js",
+          "py",
+          "python",
+          "wasm"
+        ]
+      },
+      "samples": [
+        {
+          "language": "js",
+          "status": "valid",
+          "ms": 32.5,
+          "positions": []
+        },
+        {
+          "language": "js",
+          "status": "invalid",
+          "ms": 20.3,
+          "positions": [
+            [
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "language": "javascript",
+          "status": "valid",
+          "ms": 11.8,
+          "positions": []
+        },
+        {
+          "language": "javascript",
+          "status": "invalid",
+          "ms": 8.9,
+          "positions": [
+            [
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "language": "ecmascript",
+          "status": "valid",
+          "ms": 7.8,
+          "positions": []
+        },
+        {
+          "language": "ecmascript",
+          "status": "invalid",
+          "ms": 6.9,
+          "positions": [
+            [
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "language": "groovy",
+          "status": "valid",
+          "ms": 3.6,
+          "positions": []
+        },
+        {
+          "language": "groovy",
+          "status": "invalid",
+          "ms": 3.4,
+          "positions": [
+            [
+              2,
+              7
+            ]
+          ]
+        },
+        {
+          "language": "python",
+          "status": "valid",
+          "ms": 1897.6,
+          "positions": []
+        },
+        {
+          "language": "python",
+          "status": "invalid",
+          "ms": 159.1,
+          "positions": [
+            [
+              2,
+              7
+            ]
+          ]
+        },
+        {
+          "language": "py",
+          "status": "valid",
+          "ms": 90.6,
+          "positions": []
+        },
+        {
+          "language": "py",
+          "status": "invalid",
+          "ms": 82.4,
+          "positions": [
+            [
+              2,
+              7
+            ]
+          ]
+        },
+        {
+          "language": "wasm",
+          "status": "unavailable",
+          "ms": 3.6,
+          "positions": [
+            [
+              -1,
+              -1
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "bundleStates": {
+    "cold": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE",
+      "org.eclipse.kura.web2": "ACTIVE"
+    },
+    "retained": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE",
+      "org.eclipse.kura.web2": "ACTIVE"
+    },
+    "react": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE"
+    },
+    "dual": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE",
+      "org.eclipse.kura.web2": "ACTIVE"
+    },
+    "web2": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web2": "ACTIVE"
+    },
+    "without-wires": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE"
+    }
+  },
+  "features": {
+    "react": {
+      "features": [
+        "certificates",
+        "components",
+        "configuration",
+        "device",
+        "exchange",
+        "inventory",
+        "keys",
+        "logs",
+        "scripts",
+        "snapshotFiles",
+        "snapshots",
+        "ssl",
+        "users",
+        "wires"
+      ],
+      "web2": false
+    },
+    "without-wires": {
+      "web2": false,
+      "features": [
+        "certificates",
+        "components",
+        "configuration",
+        "device",
+        "exchange",
+        "inventory",
+        "keys",
+        "logs",
+        "scripts",
+        "snapshotFiles",
+        "snapshots",
+        "ssl",
+        "users"
+      ]
+    },
+    "retained": {
+      "web2": true,
+      "features": [
+        "certificates",
+        "components",
+        "configuration",
+        "device",
+        "exchange",
+        "inventory",
+        "keys",
+        "logs",
+        "scripts",
+        "snapshotFiles",
+        "snapshots",
+        "ssl",
+        "users",
+        "wires"
+      ]
+    }
+  },
+  "isolation": {
+    "registrationDelta": {
+      "onlyDual": [
+        "org.eclipse.kura.web.Console"
+      ],
+      "onlyReact": []
+    },
+    "smoke": {
+      "mode": "react",
+      "loginPage": true,
+      "authenticated": true,
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "logs",
+        "inventory",
+        "drivers",
+        "wires",
+        "scripts",
+        "users",
+        "certificates",
+        "ssl",
+        "keys",
+        "account"
+      ],
+      "migration": [
+        "catalog",
+        "receipts",
+        "snapshot-import",
+        "drivers",
+        "assets",
+        "nodes",
+        "wires-snapshot"
+      ],
+      "maintenance": [
+        "ssl",
+        "logs",
+        "scripts"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1752,
+        "frames": 2704,
+        "batches": 147,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "browserSslActions": [
+      "create",
+      "read receipt",
+      "edit",
+      "delete"
+    ],
+    "sslRestartFieldsVerified": 4,
+    "tlsLoopback": {
+      "untrusted": "SSLHandshakeException ValidatorException SunCertPathBuilderException",
+      "tls13": "TLSv1.3 TLS_AES_128_GCM_SHA256 HTTPS",
+      "nameMismatch": "SSLHandshakeException CertificateException",
+      "tls12": "TLSv1.2 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 HTTPS",
+      "activeWithCrl": "TLSv1.2 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 HTTPS",
+      "revoked": "SSLHandshakeException ValidatorException CertPathValidatorException CertificateRevokedException",
+      "trustRemoved": "SSLHandshakeException ValidatorException SunCertPathBuilderException",
+      "deleted": "absent"
+    },
+    "logWatchOnApply": {
+      "events": [
+        "mark",
+        "apply",
+        "after",
+        "after"
+      ],
+      "beforeExcluded": true,
+      "afterPresent": true
+    },
+    "logs": {
+      "history": 5207,
+      "historyPageMs": [
+        48.0,
+        47.6,
+        46.5,
+        44.8,
+        47.4,
+        48.7,
+        50.8,
+        53.0,
+        58.1,
+        58.4,
+        53.9,
+        57.5,
+        54.8,
+        53.1,
+        54.5,
+        55.8,
+        53.9,
+        58.8,
+        53.3,
+        53.9,
+        57.1,
+        54.3,
+        55.3,
+        55.6,
+        56.5,
+        53.1,
+        55.3
+      ],
+      "follow": 553,
+      "followPageMs": [
+        46.7,
+        46.0,
+        44.5
+      ],
+      "published": 553,
+      "stack": 1,
+      "historyMedianMs": 53.9,
+      "historyPages": 27,
+      "rotationStatus": 409,
+      "refreshed": true,
+      "browserScroll": {
+        "total": 4600,
+        "maxRows": 2000,
+        "maxShift": 0.5,
+        "stats": [
+          {
+            "duration": 44,
+            "rows": 400,
+            "change": 0
+          },
+          {
+            "duration": 64,
+            "rows": 600,
+            "change": 0
+          },
+          {
+            "duration": 387,
+            "rows": 800,
+            "change": 0
+          },
+          {
+            "duration": 67,
+            "rows": 1000,
+            "change": 0
+          },
+          {
+            "duration": 68,
+            "rows": 1200,
+            "change": 0
+          },
+          {
+            "duration": 65,
+            "rows": 1400,
+            "change": 0
+          },
+          {
+            "duration": 84,
+            "rows": 1600,
+            "change": 0
+          },
+          {
+            "duration": 68,
+            "rows": 1800,
+            "change": 0
+          },
+          {
+            "duration": 31,
+            "rows": 2000,
+            "change": 0
+          },
+          {
+            "duration": 74,
+            "rows": 2000,
+            "change": 0
+          },
+          {
+            "duration": 43,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 83,
+            "rows": 2000,
+            "change": 0.0625
+          },
+          {
+            "duration": 84,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 84,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 84,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 83,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 86,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 82,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 99,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 50,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 88,
+            "rows": 2000,
+            "change": 0.5
+          },
+          {
+            "duration": 47,
+            "rows": 2000,
+            "change": 0.5
+          }
+        ]
+      }
+    },
+    "syntax": {
+      "engines": {
+        "languages": [
+          "ecmascript",
+          "groovy",
+          "javascript",
+          "js",
+          "py",
+          "python",
+          "wasm"
+        ],
+        "maxBytes": 262144
+      },
+      "samples": [
+        {
+          "language": "js",
+          "status": "valid",
+          "ms": 15.5,
+          "positions": []
+        },
+        {
+          "language": "js",
+          "status": "invalid",
+          "ms": 10.0,
+          "positions": [
+            [
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "language": "javascript",
+          "status": "valid",
+          "ms": 10.4,
+          "positions": []
+        },
+        {
+          "language": "javascript",
+          "status": "invalid",
+          "ms": 10.3,
+          "positions": [
+            [
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "language": "ecmascript",
+          "status": "valid",
+          "ms": 9.6,
+          "positions": []
+        },
+        {
+          "language": "ecmascript",
+          "status": "invalid",
+          "ms": 7.8,
+          "positions": [
+            [
+              2,
+              16
+            ]
+          ]
+        },
+        {
+          "language": "groovy",
+          "status": "valid",
+          "ms": 4.5,
+          "positions": []
+        },
+        {
+          "language": "groovy",
+          "status": "invalid",
+          "ms": 7.2,
+          "positions": [
+            [
+              2,
+              7
+            ]
+          ]
+        },
+        {
+          "language": "python",
+          "status": "valid",
+          "ms": 127.3,
+          "positions": []
+        },
+        {
+          "language": "python",
+          "status": "invalid",
+          "ms": 110.4,
+          "positions": [
+            [
+              2,
+              7
+            ]
+          ]
+        },
+        {
+          "language": "py",
+          "status": "valid",
+          "ms": 129.8,
+          "positions": []
+        },
+        {
+          "language": "py",
+          "status": "invalid",
+          "ms": 111.1,
+          "positions": [
+            [
+              2,
+              7
+            ]
+          ]
+        },
+        {
+          "language": "wasm",
+          "status": "unavailable",
+          "ms": 4.7,
+          "positions": [
+            [
+              -1,
+              -1
+            ]
+          ]
+        }
+      ]
+    },
+    "camelOptional": [
+      {
+        "type": "xml",
+        "expected": "valid",
+        "http": 200,
+        "ms": 39.8,
+        "result": "valid"
+      },
+      {
+        "type": "xml",
+        "expected": "invalid",
+        "http": 200,
+        "ms": 41.8,
+        "result": "invalid"
+      },
+      {
+        "type": "yaml",
+        "expected": "valid",
+        "http": 200,
+        "ms": 68.9,
+        "result": "valid"
+      },
+      {
+        "type": "yaml",
+        "expected": "invalid",
+        "http": 200,
+        "ms": 42.1,
+        "result": "invalid"
+      },
+      {
+        "type": "java",
+        "expected": "valid",
+        "http": 200,
+        "ms": 198.9,
+        "result": "valid"
+      },
+      {
+        "type": "java",
+        "expected": "invalid",
+        "http": 200,
+        "ms": 97.6,
+        "result": "invalid"
+      }
+    ],
+    "wireScriptValidationSaveAndFollow": true,
+    "componentInitCodeSaveAndReadback": true,
+    "permissions": {
+      "no session": {
+        "logs/sources": 403,
+        "logs/position": 403,
+        "logs/lines": 403,
+        "logs/download": 403,
+        "ssl/catalog": 401,
+        "ssl/configuration": 401,
+        "ssl/change": 401,
+        "scripts/languages": 403,
+        "scripts/validate": 403
+      },
+      "no XSRF": {
+        "logs/sources": 403,
+        "logs/position": 403,
+        "logs/lines": 403,
+        "logs/download": 403,
+        "ssl/catalog": 401,
+        "ssl/configuration": 401,
+        "ssl/change": 401,
+        "scripts/languages": 403,
+        "scripts/validate": 403
+      },
+      "rest.system": {
+        "logs/sources": 403,
+        "logs/position": 403,
+        "logs/lines": 403,
+        "logs/download": 403,
+        "ssl/catalog": 403,
+        "ssl/configuration": 403,
+        "ssl/change": 403,
+        "scripts/languages": 403,
+        "scripts/validate": 403
+      },
+      "kura.device": {
+        "logs/sources": 200,
+        "logs/position": 200,
+        "logs/lines": 200,
+        "logs/download": 200,
+        "ssl/catalog": 403,
+        "ssl/configuration": 403,
+        "ssl/change": 403,
+        "scripts/languages": 403,
+        "scripts/validate": 403
+      }
+    },
+    "badInputsAndConflicts": {
+      "unknown keystore": [
+        422,
+        "KEYSTORE_UNAVAILABLE"
+      ],
+      "unsupported TLS": [
+        422,
+        "UNSUPPORTED_PROTOCOL"
+      ],
+      "unknown cipher": [
+        422,
+        "INVALID_CIPHER"
+      ],
+      "wrong version cipher": [
+        422,
+        "CIPHER_PROTOCOL_MISMATCH"
+      ],
+      "wrong boolean": [
+        422,
+        "INVALID_ARGUMENT"
+      ],
+      "unexpected key": [
+        422,
+        "INVALID_ARGUMENT"
+      ],
+      "wrong PID": [
+        422,
+        "NOT_SSL_INSTANCE"
+      ],
+      "arbitrary factory": [
+        422,
+        "FACTORY_UNAVAILABLE"
+      ],
+      "arbitrary file": [
+        404,
+        "LOG_SOURCE"
+      ],
+      "invalid cursor": [
+        400,
+        "INVALID_ARGUMENT"
+      ],
+      "out of range": [
+        400,
+        "INVALID_ARGUMENT"
+      ],
+      "invalid bytes": [
+        400,
+        "INVALID_ARGUMENT"
+      ],
+      "empty": [
+        400,
+        "INVALID_ARGUMENT"
+      ],
+      "over limit": [
+        413,
+        "SCRIPT_SIZE"
+      ],
+      "unsupported language": [
+        422,
+        "UNSUPPORTED_LANGUAGE"
+      ],
+      "duplicate pid": [
+        409,
+        "PID_EXISTS"
+      ],
+      "changed after preview": [
+        409,
+        "CONFLICT"
+      ],
+      "stale after concurrent commit": [
+        409,
+        "CONFLICT"
+      ]
+    }
+  },
+  "checks": {
+    "frontEndPassed": 39,
+    "reactBundlePassed": 2,
+    "localLinuxPassed": 62,
+    "localMacOS": {
+      "passed": 60,
+      "linuxOnlySkipped": 2
+    },
+    "centerTypecheckAndBuild": true,
+    "viewportCombinations": 36,
+    "widths": [
+      320,
+      375,
+      768,
+      900,
+      1024,
+      1440
+    ],
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "viewportOverflows": 0
+  },
+  "browserEvidenceNote": "Single observations in Chrome. Timings are milliseconds, not benchmarks. ship is final label build, final is the prior label build with the same local-service JAR. React, dual, retained pages checked on release payloads.",
+  "browser": {
+    "retained-direct": {
+      "mode": "dual",
+      "localCalls": 7,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 98
+      }
+    },
+    "retained-services": {
+      "mode": "dual",
+      "localCalls": 16,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 100,
+        "ssl": 114,
+        "history": 110,
+        "scrolled": 104,
+        "zip": 1598,
+        "invalid": 891
+      }
+    },
+    "ship-services": {
+      "mode": "pure",
+      "localCalls": 16,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 190,
+        "ssl": 130,
+        "history": 214,
+        "scrolled": 104,
+        "zip": 223,
+        "invalid": 874
+      }
+    },
+    "ship-dual-services": {
+      "mode": "dual",
+      "localCalls": 16,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 207,
+        "ssl": 120,
+        "history": 213,
+        "scrolled": 105,
+        "zip": 276,
+        "invalid": 896
+      }
+    },
+    "ship-ssl-write": {
+      "mode": "pure",
+      "localCalls": 19,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 188
+      }
+    },
+    "ship-long": {
+      "mode": "pure",
+      "localCalls": 28,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 164
+      }
+    },
+    "ship-widths": {
+      "mode": "pure",
+      "localCalls": 6,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 182
+      }
+    },
+    "ship-guide-wire": {
+      "mode": "pure",
+      "localCalls": 8,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 185
+      }
+    },
+    "ship-wire-write": {
+      "mode": "pure",
+      "localCalls": 7,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 147
+      }
+    },
+    "final-inline": {
+      "mode": "pure",
+      "localCalls": 8,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 239
+      }
+    },
+    "final-ordinary": {
+      "mode": "pure",
+      "localCalls": 9,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 206
+      }
+    },
+    "final-optional": {
+      "mode": "pure",
+      "localCalls": 8,
+      "web2Calls": 0,
+      "errors": 0,
+      "timingsMs": {
+        "login-visible": 212
+      }
+    }
+  },
+  "screenshots": {
+    "ssl": {
+      "file": "services-ssl.png",
+      "scope": "retained",
+      "sha256": "6cd657e49b8eb90e173a5cc13bb2db13c95a199f784dfc9bd48ca0d00850273e"
+    },
+    "ssl-create": {
+      "file": "services-ssl-create.png",
+      "scope": "isolated",
+      "sha256": "2795b6cd31cddd966ff413af54dae7bb0c6948c91de500ecced0fb83c279fb1b"
+    },
+    "logs": {
+      "file": "services-logs.png",
+      "scope": "isolated",
+      "sha256": "0f2ae202a2a543cc03da9365b562c77597971c492a478950c7184cb4d4fd7b74"
+    },
+    "journal": {
+      "file": "services-journal.png",
+      "scope": "retained",
+      "sha256": "3bce36b82002bcc39f4a36bbbf9a9a1f7f9c69f31d8197b625cb133042c378ae"
+    },
+    "logs-mobile": {
+      "file": "services-logs-mobile.png",
+      "scope": "isolated",
+      "sha256": "af35d7a6bc4165c74003a8c4a61050bb993dc9012b49807b7b1144f7ce45f77b"
+    },
+    "observe": {
+      "file": "services-observe.png",
+      "scope": "isolated",
+      "sha256": "71dfc727049e549c093f66e214ce6926e2d63804910d0497e4c2c93f221825d5"
+    },
+    "scripts": {
+      "file": "services-scripts.png",
+      "scope": "retained",
+      "sha256": "fc415384e50848f4bae2b13e2ad8c1b7d11a9e26aa2ca0de8c9a97c69be19b6f"
+    },
+    "init": {
+      "file": "services-init.png",
+      "scope": "isolated",
+      "sha256": "3d665f629c913fb2b47878a3a9f9b158081847a84cc729674f768ecf9b311d16"
+    },
+    "wire": {
+      "file": "services-wire.png",
+      "scope": "isolated",
+      "sha256": "de37e1b8da9871f451e06a25f95c24686a959667dcd629bff38b750b0c649b59"
+    },
+    "camel": {
+      "file": "services-camel.png",
+      "scope": "isolated",
+      "sha256": "bcdfa8f03c02d4605fa37674f245e6eb8c896fbb1cce2c419fc38cf0b157a715"
+    }
+  }
+}

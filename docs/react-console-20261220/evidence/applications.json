@@ -1,0 +1,511 @@
+{
+  "date": "2026-12-21",
+  "platform": "Parallels Ubuntu 26.04 ARM64",
+  "entry": "https://10.211.55.55/console/#/services",
+  "release": "local worktree; unsigned application packages",
+  "packages": {
+    "native": {
+      "kura-core": "6.0.0+api2~git20261220171154.a533ae7-1",
+      "kura-deployment": "2.0.0+api2~git20261221050447.5bd3dfe-1",
+      "kura-management-ui": "3.0.0+api2~git20261221054452.1c07e13-1+react9.pure",
+      "kura-wires": "3.0.0+api2~git20261219065456.36b6aff-1",
+      "kura-yofc-runtime": "1.0.0~git20261221062956.b48f7ea-1"
+    },
+    "artifacts": [
+      {
+        "file": "deb/kura-deployment_2.0.0+api2~git20261221050447.5bd3dfe-1_all.deb",
+        "bytes": 295258,
+        "sha256": "7ddcc5e45521d7e714d35f1de52412c257a7f2a48885a175c6115aae34406eb4"
+      },
+      {
+        "file": "deb/kura-yofc-runtime_1.0.0~git20261221062956.b48f7ea-1_all.deb",
+        "bytes": 10533708,
+        "sha256": "d26138199a359ee46b04661f150bced6c7754840486f16fb32236aa95ddd622d"
+      },
+      {
+        "file": "dp/yofc-iot-api-comp_0.0.1-SNAPSHOT.dp",
+        "bytes": 223237,
+        "sha256": "753a8373137ea4499f07ed0598e97f5e13d737253dcdd4c0ea8a3a57cbc425dd"
+      },
+      {
+        "file": "dp/yofc-iot-apps-comp_0.0.1-SNAPSHOT.dp",
+        "bytes": 128335,
+        "sha256": "a6c15b05b7d9b6658574e887cf0f1efc1491dd337bb5216824733ad7bf22735e"
+      },
+      {
+        "file": "dp/yofc-iot-apps-opcuaserver_0.0.1-SNAPSHOT.dp",
+        "bytes": 14195521,
+        "sha256": "b7acf91917df7ea41f052a768267a8bae8cee9bbffa183aef3d65b84487b8894"
+      }
+    ],
+    "deploymentOrder": [
+      {
+        "package": "yofc-iot-api-comp",
+        "version": "0.0.1.20261221062949",
+        "uploadStatus": 200,
+        "state": "ACTIVE",
+        "serviceFactories": 4
+      },
+      {
+        "package": "yofc-iot-apps-comp",
+        "version": "0.0.1.20261221062949",
+        "uploadStatus": 200,
+        "state": "ACTIVE",
+        "serviceFactories": 7
+      },
+      {
+        "package": "yofc-iot-apps-opcuaserver",
+        "version": "0.0.1.20261221062949",
+        "uploadStatus": 200,
+        "state": "ACTIVE",
+        "serviceFactories": 9
+      }
+    ]
+  },
+  "preserved": {
+    "services": 15,
+    "ordinaryFactories": 9,
+    "siteEditPids": [
+      "YOFC-MQTT3",
+      "YOFC-MQTT5",
+      "YOFC-OPCUA",
+      "YOFC-TCP",
+      "YOFC-Guard",
+      "YOFC-MQTT3-Test",
+      "YOFC-MQTT5-Test",
+      "YOFC-OPCUA-Test",
+      "YOFC-TCP-Test",
+      "YOFC-Guard-Test"
+    ],
+    "activeAndEnabled": [
+      "kura",
+      "kura-management-agent-v2",
+      "yofc-agent-logs",
+      "yofc-agent-bridge-observer"
+    ],
+    "snapshots": {
+      "xml": 23,
+      "delta": 17
+    },
+    "intentCompletion": "170/170",
+    "bridge": true,
+    "managementCenter": "DISCONNECTED",
+    "parentCache": "prior cache archived; clean Equinox startup",
+    "snapshotsBeforeAndAfterService": "The XML and delta history rotates. Original disk retained in the offline Parallels checkpoint.",
+    "dpkgCoreChanges": [
+      "framework/config.ini",
+      "packages/dpa.properties"
+    ]
+  },
+  "tests": {
+    "YOFC-Guard": {
+      "factory": "com.yofc.capture.IotProtocolPrevent",
+      "zh": "工控协议防护",
+      "en": "Protocol prevent attack",
+      "experimental": true,
+      "test": {
+        "pid": "YOFC-Guard-Test",
+        "create": "op-e79e6eb9-d6eb-45a3-8748-03c3966739e1",
+        "delete": "op-28192b70-f438-409b-b6bb-5b5708f930ab",
+        "state": "CORE_COMMITTED",
+        "updated": [
+          "MqttClientService.target",
+          "mqttTopic",
+          "timeout"
+        ],
+        "readBack": true,
+        "absentAtEnd": true
+      },
+      "retained": {
+        "create": "op-7683aec1-e18a-44ec-b985-5237850909ed",
+        "configuredAndReadBack": true,
+        "activate": false,
+        "coldRestart": true,
+        "vmReboot": true
+      }
+    },
+    "YOFC-MQTT3": {
+      "factory": "com.yofc.iot.component.impl.MqttClientServiceImpl",
+      "zh": "MQTT客户端连接",
+      "en": "MQTT Client Connection",
+      "experimental": false,
+      "test": {
+        "pid": "YOFC-MQTT3-Test",
+        "create": "op-0b414132-b8c8-446d-93a1-ec2fc4a23ce9",
+        "delete": "op-fe07d955-00c1-468a-8744-fd1d620a8502",
+        "state": "CORE_COMMITTED",
+        "updated": [
+          "clientId",
+          "brokeUrl",
+          "keepAliveInterval"
+        ],
+        "readBack": true,
+        "absentAtEnd": true
+      },
+      "retained": {
+        "create": "op-de39846a-eecc-4792-8555-da555b280900",
+        "configuredAndReadBack": true,
+        "activate": false,
+        "coldRestart": true,
+        "vmReboot": true
+      }
+    },
+    "YOFC-MQTT5": {
+      "factory": "com.yofc.iot.component.impl.MqttV5ClientServiceImpl",
+      "zh": "MQTTV5客户端连接",
+      "en": "MQTTV5 Client Connection",
+      "experimental": false,
+      "test": {
+        "pid": "YOFC-MQTT5-Test",
+        "create": "op-f744fb88-2d36-4c40-9a0e-c43ba9bc780e",
+        "delete": "op-97dd09af-b6ec-4b6b-a09d-37440fa88354",
+        "state": "CORE_COMMITTED",
+        "updated": [
+          "clientId",
+          "brokeUrl",
+          "keepAliveInterval"
+        ],
+        "readBack": true,
+        "absentAtEnd": true
+      },
+      "retained": {
+        "create": "op-48458f27-1333-441d-96eb-18041640738b",
+        "configuredAndReadBack": true,
+        "activate": false,
+        "coldRestart": true,
+        "vmReboot": true
+      }
+    },
+    "YOFC-OPCUA": {
+      "factory": "com.yofc.opc.impl.OPCUAServerServiceImpl",
+      "zh": "OPCUA 服务器",
+      "en": "OPCUAServer",
+      "experimental": false,
+      "test": {
+        "pid": "YOFC-OPCUA-Test",
+        "create": "op-2537d237-0af0-494c-b948-64e3926bc73e",
+        "delete": "op-956ac5fe-75f2-4f80-887f-cb942d19e264",
+        "state": "CORE_COMMITTED",
+        "updated": [
+          "serverConfig"
+        ],
+        "readBack": true,
+        "absentAtEnd": true
+      },
+      "retained": {
+        "create": "op-eb1e3d13-9120-4e42-ac66-1ad99dbc9672",
+        "configuredAndReadBack": true,
+        "activate": false,
+        "coldRestart": true,
+        "vmReboot": true
+      }
+    },
+    "YOFC-TCP": {
+      "factory": "com.yofc.iot.component.impl.TextSocketClientServiceImpl",
+      "zh": "文本套接字客户端",
+      "en": "Text Socket Client",
+      "experimental": false,
+      "test": {
+        "pid": "YOFC-TCP-Test",
+        "create": "op-004cddd5-2560-4319-b8a8-dc8cae7ba923",
+        "delete": "op-91c4be4c-b655-4983-a359-501986349b2b",
+        "state": "CORE_COMMITTED",
+        "updated": [
+          "port",
+          "connectTimeout"
+        ],
+        "readBack": true,
+        "absentAtEnd": true
+      },
+      "retained": {
+        "create": "op-60e74f03-9b98-4a26-a8a4-604caf1e4403",
+        "configuredAndReadBack": true,
+        "activate": false,
+        "coldRestart": true,
+        "vmReboot": true
+      }
+    }
+  },
+  "assetChecks": {
+    "drivers": 250,
+    "assets": 1000,
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "channels": 30370,
+    "canonicalWiresSha256": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+    "properties": 225842,
+    "pages": 2531,
+    "channelSha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+    "matchesBefore": true
+  },
+  "react": {
+    "mode": "react",
+    "loginPage": true,
+    "authenticated": true,
+    "web2": false,
+    "pages": [
+      "home",
+      "services",
+      "configuration",
+      "snapshots",
+      "logs",
+      "diagnostics",
+      "events",
+      "inventory",
+      "deployment",
+      "drivers",
+      "wires",
+      "scripts",
+      "users",
+      "certificates",
+      "ssl",
+      "remote",
+      "protection",
+      "keys",
+      "account"
+    ],
+    "migration": [
+      "catalog",
+      "receipts",
+      "snapshot-import",
+      "services",
+      "drivers",
+      "assets",
+      "nodes",
+      "wires-snapshot"
+    ],
+    "maintenance": [
+      "ssl",
+      "logs",
+      "scripts"
+    ],
+    "parity": [
+      "diagnostics",
+      "stack",
+      "events",
+      "protection",
+      "remote",
+      "stores",
+      "descriptor"
+    ],
+    "graph": "1000-750",
+    "push": {
+      "events": 1752,
+      "frames": 2702,
+      "batches": 147,
+      "dropped": 0,
+      "streams": 2,
+      "resumed": true
+    }
+  },
+  "base": {
+    "standardModules": [
+      "kura-core",
+      "kura-management-ui",
+      "kura-deployment",
+      "kura-wires"
+    ],
+    "buildScope": "KURA_BUILD_SCOPE=base BUILD_DOCKER=0",
+    "mavenBuilds": 14,
+    "fullTests": false,
+    "excludedFromMaven": [
+      "com/yofc/iot",
+      "org/apache/plc4x",
+      "org/eclipse/kura/kura-yofc-runtime*"
+    ],
+    "checkouts": [
+      "kura a533ae7d66",
+      "kura-position 380804d",
+      "kura-opcua 535a83d",
+      "kura-deployment 5bd3dfe",
+      "kura-networking cf22535",
+      "kura-wires 36b6aff",
+      "kura-cloud 42bd6d1",
+      "kura-camel 0b6f544",
+      "kura-artemis 0f093da",
+      "kura-container f5e7571",
+      "kura-triton eba85a3",
+      "kura-management-ui 1c07e13"
+    ],
+    "localWorktree": true,
+    "verifiedWorker": "497364658bd21e9c4c0994e3ca4f4e03f4331439d5890e9468ec549034d887a7",
+    "deployment": "dpkg-deb -x, systemd RootDirectory, PrivateNetwork, test HTTPS and user fixtures",
+    "debs": [
+      {
+        "file": "kura-core.deb",
+        "bytes": 205474828,
+        "sha256": "fa76f35a58e9b197582fbf168c19b4d88c9e72a349f0535b4afbd6ad840ff12c"
+      },
+      {
+        "file": "kura-deployment.deb",
+        "bytes": 295260,
+        "sha256": "b23ceefb29c8b07a0bce1c67b2256b696332196f972790a1c409a65994af343a"
+      },
+      {
+        "file": "kura-management-ui.deb",
+        "bytes": 1042976,
+        "sha256": "1c41a331fcbd9412d83a2dd323d6b13214f1d6a2fbc2d4fee49aa99fb25f5d9b"
+      },
+      {
+        "file": "kura-wires.deb",
+        "bytes": 354262,
+        "sha256": "04b7929352ed1de26d3d967df8992fdbbd349e173c5e0ef0d26fa103a42af862"
+      }
+    ],
+    "bundles": 233,
+    "installedDeploymentPackages": 0,
+    "customerBundles": 0,
+    "agentBridge": false,
+    "web2": false,
+    "factories": [
+      "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager",
+      "org.eclipse.kura.core.db.H2DbServer",
+      "org.eclipse.kura.core.db.H2DbService",
+      "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider"
+    ],
+    "probe": {
+      "create": {
+        "pid": "BASE-Probe",
+        "what": "create",
+        "operation": "op-b500dc25-f6cf-452d-8ac8-705ebc15cfe3",
+        "state": "CORE_COMMITTED",
+        "status": 200,
+        "changed": [
+          "BASE-Probe"
+        ]
+      },
+      "delete": {
+        "pid": "BASE-Probe",
+        "what": "delete",
+        "operation": "op-0b1fb27f-2638-4152-a6ee-0c13923dca48",
+        "state": "CORE_COMMITTED",
+        "status": 200,
+        "changed": [
+          "BASE-Probe"
+        ]
+      }
+    },
+    "originalInventoryRestored": true,
+    "isolatedInstanceRemoved": true
+  },
+  "idea": {
+    "goal": [
+      "-Pworkspace",
+      "-pl",
+      ":kura-workspace,:kura-dev-runtime",
+      "-am",
+      "install",
+      "-DskipTests",
+      "-DskipITs",
+      "-Dkura.dev.profile=macos",
+      "-Dkura.dev.ui=react",
+      "-Dkura.ui.reactOnly=true"
+    ],
+    "jdk": "21",
+    "selected": "JAR Application.Kura macOS",
+    "vm": "@\"$PROJECT_DIR$/kura-dev-runtime/target/runtime/jvm.args\"",
+    "previousFiles": 20,
+    "changed": 0,
+    "newFiles": 1,
+    "addedProperty": "allowed.ports",
+    "https": [
+      8443,
+      8444
+    ],
+    "verifiedPackages": 280,
+    "profile": {
+      "schemaVersion": 1,
+      "networkProvider": "none",
+      "ui": "react"
+    },
+    "views": [
+      "org.eclipse.kura.management.local",
+      "org.eclipse.kura.web.react"
+    ],
+    "workspaceBusiness": [
+      "com.yofc.iot.runtime",
+      "com.yofc.iot.yofc-iot-api-comp",
+      "com.yofc.iot.yofc-iot-apps-abplc",
+      "com.yofc.iot.yofc-iot-apps-comp",
+      "com.yofc.iot.yofc-iot-apps-influxdb",
+      "com.yofc.iot.yofc-iot-apps-influxdbv1",
+      "com.yofc.iot.yofc-iot-apps-opcuaserver"
+    ],
+    "developerHomeUsedForLaunch": false,
+    "identicalInventory": {
+      "count": 280,
+      "sha256": "e6af78f588d67d0eb878e3c206b4db36984867df1a7400e9def1d640a17a6cca",
+      "config": "0df91f2df5a8a8e611c801fdafe0cf5232d987fa433d6f68ec2769d465c0c4da",
+      "business": {
+        "com.yofc.iot.runtime": "0.0.1.SNAPSHOT",
+        "com.yofc.iot.yofc-iot-api-comp": "0.0.1.20261221065421",
+        "com.yofc.iot.yofc-iot-apps-abplc": "0.0.1.20261221065421",
+        "com.yofc.iot.yofc-iot-apps-comp": "0.0.1.20261221065421",
+        "com.yofc.iot.yofc-iot-apps-influxdb": "0.0.1.20261221065421",
+        "com.yofc.iot.yofc-iot-apps-influxdbv1": "0.0.1.20261221065421",
+        "com.yofc.iot.yofc-iot-apps-opcuaserver": "0.0.1.20261221065421"
+      }
+    },
+    "activeBusinessBundles": [
+      {
+        "name": "com.yofc.iot.runtime",
+        "state": "ACTIVE",
+        "version": "0.0.1.SNAPSHOT"
+      },
+      {
+        "name": "com.yofc.iot.yofc-iot-api-comp",
+        "state": "ACTIVE",
+        "version": "0.0.1.20261221065421"
+      },
+      {
+        "name": "com.yofc.iot.yofc-iot-apps-abplc",
+        "state": "ACTIVE",
+        "version": "0.0.1.20261221065421"
+      },
+      {
+        "name": "com.yofc.iot.yofc-iot-apps-comp",
+        "state": "ACTIVE",
+        "version": "0.0.1.20261221065421"
+      },
+      {
+        "name": "com.yofc.iot.yofc-iot-apps-influxdb",
+        "state": "ACTIVE",
+        "version": "0.0.1.20261221065421"
+      },
+      {
+        "name": "com.yofc.iot.yofc-iot-apps-influxdbv1",
+        "state": "ACTIVE",
+        "version": "0.0.1.20261221065421"
+      },
+      {
+        "name": "com.yofc.iot.yofc-iot-apps-opcuaserver",
+        "state": "ACTIVE",
+        "version": "0.0.1.20261221065421"
+      }
+    ],
+    "customerFactoryCount": 5,
+    "jdkDebuggerAttached": true,
+    "loginOnFreshHome": true,
+    "logoutStatus": 204,
+    "legacyHomeLoginFormVerified": true,
+    "verifiedPaths": [
+      "/console/",
+      "/admin/auth",
+      "/admin/console",
+      "/"
+    ],
+    "runtimeTests": 26,
+    "ciPlanTests": 10,
+    "versionTests": 2
+  },
+  "limits": [
+    "No broker, OPC UA client, capture or hardware traffic test. All five service examples are disabled.",
+    "The optional tools.jackson.module.jackson-module-jaxb-annotations bundle was INSTALLED on both systems.",
+    "Isolated base verification used extracted deb payloads. Neither dpkg installation of the four base packages nor Docker build was exercised here.",
+    "No changes to the personal profile files already on disk. One numbered development snapshot added for HTTPS REST. IDE GUI not exercised."
+  ]
+}
