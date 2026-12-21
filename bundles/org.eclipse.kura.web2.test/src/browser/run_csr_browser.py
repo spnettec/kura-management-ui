@@ -18,12 +18,34 @@ repo=Path(__file__).resolve().parents[4];test=repo/'bundles/org.eclipse.kura.web
 production=args.production_tree.resolve();ui=production/'bundles/org.eclipse.kura.web2';work=args.work.resolve()
 work.mkdir(mode=0o700,parents=True);(work/'state').mkdir(mode=0o700)
 assert args.maven_repo.is_absolute() and args.playwright_package.is_file()
-paths=subprocess.check_output(['git','ls-files','-z','bundles/org.eclipse.kura.web2'],cwd=repo).decode().split('\0')
-for name in filter(None,paths):
-    assert hashlib.sha256((repo/name).read_bytes()).digest()==hashlib.sha256((production/name).read_bytes()).digest(),name
-artifact=ui/'target/org.eclipse.kura.web2-3.0.0-SNAPSHOT.jar'
-cached=args.maven_repo/'org/eclipse/kura/org.eclipse.kura.web2/3.0.0-SNAPSHOT/org.eclipse.kura.web2-3.0.0-SNAPSHOT.jar'
-assert artifact.is_file() and hashlib.sha256(artifact.read_bytes()).digest()==hashlib.sha256(cached.read_bytes()).digest()
+def sources(root):
+    # Include new worktree files and reject stale classes in either checkout after a package move.
+    return {
+        file.relative_to(root): hashlib.sha256(file.read_bytes()).digest()
+        for file in root.rglob("*")
+        if file.is_file() and "target" not in file.relative_to(root).parts
+        and file.name not in {".DS_Store", ".git"} and "__pycache__" not in file.parts
+    }
+
+
+def check_bundle(name):
+    module = Path("bundles") / name
+    expected = sources(repo / module)
+    actual = sources(production / module)
+    if not expected or expected != actual:
+        changed = sorted(str(f) for f in expected.keys() | actual.keys() if expected.get(f) != actual.get(f))
+        raise SystemExit(f"Production sources differ for {name}: {changed[:10]}")
+    version = "3.0.0-SNAPSHOT"
+    jar = f"{name}-{version}.jar"
+    artifact = production / module / "target" / jar
+    cached = args.maven_repo / "org/eclipse/kura" / name / version / jar
+    if not artifact.is_file() or not cached.is_file() or artifact.read_bytes() != cached.read_bytes():
+        raise SystemExit(f"Build and install the matching {jar} first")
+    return cached.resolve()
+
+
+# The RPC servlet and the CSR lifecycle are in separate production bundles.
+artifacts = [check_bundle(name) for name in ("org.eclipse.kura.web2", "org.eclipse.kura.management.local")]
 java=args.java_home.resolve()/'bin';env={**os.environ,'JAVA_HOME':str(args.java_home.resolve())}
 mvn=[shutil.which('mvn'),'-o','-B','-Dmaven.repo.local='+str(args.maven_repo)]
 def run(argv,name,cwd=repo):
@@ -38,6 +60,9 @@ compiler_pom.write_text('<project xmlns="http://maven.apache.org/POM/4.0.0"><mod
 run([*mvn,'-f',compiler_pom,'dependency:build-classpath','-Dmdep.outputFile='+str(work/'compiler-dependencies.txt')],'compiler-dependencies')
 classes=work/'classes';classes.mkdir()
 cp=':'.join(dict.fromkeys([str(classes),*(work/'dependencies.txt').read_text().strip().split(':')]))
+classpath = {Path(item).resolve() for item in cp.split(os.pathsep)}
+if not set(artifacts).issubset(classpath):
+    raise SystemExit("CSR fixture requires both verified production bundles on the test classpath")
 (work/'server-classpath.txt').write_text(cp)
 run([java/'javac','--release','21','-cp',cp,'-d',classes,test/'src/browser/CsrUiFixtureServer.java'],'server-compile')
 compiler=':'.join(dict.fromkeys([str(test/'src/browser'),str(ui/'src/main/java'),str(ui/'src/main/resources'),

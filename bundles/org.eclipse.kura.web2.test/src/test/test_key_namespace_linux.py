@@ -24,7 +24,7 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--java',type=Path,required=True);parser.add_argument('--classpath',required=True)
 options=parser.parse_args();repository=Path(__file__).resolve().parents[3]
 workspace=repository.parents[1];native=workspace/'kura/kura/distrib/src/main/resources/unfiltered/pkg/bin'
-classes=repository/'org.eclipse.kura.web2/target/classes';work=Path(tempfile.mkdtemp(prefix='kura-namespace-native-'));work.chmod(0o755)
+classes=repository/'org.eclipse.kura.management.local/target/classes';work=Path(tempfile.mkdtemp(prefix='kura-namespace-native-'));work.chmod(0o755)
 probe=Path(__file__).with_name('resources')/'key-handoff-transport/NamespacePeerProbe.java'
 subprocess.run([str(options.java.with_name('javac')),'--release','11','-cp',str(classes)+':'+options.classpath,'-d',str(work),str(probe)],check=True,capture_output=True)
 uid=65534;data=work/'core-data';alternate=work/'other-data'
@@ -97,7 +97,7 @@ process=subprocess.Popen([sys.executable,'-B','-c',worker,str(native),str(root),
     stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=caps,pass_fds=(listener.fileno(),))
 listener.close()
 classpath=str(work)+':'+str(classes)+':'+options.classpath
-java=[str(options.java),'-cp',classpath,'org.eclipse.kura.web.server.keybackup.NamespacePeerProbe',str(data),str(alternate),str(ready)]
+java=[str(options.java),'-cp',classpath,'org.eclipse.kura.management.local.internal.key.NamespacePeerProbe',str(data),str(alternate),str(ready)]
 try:
     main=subprocess.Popen([*java,'main'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=ordinary)
     expected.write_text(json.dumps(dict(pid=main.pid)));expected.chmod(0o600)

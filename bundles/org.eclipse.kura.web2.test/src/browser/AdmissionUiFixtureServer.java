@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: EPL-2.0 */
-package org.eclipse.kura.web.server.keybackup;
+package org.eclipse.kura.management.local.internal.key;
 
-import static org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationProtocolTest.*;
+import org.eclipse.kura.management.local.*;
+
+import static org.eclipse.kura.management.local.internal.key.GatewayKeyGenerationProtocolTest.*;
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +25,18 @@ public final class AdmissionUiFixtureServer {
     private static Path web, state;
     private static final Map<String,Fixture> fixtures = new ConcurrentHashMap<>();
     private static final class Fixture extends org.eclipse.kura.web.server.GwtGatewayKeyServiceImpl {
+        @Override protected <S, R> R dispatch(Class<S> type, String principal, Action<S, R> action) throws Exception {
+            return action.run(type.cast(local), principal);
+        }
+        private final GatewayKeyServiceImpl local = new GatewayKeyServiceImpl() {
+            @Override protected void authorize(String principal) { assert principal != null; }
+            @Override protected Path dataDirectory() { return directory; }
+            @Override protected GatewayKeySenderAdmission senderAdmission(Path path) { return new GatewayKeySenderAdmission(path,root,new GatewayKeySenderNamespace(path,namespace)); }
+            @Override protected GatewayKeyWorkflowAdmission admission(Path path) { return new GatewayKeyWorkflowAdmission(path,GatewayKeyJournalTest::absent,
+                r->{GatewayKeyGeneration v=new GatewayKeyGeneration();v.operationId=r.get("operationId").getAsString();v.state="UNKNOWN";v.error="NOT_FOUND";v.originalNotRecorded=true;v.resultSource="ROOT_ORIGINAL";return v;},
+                r->{GatewayKeyHandoff v=new GatewayKeyHandoff();v.handoffId=identity;v.state="UNKNOWN";v.originalNotRecorded=true;v.resultSource="ROOT_ORIGINAL";v.scope="ORIGINAL_AUTHORIZATION_ONLY";return v;},senderAdmission(path)); }
+        };
+
         final String session=UUID.randomUUID().toString();final Path directory;
         final GatewayKeySenderAdmissionTest.Root root=new GatewayKeySenderAdmissionTest.Root();
         final GatewayKeySenderNamespaceTest.Root namespace=new GatewayKeySenderNamespaceTest.Root();
@@ -39,21 +53,16 @@ public final class AdmissionUiFixtureServer {
                 request=GatewayKeyHandoffProtocolTest.intent();request.addProperty("handoffId",identity);request.addProperty("operator",USER);
             }
             root.lose=true;
-            try { senderAdmission(directory).submit(kind,identity,request,USER,()->{keyWriters++;throw new AssertionError("No key callback in reservation fixture");});throw new AssertionError(); }
+            try { local.senderAdmission(directory).submit(kind,identity,request,USER,()->{keyWriters++;throw new AssertionError("No key callback in reservation fixture");});throw new AssertionError(); }
             catch(IOException expected) { }
             root.lose=false;
         }
         @Override public void checkXSRFToken(GwtXSRFToken token) throws GwtKuraException {
             if(token==null || !session.equals(token.getToken())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
         }
-        @Override protected Path dataDirectory() { return directory; }
         @Override protected void requireAdmin() { }
         @Override protected boolean isSecureChannel() { return true; }
         @Override protected String operator() { return USER; }
-        @Override protected GatewayKeySenderAdmission senderAdmission(Path path) { return new GatewayKeySenderAdmission(path,root,new GatewayKeySenderNamespace(path,namespace)); }
-        @Override protected GatewayKeyWorkflowAdmission admission(Path path) { return new GatewayKeyWorkflowAdmission(path,GatewayKeyJournalTest::absent,
-            r->{GwtGatewayKeyGeneration v=new GwtGatewayKeyGeneration();v.operationId=r.get("operationId").getAsString();v.state="UNKNOWN";v.error="NOT_FOUND";v.originalNotRecorded=true;v.resultSource="ROOT_ORIGINAL";return v;},
-            r->{GwtGatewayKeyHandoff v=new GwtGatewayKeyHandoff();v.handoffId=identity;v.state="UNKNOWN";v.originalNotRecorded=true;v.resultSource="ROOT_ORIGINAL";v.scope="ORIGINAL_AUTHORIZATION_ONLY";return v;},senderAdmission(path)); }
         void mode(String value) throws Exception {
             root.loseClose=value.equals("lose-close");
             if(value.equals("unknown")) { root.records.values().forEach(r->r.addProperty("state","INTAKE")); }

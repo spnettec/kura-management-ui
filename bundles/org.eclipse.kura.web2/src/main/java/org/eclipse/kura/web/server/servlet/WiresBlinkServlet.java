@@ -82,25 +82,26 @@ public final class WiresBlinkServlet extends LocaleServlet implements WireAdminL
     private static final long serialVersionUID = -8962416452919656283L;
 
     /** Bundle Context */
-    private static final BundleContext bundleContext = FrameworkUtil.getBundle(WiresBlinkServlet.class)
+    private final transient BundleContext bundleContext = FrameworkUtil.getBundle(WiresBlinkServlet.class)
             .getBundleContext();
 
     /** Used to track the new sessions */
-    private static Map<String, RequestContext> requests = new ConcurrentHashMap<>();
+    private final transient Map<String, RequestContext> requests = new ConcurrentHashMap<>();
 
-    private static ServiceRegistration<WireAdminListener> registration;
+    private transient ServiceRegistration<WireAdminListener> registration;
 
     private boolean shutdown = false;
 
     /** {@inheritDoc} */
     @Override
     public void destroy() {
+        stop();
         super.destroy();
-        requests.clear();
     }
 
     public synchronized void stop() {
         logger.info("stopping WiresBlinkServlet...");
+        if (shutdown) { return; }
         shutdown = true;
 
         final Iterator<Entry<String, RequestContext>> iter = requests.entrySet().iterator();
@@ -111,6 +112,7 @@ public final class WiresBlinkServlet extends LocaleServlet implements WireAdminL
             next.getValue().close();
             iter.remove();
         }
+        unregisterIfIdle();
         logger.info("stopping WiresBlinkServlet...done");
     }
 
@@ -210,10 +212,18 @@ public final class WiresBlinkServlet extends LocaleServlet implements WireAdminL
         if (context != null) {
             context.close();
         }
+        unregisterIfIdle();
+    }
+
+    private void unregisterIfIdle() {
         if (requests.isEmpty() && registration != null) {
-            registration.unregister();
-            logger.info("unregistered");
-            registration = null;
+            try {
+                registration.unregister();
+            } catch (IllegalStateException stopped) {
+                // Equinox already removed this registration while stopping.
+            } finally {
+                registration = null;
+            }
         }
     }
 
@@ -225,7 +235,7 @@ public final class WiresBlinkServlet extends LocaleServlet implements WireAdminL
         private final Map<WireEvent, Long> lastSentTimestamp = new HashMap<>();
         private final LinkedBlockingQueue<Wire> events = new LinkedBlockingQueue<>(MAX_SIZE_OF_QUEUE);
 
-        private boolean run;
+        private volatile boolean run;
 
         RequestContext(final String requestId, final OutputStream outputStream) {
             this.requestId = requestId;
@@ -294,7 +304,10 @@ public final class WiresBlinkServlet extends LocaleServlet implements WireAdminL
                 }
             }
 
-            removeContext(this.requestId);
+            // A reconnect may have already installed another stream with the same ID.
+            synchronized (WiresBlinkServlet.this) {
+                if (requests.remove(this.requestId, this)) { unregisterIfIdle(); }
+            }
         }
 
         boolean submit(final Wire wire) {

@@ -13,6 +13,7 @@
 package org.eclipse.kura.web.server.servlet;
 
 import java.io.IOException;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import jakarta.servlet.ServletException;
@@ -33,9 +34,13 @@ public class RedirectServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
 
     private final Predicate<String> shouldRedirect;
-    private final String location;
+    private final Function<HttpServletRequest, String> location;
 
     public RedirectServlet(final Predicate<String> shouldRedirect, final String location) {
+        this(shouldRedirect, request -> location);
+    }
+
+    public RedirectServlet(final Predicate<String> shouldRedirect, final Function<HttpServletRequest, String> location) {
         this.shouldRedirect = shouldRedirect;
         this.location = location;
     }
@@ -80,7 +85,8 @@ public class RedirectServlet extends HttpServlet {
             final String path = req.getRequestURI();
 
             if (this.shouldRedirect.test(path)) {
-                resp.sendRedirect(this.location);
+                resp.setHeader("Cache-Control", "no-store");
+                resp.sendRedirect(this.location.apply(req));
             } else {
                 resp.sendError(404);
             }

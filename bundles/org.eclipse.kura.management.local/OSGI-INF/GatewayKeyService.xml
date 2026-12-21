@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0" name="org.eclipse.kura.management.local.internal.key.GatewayKeyServiceImpl">
+    <implementation class="org.eclipse.kura.management.local.internal.key.GatewayKeyServiceImpl"/>
+    <service><provide interface="org.eclipse.kura.management.local.GatewayKeyService"/></service>
+    <reference name="System" interface="org.eclipse.kura.system.SystemService" field="system"/>
+    <reference name="Identity" interface="org.eclipse.kura.identity.IdentityService" field="identities"/>
+</scr:component>

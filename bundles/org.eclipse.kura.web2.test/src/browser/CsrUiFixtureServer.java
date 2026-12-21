@@ -1,4 +1,6 @@
 package org.eclipse.kura.web.server.remote;
+import org.eclipse.kura.management.local.remote.RemoteIdentityStore;
+import org.eclipse.kura.management.local.remote.RemoteIdentityRequestContext;
 
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;

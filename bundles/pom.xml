@@ -150,6 +150,23 @@
                 </pluginRepository>
             </pluginRepositories>
         </profile>
+        <!-- Match distrib/pom.xml. The default reactor never resolves GWT.
+             -Pweb2-compat adds it, -Dkura.ui.reactOnly=false selects Web2 alone. -->
+        <profile>
+            <id>embedded-console</id>
+            <activation><property><name>kura.ui.reactOnly</name><value>!false</value></property></activation>
+            <modules>
+                <module>org.eclipse.kura.web.react</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>web2-compat</id>
+            <activation><property><name>kura.ui.reactOnly</name><value>false</value></property></activation>
+            <modules>
+                <module>org.eclipse.kura.web2</module>
+                <module>org.eclipse.kura.web2.test</module>
+            </modules>
+        </profile>
     </profiles>
     <repositories>
         <repository>
@@ -167,8 +184,7 @@
         </repository>
     </repositories>
     <modules>
-        <module>org.eclipse.kura.web2</module>
-        <module>org.eclipse.kura.web2.test</module>
+        <module>org.eclipse.kura.management.local</module>
     </modules>
 </project>
 

@@ -28,7 +28,7 @@ parser.add_argument('--java',type=Path,required=True)
 parser.add_argument('--classpath',required=True)
 options=parser.parse_args()
 repository=Path(__file__).resolve().parents[3]
-classes=repository/'org.eclipse.kura.web2/target/classes'
+classes=repository/'org.eclipse.kura.management.local/target/classes'
 probe=Path(__file__).with_name('resources')/'key-handoff-transport/MainPeerProbe.java'
 work=Path(tempfile.mkdtemp(prefix='kura-main-peer-'));work.chmod(0o755)
 subprocess.run([str(options.java.with_name('javac')),'--release','11','-cp',str(classes)+':'+options.classpath,'-d',str(work),str(probe)],check=True,capture_output=True)
@@ -46,7 +46,7 @@ def ordinary_user():
 
 def execute(client,mode):
     process=subprocess.Popen([str(options.java),'-cp',str(work)+':'+str(classes)+':'+options.classpath,
-                              'org.eclipse.kura.web.server.keybackup.MainPeerProbe',client,mode],
+                              'org.eclipse.kura.management.local.internal.key.MainPeerProbe',client,mode],
                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=ordinary_user)
     return process
 

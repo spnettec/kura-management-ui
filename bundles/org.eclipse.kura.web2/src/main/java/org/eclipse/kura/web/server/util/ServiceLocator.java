@@ -32,10 +32,13 @@ public class ServiceLocator {
     private static final ServiceLocator s_instance = new ServiceLocator();
     private static final Logger logger = LoggerFactory.getLogger(ServiceLocator.class);
 
-    private final BundleContext bundleContext;
-
     private ServiceLocator() {
-        this.bundleContext = FrameworkUtil.getBundle(ServiceLocator.class).getBundleContext();
+    }
+
+    // Equinox can restart this bundle without reloading its classes. The previous
+    // activation's BundleContext is no longer valid, even for a read-only lookup.
+    private static BundleContext context() {
+        return FrameworkUtil.getBundle(ServiceLocator.class).getBundleContext();
     }
 
     public static ServiceLocator getInstance() {
@@ -44,7 +47,7 @@ public class ServiceLocator {
 
     public <T> ServiceReference<T> getServiceReference(Class<T> serviceClass) throws GwtKuraException {
 
-        ServiceReference<T> sr = this.bundleContext.getServiceReference(serviceClass);
+        ServiceReference<T> sr = context().getServiceReference(serviceClass);
 
         if (sr == null) {
             logger.warn("Service {} not found in OSGi registry", serviceClass.getName());
@@ -57,7 +60,7 @@ public class ServiceLocator {
             throws GwtKuraException {
 
         try {
-            final Collection<ServiceReference<T>> sr = this.bundleContext.getServiceReferences(serviceClass, filter);
+            final Collection<ServiceReference<T>> sr = context().getServiceReferences(serviceClass, filter);
 
             if (sr == null) {
                 throw GwtKuraException.internalError(serviceClass.toString() + " not found.");
@@ -87,11 +90,12 @@ public class ServiceLocator {
      * service of an installed feature still warns.
      */
     public <T> Optional<T> getServiceOptional(Class<T> serviceClass) {
-        final ServiceReference<T> sr = this.bundleContext.getServiceReference(serviceClass);
+        final BundleContext current = context();
+        final ServiceReference<T> sr = current.getServiceReference(serviceClass);
         if (sr == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(this.bundleContext.getService(sr));
+        return Optional.ofNullable(current.getService(sr));
     }
 
     public interface ServiceFunction<T, R> {
@@ -126,7 +130,7 @@ public class ServiceLocator {
      */
     public static <T, R> R applyToServiceOptionally(final Class<T> serviceClass, final ServiceFunction<T, R> function)
             throws GwtKuraException {
-        final BundleContext ctx = FrameworkUtil.getBundle(ServiceLocator.class).getBundleContext();
+        final BundleContext ctx = context();
         final ServiceReference<T> ref = ctx.getServiceReference(serviceClass);
 
         try {
@@ -226,7 +230,7 @@ public class ServiceLocator {
     public static <T> void withAllServiceReferences(final Class<T> serviceClass, String filter,
             final ServiceReferenceConsumer<T> consumer) throws GwtKuraException {
 
-        final BundleContext ctx = FrameworkUtil.getBundle(ServiceLocator.class).getBundleContext();
+        final BundleContext ctx = context();
 
         final ServiceReference<?>[] refs;
         try {
@@ -257,7 +261,7 @@ public class ServiceLocator {
         T service = null;
 
         if (serviceReference != null) {
-            service = this.bundleContext.getService(serviceReference);
+            service = context().getService(serviceReference);
         }
         if (service == null) {
             String className = serviceReference != null
@@ -291,7 +295,7 @@ public class ServiceLocator {
     public boolean ungetService(ServiceReference<?> serviceReference) {
 
         if (serviceReference != null) {
-            return this.bundleContext.ungetService(serviceReference);
+            return context().ungetService(serviceReference);
         }
 
         return false;

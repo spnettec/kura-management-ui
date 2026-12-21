@@ -38,7 +38,7 @@ async function submit(page,gateway='fixture-gateway'){
 }
 async function unknown(page){await expect(page.getByRole('status')).toContainText('result is unknown');await expect(generate(page)).toBeDisabled();await expect(fresh(page)).toBeDisabled();}
 try{
-  base=await ready;browser=await chromium.launch({headless:true});
+  base=await ready;browser=await chromium.launch({headless:true,channel:process.env.KURA_BROWSER_CHANNEL||undefined});
   {
     const {context,page}=await open();
     await page.getByLabel('Gateway identifier',{exact:true}).fill('invalid/gateway');await generate(page).click();

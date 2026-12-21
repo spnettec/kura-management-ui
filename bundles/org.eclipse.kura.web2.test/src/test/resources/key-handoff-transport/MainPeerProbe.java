@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: EPL-2.0 */
-package org.eclipse.kura.web.server.keybackup;
+package org.eclipse.kura.management.local.internal.key;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;

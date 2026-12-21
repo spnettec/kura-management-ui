@@ -24,7 +24,7 @@ parser.add_argument('--java', required=True, type=Path)
 parser.add_argument('--probe-classes', type=Path)
 options = parser.parse_args()
 repository = Path(__file__).resolve().parents[3]
-classes = repository / 'org.eclipse.kura.web2/target/classes'
+classes = repository / 'org.eclipse.kura.management.local/target/classes'
 probe = Path(__file__).with_name('resources') / 'key-handoff-transport/TransportProbe.java'
 socket_path = Path('/run/kura-key-service/control.sock')
 assert not socket_path.parent.exists(), 'Requires an empty disposable namespace'
@@ -43,7 +43,7 @@ def execute(mode):
     def ordinary_user():
         os.setgroups([]); os.setgid(uid); os.setuid(uid)
     return subprocess.Popen([str(options.java), '-cp', str(work) + ':' + str(classes),
-                             'org.eclipse.kura.web.server.keybackup.TransportProbe', mode],
+                             'org.eclipse.kura.management.local.internal.key.TransportProbe', mode],
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, preexec_fn=ordinary_user)
 
 def settle(process):

@@ -37,3 +37,18 @@ python3 bundles/org.eclipse.kura.web2.test/src/browser/run_archive_browser.py \
 ```
 
 The cases cover all five physical history types, ordinary and standalone NoDispatch receipts, 20-record pagination, owned original metadata, reload, stale proofs, missing original replies, explicit same-ID metadata continuation, HTTP reply loss, offline Root, delayed callbacks, native dialog keyboard/cancel behavior and Chinese mobile layout. No archive send happens on selection or preview. Native key writers are forbidden; all original synthetic journal bytes remain in place. Root/systemd and the human session are explicit models, so this does not establish installed Main or real administrator-session acceptance. `--skip-unit` requires an already completed current-source JVM test run. Once the owned JVM stops, `target/archive-ui-browser` can be deleted and rebuilt without old evidence or credentials.
+
+## Original remote CSR requests
+
+Build and install `org.eclipse.kura.management.local` and `org.eclipse.kura.web2` from the same checkout into the same Maven cache first. The runner compares both production source trees, packaged JARs and the browser fixture classpath. Run from the management UI repository with a fresh work directory.
+
+```sh
+KURA_BROWSER_CHANNEL=chrome python3 bundles/org.eclipse.kura.web2.test/src/browser/run_csr_browser.py \
+  --java-home "$JAVA_HOME" \
+  --maven-repo "$HOME/.m2/repository" \
+  --production-tree "$PWD" \
+  --work "$PWD/target/csr-browser-$(date +%Y%m%d%H%M%S)" \
+  --playwright-package "$PWD/../kura-management-console/frontend/react/package.json"
+```
+
+Use JDK 21, Maven 3 and a populated offline repository. `--production-tree` also accepts a fresh build of the identical sources in a separate directory. The fixture exercises the production GWT widget over loopback HTTPS with synthetic identity responses. It covers storage failure, original request recovery, conflicting tabs, timeout and a Chinese mobile view. Keep the test TLS key and synthetic state local. The retained gateway is never contacted by this command.

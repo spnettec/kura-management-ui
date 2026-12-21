@@ -23,7 +23,7 @@ assert not Path('/etc/kura').exists() and not Path('/var/lib/kura-key-service').
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--java',type=Path,required=True);parser.add_argument('--classpath',required=True)
 parser.add_argument('--cipher-jar',type=Path)
 options=parser.parse_args();repository=Path(__file__).resolve().parents[3];workspace=repository.parents[1]
-native=workspace/'kura/kura/distrib/src/main/resources/unfiltered/pkg/bin';classes=repository/'org.eclipse.kura.web2/target/classes'
+native=workspace/'kura/kura/distrib/src/main/resources/unfiltered/pkg/bin';classes=repository/'org.eclipse.kura.management.local/target/classes'
 cipher_jar=options.cipher_jar or workspace/'kura/kura/distrib/kura-key-crypto/target/kura-key-crypto-6.0.0-SNAPSHOT.jar'
 assert cipher_jar.is_file()
 work=Path(tempfile.mkdtemp(prefix='kura-shared-admission-'));work.chmod(0o755)
@@ -215,7 +215,7 @@ def line(child,expected_line):
     assert value==expected_line,(value,expected_line)
 try:
     classpath=str(work)+':'+str(classes)+':'+options.classpath
-    main=subprocess.Popen([str(options.java),'-cp',classpath,'org.eclipse.kura.web.server.keybackup.SharedAdmissionPeerProbe',str(data),str(work/'core-ready')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=user(core_uid));children.append(main)
+    main=subprocess.Popen([str(options.java),'-cp',classpath,'org.eclipse.kura.management.local.internal.key.SharedAdmissionPeerProbe',str(data),str(work/'core-ready')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=user(core_uid));children.append(main)
     expected.write_text(json.dumps(dict(core=main.pid,recovery=0)));expected.chmod(0o600);(work/'core-ready').touch();line(main,'CORE_RESERVED')
     materials=json.loads(ready.read_bytes());ready.unlink()
     cold_process=subprocess.Popen([sys.executable,'-B','-c',receiver,str(native),str(cold),str(work/'cold-ready')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,preexec_fn=user(recovery_uid));children.append(cold_process)
@@ -243,7 +243,7 @@ try:
             'GatewayKeySenderAdmission','GatewayKeySenderNamespace','GatewayKeyRootTransport','GatewayKeyClient','GatewayKeyWorkflowAdmission',
             'GatewayKeyNoDispatchJournal','GatewayKeyRetainedIntent','GatewayKeyJournal','GatewayKeyGenerationJournal','GatewayKeyHandoffJournal',
             'GatewayKeyGenerationClient','GatewayKeyHandoffClient','GatewayKeyGenerationProtocol','GatewayKeyHandoffProtocol','GatewayKeyProtocol','GatewayKeyInputs',
-            'GwtGatewayKeyAdmission','GwtGatewayKeyResult','GwtGatewayKeyGeneration','GwtGatewayKeyHandoff'))})
+            'GatewayKeyAdmission','GatewayKeyResult','GatewayKeyGeneration','GatewayKeyHandoff'))})
     print(json.dumps(result))
 finally:
     for child in children:

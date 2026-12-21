@@ -618,7 +618,8 @@ public class Console implements SelfConfiguringComponent {
         registerServlet("gwtLoginInfoService", LOGIN_MODULE_PATH + "/loginInfo", new GwtLoginInfoServiceImpl(),
                 resourceContextName);
 
-        registerServlet("redirectServlet", "/", new RedirectServlet("/"::equals, this.appRoot), resourceContextName);
+        registerServlet("redirectServlet", "/", new RedirectServlet("/"::equals,
+                request -> ConsoleLanding.location(this.bundleContext, this.appRoot, request.isSecure())), resourceContextName);
 
         registerServlet("notFoundAuthResourceServlet", AUTH_RESOURCE_PATH, new SendStatusServlet(404),
                 resourceContextName);

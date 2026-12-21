@@ -10,7 +10,7 @@ const [work, java, playwrightPackage] = process.argv.slice(2);
 const {chromium, expect} = createRequire(playwrightPackage)('@playwright/test');
 const run = await mkdtemp(join(work, 'state/run-')); await chmod(run, 0o700);
 const cp = (await readFile(join(work, 'server-classpath.txt'), 'utf8')).trim();
-const server = spawn(java, ['-cp', cp, 'org.eclipse.kura.web.server.keybackup.GenerationUiFixtureServer', join(work, 'web'), run, join(work, 'tls.p12')], {stdio: ['ignore', 'pipe', 'pipe']});
+const server = spawn(java, ['-cp', cp, 'org.eclipse.kura.management.local.internal.key.GenerationUiFixtureServer', join(work, 'web'), run, join(work, 'tls.p12')], {stdio: ['ignore', 'pipe', 'pipe']});
 let browser; const errors = [], cases = []; let diagnostic = '';
 server.stderr.on('data', bytes => { diagnostic = (diagnostic + bytes.toString()).slice(-2000); });
 const lines = createInterface({input:server.stdout});
@@ -52,7 +52,7 @@ async function verified(page) {
   await expect(page.getByRole('button', {name:'Review publication readiness',exact:true})).toBeEnabled();
 }
 try {
-  base = await ready; browser = await chromium.launch({headless:true});
+  base = await ready; browser = await chromium.launch({headless:true,channel:process.env.KURA_BROWSER_CHANNEL||undefined});
   {
     const {context,page} = await open();
     await expect(page.getByRole('heading', {name:'Prepare and authorize a key change'})).toBeVisible();

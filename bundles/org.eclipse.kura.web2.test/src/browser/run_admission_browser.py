@@ -27,7 +27,7 @@ fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
 java = args.java_home.resolve() / 'bin'
 assert args.maven_repo.is_absolute() and (java / 'java').is_file()
 env = dict(os.environ, JAVA_HOME=str(args.java_home.resolve()))
-playwright = (args.playwright_package or repo.parent / 'kura-management-console/frontend/package.json').resolve()
+playwright = (args.playwright_package or repo.parent / 'kura-management-console/frontend/react/package.json').resolve()
 assert playwright.is_file(), 'An existing Playwright package.json is required; no packages are downloaded.'
 
 def run(command, name, cwd=repo):
@@ -39,7 +39,7 @@ def run(command, name, cwd=repo):
 
 mvn = [shutil.which('mvn'), '-o', '-B', '-Dmaven.repo.local=' + str(args.maven_repo)]
 if not args.skip_unit:
-    run([*mvn, '-f', 'bundles/pom.xml', '-pl', 'org.eclipse.kura.web2.test', '-am',
+    run([*mvn, '-f', 'bundles/pom.xml', '-Dkura.ui.reactOnly=false', '-pl', 'org.eclipse.kura.web2.test', '-am',
          '-Dtest=GatewayKey*Test,GwtGatewayKey*Test,GatewayRecovery*Test,GwtGatewayRecovery*Test',
          '-Dsurefire.failIfNoSpecifiedTests=false', 'test'], 'unit.log')
 run([*mvn, '-f', ui / 'pom.xml', 'gwt:i18n'], 'messages.log')

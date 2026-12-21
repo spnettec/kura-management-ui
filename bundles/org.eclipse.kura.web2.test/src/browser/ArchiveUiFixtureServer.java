@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: EPL-2.0 */
-package org.eclipse.kura.web.server.keybackup;
+package org.eclipse.kura.management.local.internal.key;
 
-import static org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationProtocolTest.*;
+import org.eclipse.kura.management.local.*;
+
+import static org.eclipse.kura.management.local.internal.key.GatewayKeyGenerationProtocolTest.*;
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +25,16 @@ public final class ArchiveUiFixtureServer {
     private static Path web, state;
     private static final Map<String,Fixture> fixtures = new ConcurrentHashMap<>();
     private static final class Fixture extends org.eclipse.kura.web.server.GwtGatewayKeyServiceImpl {
+        @Override protected <S, R> R dispatch(Class<S> type, String principal, Action<S, R> action) throws Exception {
+            return action.run(type.cast(local), principal);
+        }
+        private final GatewayKeyServiceImpl local = new GatewayKeyServiceImpl() {
+            @Override protected void authorize(String principal) { assert principal != null; }
+            @Override protected Path dataDirectory(){return directory;}
+            @Override protected GatewayKeyWorkflowAdmission admission(Path path){return new GatewayKeyWorkflowAdmission(path,id->null,request->null,request->null,GatewayKeySenderAdmissionTest.model(path),catalog());}
+            @Override protected GatewayKeyResult call(JsonObject request)throws Exception{keyWriters++;throw new AssertionError("Native key writer forbidden in archive fixture");}
+        };
+
         final String session=UUID.randomUUID().toString();final Path directory;final String kind,identity;
         final GatewayKeyPrivateArchiveTest root=new GatewayKeyPrivateArchiveTest();
         final GatewayKeyNoDispatchArchiveTest fences=new GatewayKeyNoDispatchArchiveTest();
@@ -58,12 +70,9 @@ public final class ArchiveUiFixtureServer {
         }
         GatewayKeyArchiveCatalog catalog(){return new GatewayKeyArchiveCatalog(directory,this::endpoint);}
         @Override public void checkXSRFToken(GwtXSRFToken token)throws GwtKuraException{if(token==null||!session.equals(token.getToken()))throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS);}
-        @Override protected Path dataDirectory(){return directory;}
         @Override protected void requireAdmin(){if(denied)throw new SecurityException("synthetic non-admin session");}
         @Override protected boolean isSecureChannel(){return true;}
         @Override protected String operator(){return foreignOwner?"other-admin":"admin";}
-        @Override protected GatewayKeyWorkflowAdmission admission(Path path){return new GatewayKeyWorkflowAdmission(path,id->null,request->null,request->null,GatewayKeySenderAdmissionTest.model(path),catalog());}
-        @Override protected GwtGatewayKeyResult call(JsonObject request)throws Exception{keyWriters++;throw new AssertionError("Native key writer forbidden in archive fixture");}
         @Override public GwtGatewayKeyArchive getArchive(GwtXSRFToken token,String type,String id)throws GwtKuraException{
             reviewRequests++;var result=super.getArchive(token,type,id);if(delayedReview)pause();return result;
         }

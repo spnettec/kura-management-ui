@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: EPL-2.0 */
-package org.eclipse.kura.web.server.keybackup;
+package org.eclipse.kura.management.local.internal.key;
 
-import static org.eclipse.kura.web.server.keybackup.GatewayKeyGenerationProtocolTest.*;
+import org.eclipse.kura.management.local.*;
+
+import static org.eclipse.kura.management.local.internal.key.GatewayKeyGenerationProtocolTest.*;
 import java.io.*;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +27,56 @@ public final class GenerationUiFixtureServer {
     private static Path web, state;
     private static final Map<String,Fixture> fixtures = new ConcurrentHashMap<>();
     private static final class Fixture extends GwtGatewayKeyHandoffServiceImpl {
+        @Override protected <S, R> R dispatch(Class<S> type, String principal, Action<S, R> action) throws Exception {
+            return action.run(type.cast(local), principal);
+        }
+        private final GatewayKeyHandoffServiceImpl local = new GatewayKeyHandoffServiceImpl() {
+            @Override protected void authorize(String principal) { assert principal != null; }
+            @Override protected Path dataDirectory() { return directory; }
+            @Override protected <T> T withSenderNamespace(Path directory, JsonObject request, Callable<T> action) throws Exception {
+                return GatewayKeySenderNamespaceTest.rooted(directory,request,action);
+            }
+            @Override protected GatewayKeyGenerationJournal generationJournal(Path directory) { return new GatewayKeyGenerationJournal(directory.resolve("gateway-key-generations")); }
+            @Override protected GatewayKeyHandoffJournal journal(Path directory) { return new GatewayKeyHandoffJournal(directory.resolve("gateway-key-handoffs")); }
+            @Override protected GatewayKeyWorkflowAdmission admission(Path directory) {
+                return new GatewayKeyWorkflowAdmission(directory,id->id.equals(blockingId) && !blocked?GatewayKeyJournalTest.success(id):GatewayKeyJournalTest.absent(id),this::callGeneration,this::call,
+                    new GatewayKeySenderAdmission(directory,admissions,new GatewayKeySenderNamespace(directory,namespace)));
+            }
+            @Override protected synchronized GatewayKeyGeneration callGeneration(JsonObject request) throws Exception {
+                String action = request.get("action").getAsString();
+                if (action.equals("core-validation-info")) {
+                    JsonObject b = new JsonObject(); b.addProperty("schema", 1); b.addProperty("purpose", "yofc-kura-core-credential-validation-v1");
+                    b.addProperty("activeKeySha256", OLD); b.add("ringSha256", com.google.gson.JsonNull.INSTANCE); b.addProperty("cohortSha256", COHORT);
+                    JsonObject v = new JsonObject(); v.addProperty("schema", 1); v.addProperty("state", "CORE_CREDENTIALS_READY");
+                    v.add("binding", b); v.addProperty("bindingSha256", GatewayKeyGenerationProtocol.sha(b));
+                    return GatewayKeyGenerationProtocol.project(request, bytes(v));
+                }
+                boolean mutation=action.equals("generation-prepare") || action.equals("generation-backup-verify");
+                if(mutation){if(beforeIntake)throw new IOException("interrupted before native intake");phase(request,"INTAKE");}
+                var result = root.call(request);if(mutation)phase(request,"TERMINAL");
+                if (action.equals("generation-prepare") && losePrepare) {
+                    if (erasePrepare) { root.records.remove(result.operationId); } throw new IOException("synthetic response loss");
+                }
+                return result;
+            }
+            @Override protected synchronized GatewayKeyHandoff call(JsonObject request) throws Exception {
+                GatewayKeyHandoffProtocol.validate(request);
+                String identity=request.get("handoffId").getAsString();
+                if (!handoffs.containsKey(identity) && !request.get("action").getAsString().equals("generation-handoff-create")) {
+                    JsonObject v=new JsonObject();v.addProperty("schema",1);v.addProperty("handoffId",request.get("handoffId").getAsString());
+                    v.addProperty("state","NOT_RECORDED");v.addProperty("scope","ORIGINAL_AUTHORIZATION_ONLY");return GatewayKeyHandoffProtocol.project(request,bytes(v));
+                }
+                if (request.get("action").getAsString().equals("generation-handoff-create")) {
+                    if(beforeIntake)throw new IOException("interrupted before native authority intake");phase(request,"INTAKE");
+                    issued++; handoff = request.deepCopy();handoffs.put(identity,handoff);phase(request,"TERMINAL");
+                }
+                JsonObject value=GatewayKeyHandoffProtocolTest.grant(handoffs.get(identity),!"generation-handoff-read".equals(request.get("action").getAsString()));
+                String disposition=dispositions.get(identity);
+                if(disposition!=null){value.addProperty("state",disposition.equals("expired")?"GRANT_RECORDED":disposition);value.addProperty("mutationWindowOpen",false);}
+                return GatewayKeyHandoffProtocol.project(request,GatewayKeyHandoffProtocolTest.bytes(value));
+            }
+        };
+
         final String session = UUID.randomUUID().toString();
         final Path directory;
         final GatewayKeyGenerationJournalTest.Root root = new GatewayKeyGenerationJournalTest.Root();
@@ -37,19 +89,9 @@ public final class GenerationUiFixtureServer {
         @Override public void checkXSRFToken(GwtXSRFToken token) throws GwtKuraException {
             if (token == null || !session.equals(token.getToken())) { throw new GwtKuraException(GwtKuraErrorCode.ILLEGAL_ACCESS); }
         }
-        @Override protected Path dataDirectory() { return directory; }
-        @Override protected <T> T withSenderNamespace(Path directory, JsonObject request, Callable<T> action) throws Exception {
-            return GatewayKeySenderNamespaceTest.rooted(directory,request,action);
-        }
         @Override protected void requireAdmin() { }
         @Override protected boolean isSecureChannel() { return true; }
         @Override protected String operator() { return USER; }
-        @Override protected GatewayKeyGenerationJournal generationJournal(Path directory) { return new GatewayKeyGenerationJournal(directory.resolve("gateway-key-generations")); }
-        @Override protected GatewayKeyHandoffJournal journal(Path directory) { return new GatewayKeyHandoffJournal(directory.resolve("gateway-key-handoffs")); }
-        @Override protected GatewayKeyWorkflowAdmission admission(Path directory) {
-            return new GatewayKeyWorkflowAdmission(directory,id->id.equals(blockingId) && !blocked?GatewayKeyJournalTest.success(id):GatewayKeyJournalTest.absent(id),this::callGeneration,this::call,
-                new GatewayKeySenderAdmission(directory,admissions,new GatewayKeySenderNamespace(directory,namespace)));
-        }
         void phase(JsonObject request,String state)throws IOException{
             String key=request.has("handoffId")?"handoffId":"operationId",id=request.get(key).getAsString();
             for(JsonObject record:admissions.records.values())if(id.equals(record.get("nativeOperationId").getAsString())){record.addProperty("state",state);return;}
@@ -62,39 +104,6 @@ public final class GenerationUiFixtureServer {
             }
             // Test-only Root original becomes available; no production writer is invoked.
             blocked=value;
-        }
-        @Override protected synchronized GwtGatewayKeyGeneration callGeneration(JsonObject request) throws Exception {
-            String action = request.get("action").getAsString();
-            if (action.equals("core-validation-info")) {
-                JsonObject b = new JsonObject(); b.addProperty("schema", 1); b.addProperty("purpose", "yofc-kura-core-credential-validation-v1");
-                b.addProperty("activeKeySha256", OLD); b.add("ringSha256", com.google.gson.JsonNull.INSTANCE); b.addProperty("cohortSha256", COHORT);
-                JsonObject v = new JsonObject(); v.addProperty("schema", 1); v.addProperty("state", "CORE_CREDENTIALS_READY");
-                v.add("binding", b); v.addProperty("bindingSha256", GatewayKeyGenerationProtocol.sha(b));
-                return GatewayKeyGenerationProtocol.project(request, bytes(v));
-            }
-            boolean mutation=action.equals("generation-prepare") || action.equals("generation-backup-verify");
-            if(mutation){if(beforeIntake)throw new IOException("interrupted before native intake");phase(request,"INTAKE");}
-            var result = root.call(request);if(mutation)phase(request,"TERMINAL");
-            if (action.equals("generation-prepare") && losePrepare) {
-                if (erasePrepare) { root.records.remove(result.operationId); } throw new IOException("synthetic response loss");
-            }
-            return result;
-        }
-        @Override protected synchronized GwtGatewayKeyHandoff call(JsonObject request) throws Exception {
-            GatewayKeyHandoffProtocol.validate(request);
-            String identity=request.get("handoffId").getAsString();
-            if (!handoffs.containsKey(identity) && !request.get("action").getAsString().equals("generation-handoff-create")) {
-                JsonObject v=new JsonObject();v.addProperty("schema",1);v.addProperty("handoffId",request.get("handoffId").getAsString());
-                v.addProperty("state","NOT_RECORDED");v.addProperty("scope","ORIGINAL_AUTHORIZATION_ONLY");return GatewayKeyHandoffProtocol.project(request,bytes(v));
-            }
-            if (request.get("action").getAsString().equals("generation-handoff-create")) {
-                if(beforeIntake)throw new IOException("interrupted before native authority intake");phase(request,"INTAKE");
-                issued++; handoff = request.deepCopy();handoffs.put(identity,handoff);phase(request,"TERMINAL");
-            }
-            JsonObject value=GatewayKeyHandoffProtocolTest.grant(handoffs.get(identity),!"generation-handoff-read".equals(request.get("action").getAsString()));
-            String disposition=dispositions.get(identity);
-            if(disposition!=null){value.addProperty("state",disposition.equals("expired")?"GRANT_RECORDED":disposition);value.addProperty("mutationWindowOpen",false);}
-            return GatewayKeyHandoffProtocol.project(request,GatewayKeyHandoffProtocolTest.bytes(value));
         }
     }
     public static void main(String[] args) throws Exception {
@@ -130,7 +139,7 @@ public final class GenerationUiFixtureServer {
                 if(mode.equals("close-unconsumed")){
                     JsonObject original=fixture.admissions.records.values().stream().filter(v->"RESERVED".equals(v.get("state").getAsString())).findFirst().orElseThrow();
                     String id=original.get("nativeOperationId").getAsString(),action=original.get("nativeAction").getAsString();
-                    fixture.admission(fixture.directory).closeSenderAdmission(action.equals("generation-handoff-create")?GatewayKeyWorkflowAdmission.Kind.HANDOFF:GatewayKeyWorkflowAdmission.Kind.GENERATION,id,USER);
+                    fixture.local.admission(fixture.directory).closeSenderAdmission(action.equals("generation-handoff-create")?GatewayKeyWorkflowAdmission.Kind.HANDOFF:GatewayKeyWorkflowAdmission.Kind.GENERATION,id,USER);
                 }
                 if(fixture.handoff!=null){
                     String id=fixture.handoff.get("handoffId").getAsString();
