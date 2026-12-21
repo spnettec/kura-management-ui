@@ -1,0 +1,14 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ServicesUi test</title>
+<script>
+  const meta = document.createElement('meta');
+  meta.name = 'gwt:property';
+  meta.content = 'locale=' + (new URLSearchParams(location.search).get('locale') === 'zh' ? 'zh_CN' : 'en');
+  document.head.appendChild(meta);
+</script>
+</head>
+<body><script src="configfixture/configfixture.nocache.js"></script></body>
+</html>

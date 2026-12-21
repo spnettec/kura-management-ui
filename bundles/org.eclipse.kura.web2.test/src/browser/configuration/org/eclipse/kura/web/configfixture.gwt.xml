@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<module rename-to="configfixture">
+  <inherits name="com.google.gwt.user.User"/>
+  <inherits name="com.google.gwt.logging.Logging"/>
+  <inherits name="org.gwtbootstrap3.GwtBootstrap3"/>
+  <inherits name="com.google.gwt.i18n.I18N"/>
+  <inherits name="com.google.gwt.http.HTTP"/>
+  <source path="client"/>
+  <source path="shared"/>
+  <extend-property name="locale" values="en,zh_CN"/>
+  <set-property name="locale" value="en,zh_CN"/>
+  <set-configuration-property name="locale.searchorder" value="meta"/>
+  <set-property name="user.agent" value="safari"/>
+  <replace-with class="org.eclipse.kura.web.client.FixtureToken">
+    <when-type-is class="org.eclipse.kura.web.shared.service.GwtSecurityTokenService"/>
+  </replace-with>
+  <entry-point class="org.eclipse.kura.web.client.ServicesBrowser"/>
+</module>
