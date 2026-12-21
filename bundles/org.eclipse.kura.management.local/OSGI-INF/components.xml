@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0" name="org.eclipse.kura.management.local.internal.configuration.ComponentLifecycle" activate="activate">
+    <implementation class="org.eclipse.kura.management.local.internal.configuration.ComponentLifecycle"/>
+    <service><provide interface="org.eclipse.kura.management.local.internal.configuration.ComponentLifecycle"/></service>
+    <reference name="Configuration" interface="org.eclipse.kura.configuration.ConfigurationService" field="configuration"/>
+    <reference name="Identity" interface="org.eclipse.kura.identity.IdentityService" field="identities"/>
+    <reference name="Revisions" interface="org.eclipse.kura.configuration.ConfigurationRevisionService" field="revisions"/>
+    <reference name="Receipts" interface="org.eclipse.kura.configuration.ConfigurationOperationReceiptService" field="receipts"/>
+    <reference name="Runtime" interface="org.osgi.service.component.runtime.ServiceComponentRuntime" field="runtime"/>
+    <reference name="WireTypes" interface="org.eclipse.kura.wire.graph.WireComponentDefinitionService"
+        cardinality="0..1" policy="dynamic" field="wireTypes"/>
+    <reference name="DriverTypes" interface="org.eclipse.kura.driver.descriptor.DriverDescriptorService"
+        cardinality="0..1" policy="dynamic" field="driverTypes"/>
+    <property name="osgi.jakartars.resource" type="Boolean" value="true"/>
+</scr:component>
