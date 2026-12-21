@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.3.0" name="org.eclipse.kura.web.react.Assets">
+    <implementation class="org.eclipse.kura.web.react.Assets"/>
+    <service><provide interface="jakarta.servlet.Servlet"/></service>
+    <property name="osgi.http.whiteboard.servlet.pattern" value="/*"/>
+    <property name="osgi.http.whiteboard.context.select" value="(osgi.http.whiteboard.context.name=yofc.console)"/>
+    <property name="osgi.http.whiteboard.servlet.name" value="yofcEmbeddedConsole"/>
+</scr:component>

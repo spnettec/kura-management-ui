@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: EPL-2.0 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.eclipse.kura</groupId>
+        <artifactId>kura-management-ui.parent</artifactId>
+        <version>3.0.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <artifactId>org.eclipse.kura.web.react</artifactId>
+    <packaging>bundle</packaging>
+    <dependencies>
+        <dependency>
+            <groupId>org.apache.felix</groupId>
+            <artifactId>org.apache.felix.http.servlet-api</artifactId>
+            <version>3.0.0</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency>
+            <groupId>org.eclipse.platform</groupId><artifactId>org.eclipse.osgi</artifactId>
+            <version>3.24.100</version><scope>provided</scope>
+            <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.osgi</groupId><artifactId>org.osgi.service.servlet</artifactId>
+            <version>2.0.0</version><scope>provided</scope>
+            <exclusions><exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion></exclusions>
+        </dependency>
+    </dependencies>
+    <build>
+        <resources>
+            <resource><directory>OSGI-INF</directory><targetPath>OSGI-INF</targetPath></resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution><id>prepare-handwritten-manifest</id><phase>generate-resources</phase></execution>
+                    <execution>
+                        <id>stage-react-build</id><phase>prepare-package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration><target>
+                            <!-- Incremental builds must not retain a previous Vite chunk. -->
+                            <delete dir="${project.build.outputDirectory}/www"/>
+                            <delete dir="${project.build.directory}/archive"/>
+                            <exec executable="sh" dir="${project.basedir}" failonerror="true">
+                                <arg value="frontend.sh"/>
+                                <arg value="${project.build.outputDirectory}/www"/>
+                            </exec>
+                            <available file="${project.build.outputDirectory}/www/index.html" property="react.present"/>
+                            <fail unless="react.present" message="Missing embedded React console."/>
+                        </target></configuration>
+                    </execution>
+                    <execution>
+                        <id>digest-react-bundle</id><phase>package</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration><target>
+                            <checksum file="${project.build.directory}/${project.build.finalName}.jar"
+                                      algorithm="SHA-256" fileext=".sha256" forceOverwrite="true"/>
+                        </target></configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.felix</groupId><artifactId>maven-bundle-plugin</artifactId><extensions>true</extensions>
+                <configuration><instructions>
+                    <_include>${project.build.directory}/osgi/MANIFEST.MF</_include>
+                    <_nodefaultversion>true</_nodefaultversion>
+                    <_removeheaders>Include-Resource,Private-Package</_removeheaders>
+                    <Private-Package>!*</Private-Package>
+                    <Export-Package>!*</Export-Package>
+                    <Include-Resource>${project.build.outputDirectory}</Include-Resource>
+                </instructions></configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

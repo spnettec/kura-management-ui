@@ -1,0 +1,11 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: YOFC Embedded Console
+Bundle-SymbolicName: org.eclipse.kura.web.react;singleton:=true
+Bundle-Version: 3.0.0.qualifier
+Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
+Service-Component: OSGI-INF/*.xml
+Import-Package: jakarta.servlet;version="5.0.0",
+ jakarta.servlet.http;version="5.0.0",
+ org.osgi.framework;version="1.10.0",
+ org.osgi.service.servlet.context;version="2.0.0"
