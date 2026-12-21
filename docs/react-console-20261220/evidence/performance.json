@@ -1,0 +1,1759 @@
+{
+  "browser": {
+    "before": [
+      {
+        "step": "wires-0",
+        "ms": [
+          81,
+          82,
+          68,
+          86,
+          70
+        ],
+        "medianMs": 81,
+        "medianEncodedBytes": 11439,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-0",
+        "ms": [
+          33,
+          34,
+          36,
+          35,
+          33
+        ],
+        "medianMs": 34,
+        "medianEncodedBytes": 305,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-0",
+        "ms": [
+          36,
+          33,
+          34,
+          34,
+          35
+        ],
+        "medianMs": 34,
+        "medianEncodedBytes": 476,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-0",
+        "ms": [
+          51,
+          35,
+          34,
+          50,
+          34
+        ],
+        "medianMs": 35,
+        "medianEncodedBytes": 4583,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "wires-1",
+        "ms": [
+          69,
+          65,
+          68,
+          66,
+          67
+        ],
+        "medianMs": 67,
+        "medianEncodedBytes": 11439,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-1",
+        "ms": [
+          36,
+          36,
+          34,
+          35,
+          36
+        ],
+        "medianMs": 36,
+        "medianEncodedBytes": 305,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-1",
+        "ms": [
+          34,
+          34,
+          34,
+          33,
+          33
+        ],
+        "medianMs": 34,
+        "medianEncodedBytes": 205,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-1",
+        "ms": [
+          18,
+          17,
+          17,
+          18,
+          16
+        ],
+        "medianMs": 17,
+        "medianEncodedBytes": 0,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      }
+    ],
+    "after": [
+      {
+        "step": "wires-0",
+        "ms": [
+          409,
+          392,
+          399,
+          398,
+          393
+        ],
+        "medianMs": 398,
+        "medianEncodedBytes": 27297,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-0",
+        "ms": [
+          351,
+          352,
+          351,
+          348,
+          350
+        ],
+        "medianMs": 351,
+        "medianEncodedBytes": 302,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-0",
+        "ms": [
+          51,
+          51,
+          51,
+          37,
+          34
+        ],
+        "medianMs": 51,
+        "medianEncodedBytes": 472,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-0",
+        "ms": [
+          35,
+          70,
+          70,
+          69,
+          70
+        ],
+        "medianMs": 70,
+        "medianEncodedBytes": 4582,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "wires-1",
+        "ms": [
+          85,
+          85,
+          83,
+          67,
+          84
+        ],
+        "medianMs": 84,
+        "medianEncodedBytes": 11430,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-1",
+        "ms": [
+          51,
+          52,
+          53,
+          36,
+          51
+        ],
+        "medianMs": 51,
+        "medianEncodedBytes": 302,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-1",
+        "ms": [
+          50,
+          33,
+          35,
+          34,
+          35
+        ],
+        "medianMs": 35,
+        "medianEncodedBytes": 201,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-1",
+        "ms": [
+          18,
+          17,
+          17,
+          18,
+          35
+        ],
+        "medianMs": 18,
+        "medianEncodedBytes": 0,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      }
+    ],
+    "published": [
+      {
+        "step": "wires-0",
+        "ms": [
+          90,
+          98,
+          83,
+          68,
+          96
+        ],
+        "medianMs": 90,
+        "medianEncodedBytes": 27301,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-0",
+        "ms": [
+          47,
+          50,
+          53,
+          35,
+          50
+        ],
+        "medianMs": 50,
+        "medianEncodedBytes": 311,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-0",
+        "ms": [
+          34,
+          33,
+          34,
+          35,
+          39
+        ],
+        "medianMs": 34,
+        "medianEncodedBytes": 479,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-0",
+        "ms": [
+          54,
+          69,
+          34,
+          50,
+          64
+        ],
+        "medianMs": 54,
+        "medianEncodedBytes": 4584,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "wires-1",
+        "ms": [
+          66,
+          84,
+          84,
+          83,
+          84
+        ],
+        "medianMs": 84,
+        "medianEncodedBytes": 11436,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-1",
+        "ms": [
+          51,
+          53,
+          34,
+          53,
+          35
+        ],
+        "medianMs": 51,
+        "medianEncodedBytes": 311,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-1",
+        "ms": [
+          37,
+          36,
+          33,
+          33,
+          35
+        ],
+        "medianMs": 35,
+        "medianEncodedBytes": 206,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-1",
+        "ms": [
+          34,
+          18,
+          20,
+          19,
+          17
+        ],
+        "medianMs": 19,
+        "medianEncodedBytes": 0,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      }
+    ],
+    "retained": [
+      {
+        "step": "wires-0",
+        "ms": [
+          87,
+          72,
+          93,
+          95,
+          94
+        ],
+        "medianMs": 93,
+        "medianEncodedBytes": 27301,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-0",
+        "ms": [
+          51,
+          50,
+          50,
+          35,
+          50
+        ],
+        "medianMs": 50,
+        "medianEncodedBytes": 311,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-0",
+        "ms": [
+          35,
+          48,
+          51,
+          51,
+          50
+        ],
+        "medianMs": 50,
+        "medianEncodedBytes": 479,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-0",
+        "ms": [
+          50,
+          53,
+          35,
+          49,
+          51
+        ],
+        "medianMs": 50,
+        "medianEncodedBytes": 4584,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "wires-1",
+        "ms": [
+          84,
+          83,
+          84,
+          84,
+          86
+        ],
+        "medianMs": 84,
+        "medianEncodedBytes": 11436,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "drivers-1",
+        "ms": [
+          48,
+          32,
+          35,
+          36,
+          34
+        ],
+        "medianMs": 35,
+        "medianEncodedBytes": 311,
+        "sampledPeakHeapMiB": 5,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "select-driver-1",
+        "ms": [
+          37,
+          37,
+          34,
+          34,
+          34
+        ],
+        "medianMs": 34,
+        "medianEncodedBytes": 206,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      },
+      {
+        "step": "asset-1",
+        "ms": [
+          16,
+          17,
+          19,
+          17,
+          19
+        ],
+        "medianMs": 17,
+        "medianEncodedBytes": 0,
+        "sampledPeakHeapMiB": 6,
+        "maxLongTaskMs": 0
+      }
+    ]
+  },
+  "componentQueries": {
+    "order": "A0 B0 B1 A1 A2 B2 B3 A3 A4 B4",
+    "settings": "ARM64, 2 vCPU, 3 GiB VM, Java 21 Serial GC, -Xms256m -Xmx656m, new JVM + new private Equinox configuration per run, no shared cache. The active gateway was kept running.",
+    "A": {
+      "bundleSha256": "f60aeed05e3a5919814754e1343e0e0286475b913eab56e8d7c0e5d2795993bb",
+      "authenticationMs": [
+        5986.3,
+        5997.7,
+        6068.6,
+        6246.2,
+        6410.4
+      ],
+      "sessionMs": [
+        6078.3,
+        6091.2,
+        6156.0,
+        6338.3,
+        6513.6
+      ],
+      "inventoryMs": [
+        6202.9,
+        6215.1,
+        6279.5,
+        6469.9,
+        6638.0
+      ],
+      "topologyMs": [
+        6315.6,
+        6432.9,
+        6404.5,
+        6589.7,
+        6762.2
+      ],
+      "heapHighMiB": [
+        525.1,
+        504.7,
+        519.8,
+        510.5,
+        517.4
+      ],
+      "rssHighMiB": [
+        780.9,
+        771.3,
+        773.6,
+        764.1,
+        760.7
+      ],
+      "maxThreads": [
+        103,
+        102,
+        103,
+        102,
+        101
+      ],
+      "heapSamples": [
+        1339,
+        1303,
+        1289,
+        1302,
+        1356
+      ],
+      "fullGC": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "api": {
+        "directory": {
+          "pids": 1267,
+          "ms": [
+            45.5,
+            47.1,
+            46.8,
+            47.0,
+            46.0
+          ],
+          "responseBytes": [
+            18234,
+            18234,
+            18234,
+            18234,
+            18234
+          ],
+          "windowPeakUsedMiB": [
+            419.1,
+            420.9,
+            405.1,
+            446.5,
+            435.2
+          ]
+        },
+        "driver": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            3.7,
+            3.4,
+            4.9,
+            5.6,
+            3.8
+          ],
+          "responseBytes": [
+            1350,
+            1350,
+            1350,
+            1350,
+            1350
+          ],
+          "windowPeakUsedMiB": [
+            419.3,
+            420.9,
+            405.8,
+            446.5,
+            435.2
+          ]
+        },
+        "large": {
+          "total": 4413,
+          "returned": 128,
+          "ms": [
+            70.4,
+            72.9,
+            74.3,
+            76.0,
+            67.7
+          ],
+          "responseBytes": [
+            40812,
+            40812,
+            40812,
+            40812,
+            40812
+          ],
+          "windowPeakUsedMiB": [
+            421.5,
+            427.7,
+            412.5,
+            453.8,
+            441.6
+          ]
+        },
+        "historyDirectory": {
+          "pids": 1267,
+          "ms": [
+            194.4,
+            190.3,
+            177.5,
+            208.5,
+            192.0
+          ],
+          "responseBytes": [
+            18229,
+            18229,
+            18229,
+            18229,
+            18229
+          ],
+          "windowPeakUsedMiB": [
+            525.1,
+            484.4,
+            514.5,
+            496.7,
+            499.8
+          ]
+        },
+        "historyDriver": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            118.2,
+            120.3,
+            128.7,
+            125.5,
+            118.4
+          ],
+          "responseBytes": [
+            1226,
+            1226,
+            1226,
+            1226,
+            1226
+          ],
+          "windowPeakUsedMiB": [
+            441.4,
+            446.5,
+            519.8,
+            504.1,
+            469.0
+          ]
+        },
+        "historyLarge": {
+          "total": 4413,
+          "returned": 128,
+          "ms": [
+            188.7,
+            191.3,
+            197.5,
+            185.6,
+            185.9
+          ],
+          "responseBytes": [
+            40811,
+            40811,
+            40811,
+            40811,
+            40811
+          ],
+          "windowPeakUsedMiB": [
+            493.8,
+            493.9,
+            510.2,
+            510.5,
+            517.4
+          ]
+        },
+        "save": {
+          "ms": [
+            205.1,
+            205.3,
+            207.5,
+            238.2,
+            203.8
+          ],
+          "responseBytes": [
+            120,
+            120,
+            120,
+            120,
+            120
+          ],
+          "windowPeakUsedMiB": [
+            506.7,
+            497.2,
+            477.1,
+            503.2,
+            508.2
+          ]
+        },
+        "verify-2": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            3.4,
+            5.2,
+            3.3,
+            3.5,
+            3.8
+          ],
+          "responseBytes": [
+            1350,
+            1350,
+            1350,
+            1350,
+            1350
+          ],
+          "windowPeakUsedMiB": [
+            514.1,
+            502.0,
+            479.7,
+            369.8,
+            515.2
+          ]
+        },
+        "restore": {
+          "ms": [
+            105.5,
+            121.1,
+            107.5,
+            134.4,
+            108.4
+          ],
+          "responseBytes": [
+            120,
+            120,
+            120,
+            120,
+            120
+          ],
+          "windowPeakUsedMiB": [
+            514.6,
+            504.7,
+            498.1,
+            439.2,
+            515.7
+          ]
+        },
+        "verify-1": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            2.8,
+            3.0,
+            4.2,
+            3.3,
+            2.9
+          ],
+          "responseBytes": [
+            1350,
+            1350,
+            1350,
+            1350,
+            1350
+          ],
+          "windowPeakUsedMiB": [
+            404.3,
+            394.4,
+            379.2,
+            445.5,
+            412.8
+          ]
+        }
+      },
+      "browser": {
+        "directory": {
+          "ms": [
+            172,
+            142,
+            182,
+            163,
+            223
+          ],
+          "encodedBytesWithCode": [
+            255346,
+            255335,
+            255369,
+            255350,
+            255347
+          ],
+          "serviceEndpoint": "/services/configuration/v2/configurableComponents",
+          "target": null
+        },
+        "driver": {
+          "ms": [
+            187,
+            63,
+            60,
+            56,
+            60
+          ],
+          "encodedBytesWithCode": [
+            512,
+            510,
+            513,
+            513,
+            510
+          ],
+          "serviceEndpoint": "/services/local/v1/configuration",
+          "target": "PLC-001"
+        },
+        "large": {
+          "ms": [
+            84,
+            86,
+            113,
+            115,
+            122
+          ],
+          "encodedBytesWithCode": [
+            1946,
+            1947,
+            1948,
+            1945,
+            1948
+          ],
+          "serviceEndpoint": "/services/local/v1/configuration",
+          "target": "Asset-001-01"
+        },
+        "historyDirectory": {
+          "ms": [
+            215,
+            192,
+            203,
+            189,
+            189
+          ],
+          "encodedBytesWithCode": [
+            3191,
+            3189,
+            3191,
+            3189,
+            3191
+          ],
+          "serviceEndpoint": "/services/local/v1/snapshot",
+          "target": null
+        },
+        "historyDriver": {
+          "ms": [
+            203,
+            220,
+            234,
+            218,
+            198
+          ],
+          "encodedBytesWithCode": [
+            416,
+            416,
+            416,
+            416,
+            416
+          ],
+          "serviceEndpoint": "/services/local/v1/snapshot",
+          "target": "PLC-001"
+        }
+      }
+    },
+    "B": {
+      "bundleSha256": "1c77d99b3705073529f4355fccf80feaccee89e57d4966a71bdfca76ffc4a251",
+      "authenticationMs": [
+        6090.7,
+        6379.7,
+        6168.7,
+        6107.2,
+        6481.0
+      ],
+      "sessionMs": [
+        6175.4,
+        6471.0,
+        6265.5,
+        6218.2,
+        6578.4
+      ],
+      "inventoryMs": [
+        6301.0,
+        6590.8,
+        6388.6,
+        6346.3,
+        6700.0
+      ],
+      "topologyMs": [
+        6416.5,
+        6814.2,
+        6514.0,
+        6471.4,
+        6825.0
+      ],
+      "heapHighMiB": [
+        508.9,
+        495.3,
+        486.5,
+        487.2,
+        506.9
+      ],
+      "rssHighMiB": [
+        753.7,
+        754.9,
+        753.8,
+        743.6,
+        742.5
+      ],
+      "maxThreads": [
+        101,
+        104,
+        104,
+        103,
+        102
+      ],
+      "heapSamples": [
+        1270,
+        1303,
+        1264,
+        1213,
+        1303
+      ],
+      "fullGC": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "api": {
+        "directory": {
+          "pids": 1267,
+          "ms": [
+            47.6,
+            51.5,
+            46.3,
+            46.7,
+            51.9
+          ],
+          "responseBytes": [
+            18234,
+            18234,
+            18234,
+            18234,
+            18234
+          ],
+          "windowPeakUsedMiB": [
+            360.1,
+            382.3,
+            371.6,
+            359.8,
+            402.5
+          ]
+        },
+        "driver": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            6.5,
+            8.7,
+            4.8,
+            7.1,
+            5.9
+          ],
+          "responseBytes": [
+            1350,
+            1350,
+            1350,
+            1350,
+            1350
+          ],
+          "windowPeakUsedMiB": [
+            360.3,
+            382.5,
+            372.1,
+            360.1,
+            402.7
+          ]
+        },
+        "large": {
+          "total": 4413,
+          "returned": 128,
+          "ms": [
+            73.4,
+            81.8,
+            73.0,
+            74.0,
+            78.9
+          ],
+          "responseBytes": [
+            40812,
+            40812,
+            40812,
+            40812,
+            40812
+          ],
+          "windowPeakUsedMiB": [
+            366.9,
+            388.0,
+            379.1,
+            367.0,
+            409.1
+          ]
+        },
+        "historyDirectory": {
+          "pids": 1267,
+          "ms": [
+            61.4,
+            58.5,
+            63.3,
+            63.1,
+            57.1
+          ],
+          "responseBytes": [
+            18229,
+            18229,
+            18229,
+            18229,
+            18229
+          ],
+          "windowPeakUsedMiB": [
+            367.9,
+            390.1,
+            380.0,
+            367.8,
+            410.4
+          ]
+        },
+        "historyDriver": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            19.2,
+            19.8,
+            20.0,
+            20.7,
+            13.0
+          ],
+          "responseBytes": [
+            1226,
+            1226,
+            1226,
+            1226,
+            1226
+          ],
+          "windowPeakUsedMiB": [
+            368.3,
+            390.3,
+            380.2,
+            368.2,
+            410.6
+          ]
+        },
+        "historyLarge": {
+          "total": 4413,
+          "returned": 128,
+          "ms": [
+            82.0,
+            77.1,
+            82.6,
+            87.7,
+            67.4
+          ],
+          "responseBytes": [
+            40811,
+            40811,
+            40811,
+            40811,
+            40811
+          ],
+          "windowPeakUsedMiB": [
+            373.5,
+            395.9,
+            385.7,
+            369.8,
+            411.4
+          ]
+        },
+        "save": {
+          "ms": [
+            218.6,
+            220.4,
+            223.2,
+            213.6,
+            210.6
+          ],
+          "responseBytes": [
+            120,
+            120,
+            120,
+            120,
+            120
+          ],
+          "windowPeakUsedMiB": [
+            464.6,
+            487.4,
+            477.6,
+            467.1,
+            506.9
+          ]
+        },
+        "verify-2": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            3.8,
+            3.3,
+            3.4,
+            3.2,
+            3.4
+          ],
+          "responseBytes": [
+            1350,
+            1350,
+            1350,
+            1350,
+            1350
+          ],
+          "windowPeakUsedMiB": [
+            470.8,
+            493.4,
+            483.1,
+            471.4,
+            506.9
+          ]
+        },
+        "restore": {
+          "ms": [
+            136.8,
+            235.4,
+            120.7,
+            129.5,
+            94.3
+          ],
+          "responseBytes": [
+            120,
+            120,
+            120,
+            120,
+            120
+          ],
+          "windowPeakUsedMiB": [
+            508.9,
+            495.3,
+            484.3,
+            481.3,
+            408.0
+          ]
+        },
+        "verify-1": {
+          "total": 6,
+          "returned": 6,
+          "ms": [
+            3.1,
+            2.8,
+            3.1,
+            3.8,
+            2.8
+          ],
+          "responseBytes": [
+            1350,
+            1350,
+            1350,
+            1350,
+            1350
+          ],
+          "windowPeakUsedMiB": [
+            383.8,
+            404.1,
+            387.7,
+            382.4,
+            421.7
+          ]
+        }
+      },
+      "browser": {
+        "directory": {
+          "ms": [
+            250,
+            170,
+            210,
+            136,
+            188
+          ],
+          "encodedBytesWithCode": [
+            255378,
+            255355,
+            255368,
+            255353,
+            255356
+          ],
+          "serviceEndpoint": "/services/configuration/v2/configurableComponents",
+          "target": null
+        },
+        "driver": {
+          "ms": [
+            68,
+            43,
+            68,
+            57,
+            63
+          ],
+          "encodedBytesWithCode": [
+            512,
+            510,
+            512,
+            512,
+            514
+          ],
+          "serviceEndpoint": "/services/local/v1/configuration",
+          "target": "PLC-001"
+        },
+        "large": {
+          "ms": [
+            112,
+            104,
+            106,
+            114,
+            114
+          ],
+          "encodedBytesWithCode": [
+            1949,
+            1947,
+            1946,
+            1948,
+            1945
+          ],
+          "serviceEndpoint": "/services/local/v1/configuration",
+          "target": "Asset-001-01"
+        },
+        "historyDirectory": {
+          "ms": [
+            64,
+            77,
+            62,
+            82,
+            69
+          ],
+          "encodedBytesWithCode": [
+            3191,
+            3189,
+            3191,
+            3189,
+            3189
+          ],
+          "serviceEndpoint": "/services/local/v1/snapshot",
+          "target": null
+        },
+        "historyDriver": {
+          "ms": [
+            81,
+            82,
+            67,
+            47,
+            70
+          ],
+          "encodedBytesWithCode": [
+            416,
+            416,
+            416,
+            416,
+            416
+          ],
+          "serviceEndpoint": "/services/local/v1/snapshot",
+          "target": "PLC-001"
+        }
+      }
+    },
+    "callsFinal": {
+      "directory": [
+        "ConfigurationRestService.listConfigurableComponentsPids",
+        "ConfigurationServiceImpl.getConfigurableComponentPids"
+      ],
+      "driver": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "large": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "historyDirectory": [
+        "SnapshotResource.snapshot",
+        "ConfigurationServiceImpl.getSnapshotPids",
+        "ConfigurationServiceImpl.matchesCheckpoint"
+      ],
+      "historyDriver": [
+        "SnapshotResource.snapshot",
+        "ConfigurationServiceImpl.getSnapshotComponent",
+        "ConfigurationServiceImpl.matchesCheckpoint",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "historyLarge": [
+        "SnapshotResource.snapshot",
+        "ConfigurationServiceImpl.getSnapshotComponent",
+        "ConfigurationServiceImpl.matchesCheckpoint",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "save": [
+        "ComponentResource.apply",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationServiceImpl.updateRevision",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration"
+      ],
+      "verify-2": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "restore": [
+        "ComponentResource.apply",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationServiceImpl.updateRevision",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration"
+      ],
+      "verify-1": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ]
+    },
+    "callsBeforeOptimization": {
+      "directory": [
+        "ConfigurationRestService.listConfigurableComponentsPids",
+        "ConfigurationServiceImpl.getConfigurableComponentPids"
+      ],
+      "driver": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "large": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "historyDirectory": [
+        "SnapshotResource.snapshot",
+        "ConfigurationServiceImpl.getSnapshot"
+      ],
+      "historyDriver": [
+        "SnapshotResource.snapshot",
+        "ConfigurationServiceImpl.getSnapshot",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "historyLarge": [
+        "SnapshotResource.snapshot",
+        "ConfigurationServiceImpl.getSnapshot",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "save": [
+        "ComponentResource.apply",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationServiceImpl.updateRevision",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration"
+      ],
+      "verify-2": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ],
+      "restore": [
+        "ComponentResource.apply",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationServiceImpl.updateRevision",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration"
+      ],
+      "verify-1": [
+        "ComponentResource.component",
+        "ConfigurationServiceImpl.getConfigurableComponentPids",
+        "ConfigurationServiceImpl.readRevision",
+        "ConfigurationServiceImpl.getComponentConfiguration",
+        "ConfigurationView.read"
+      ]
+    }
+  },
+  "requests": {
+    "currentDirectory": {
+      "ms": [
+        8.6,
+        2.1,
+        2.9,
+        2.4,
+        2.2
+      ],
+      "bytes": [
+        18234,
+        18234,
+        18234,
+        18234,
+        18234
+      ],
+      "pidCount": 1267,
+      "median_ms": 2.4,
+      "median_bytes": 18234
+    },
+    "currentDriver": {
+      "ms": [
+        4.1,
+        2.3,
+        2.3,
+        1.9,
+        1.9
+      ],
+      "bytes": [
+        1351,
+        1351,
+        1351,
+        1351,
+        1351
+      ],
+      "median_ms": 2.3,
+      "median_bytes": 1351
+    },
+    "currentLargeAsset": {
+      "ms": [
+        27.4,
+        19.2,
+        25.1,
+        15.8,
+        12.7
+      ],
+      "bytes": [
+        40812,
+        40812,
+        40812,
+        40812,
+        40812
+      ],
+      "fieldCount": 4413,
+      "fieldsReturned": 128,
+      "median_ms": 19.2,
+      "median_bytes": 40812
+    },
+    "historicalDirectory": {
+      "ms": [
+        16.1,
+        14.3,
+        13.4,
+        11.8,
+        12.0
+      ],
+      "bytes": [
+        18229,
+        18229,
+        18229,
+        18229,
+        18229
+      ],
+      "pidCount": 1267,
+      "median_ms": 13.4,
+      "median_bytes": 18229
+    },
+    "historicalDriver": {
+      "ms": [
+        14.4,
+        12.5,
+        12.4,
+        11.3,
+        11.5
+      ],
+      "bytes": [
+        1226,
+        1226,
+        1226,
+        1226,
+        1226
+      ],
+      "median_ms": 12.4,
+      "median_bytes": 1226
+    },
+    "directory": {
+      "ms": [
+        1.9,
+        1.7,
+        1.8,
+        2.1,
+        1.7
+      ],
+      "bytes": [
+        2021,
+        2021,
+        2021,
+        2021,
+        2021
+      ],
+      "median_ms": 1.8,
+      "median_bytes": 2021
+    },
+    "detail": {
+      "ms": [
+        12.1,
+        2.4,
+        3.6,
+        2.2,
+        3.1
+      ],
+      "bytes": [
+        32897,
+        32897,
+        32897,
+        32897,
+        32897
+      ],
+      "median_ms": 3.1,
+      "median_bytes": 32897
+    },
+    "graph": {
+      "ms": [
+        7.4,
+        7.6,
+        7.5,
+        7.1,
+        7.4
+      ],
+      "bytes": [
+        169080,
+        169080,
+        169080,
+        169080,
+        169080
+      ],
+      "median_ms": 7.4,
+      "median_bytes": 169080
+    },
+    "inventory": {
+      "ms": [
+        3.3,
+        2.8,
+        3.1,
+        2.4,
+        2.3
+      ],
+      "bytes": [
+        24928,
+        24928,
+        24928,
+        24928,
+        24928
+      ],
+      "median_ms": 2.8,
+      "median_bytes": 24928
+    },
+    "activityAfterLogout": {
+      "dropped": 0,
+      "received": 2112,
+      "subscribers": 0,
+      "listening": false
+    }
+  },
+  "previousDirectRequests": {
+    "currentDirectory": {
+      "ms": [
+        4.6,
+        2.4,
+        2.3,
+        2.3,
+        2.3
+      ],
+      "bytes": [
+        18234,
+        18234,
+        18234,
+        18234,
+        18234
+      ],
+      "pidCount": 1267,
+      "median_ms": 2.3,
+      "median_bytes": 18234
+    },
+    "currentDriver": {
+      "ms": [
+        4.9,
+        2.1,
+        1.9,
+        2.2,
+        1.9
+      ],
+      "bytes": [
+        1351,
+        1351,
+        1351,
+        1351,
+        1351
+      ],
+      "median_ms": 2.1,
+      "median_bytes": 1351
+    },
+    "currentLargeAsset": {
+      "ms": [
+        31.1,
+        19.4,
+        18.5,
+        17.9,
+        16.5
+      ],
+      "bytes": [
+        40812,
+        40812,
+        40812,
+        40812,
+        40812
+      ],
+      "fieldCount": 4413,
+      "fieldsReturned": 128,
+      "median_ms": 18.5,
+      "median_bytes": 40812
+    },
+    "historicalDirectory": {
+      "ms": [
+        160.6,
+        129.9,
+        112.5,
+        144.0,
+        129.6
+      ],
+      "bytes": [
+        18229,
+        18229,
+        18229,
+        18229,
+        18229
+      ],
+      "pidCount": 1267,
+      "median_ms": 129.9,
+      "median_bytes": 18229
+    },
+    "historicalDriver": {
+      "ms": [
+        116.1,
+        110.2,
+        124.7,
+        110.3,
+        110.2
+      ],
+      "bytes": [
+        1226,
+        1226,
+        1226,
+        1226,
+        1226
+      ],
+      "median_ms": 110.3,
+      "median_bytes": 1226
+    },
+    "directory": {
+      "ms": [
+        2.1,
+        2.0,
+        2.0,
+        2.3,
+        1.8
+      ],
+      "bytes": [
+        2021,
+        2021,
+        2021,
+        2021,
+        2021
+      ],
+      "median_ms": 2.0,
+      "median_bytes": 2021
+    },
+    "detail": {
+      "ms": [
+        10.1,
+        2.5,
+        4.0,
+        2.6,
+        2.3
+      ],
+      "bytes": [
+        32897,
+        32897,
+        32897,
+        32897,
+        32897
+      ],
+      "median_ms": 2.6,
+      "median_bytes": 32897
+    },
+    "graph": {
+      "ms": [
+        6.8,
+        9.1,
+        7.8,
+        6.8,
+        6.9
+      ],
+      "bytes": [
+        169080,
+        169080,
+        169080,
+        169080,
+        169080
+      ],
+      "median_ms": 6.9,
+      "median_bytes": 169080
+    },
+    "inventory": {
+      "ms": [
+        3.2,
+        2.7,
+        2.8,
+        2.6,
+        2.5
+      ],
+      "bytes": [
+        24928,
+        24928,
+        24928,
+        24928,
+        24928
+      ],
+      "median_ms": 2.7,
+      "median_bytes": 24928
+    },
+    "activityAfterLogout": {
+      "received": 2094,
+      "dropped": 0,
+      "listening": false,
+      "subscribers": 0
+    }
+  }
+}
