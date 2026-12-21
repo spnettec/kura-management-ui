@@ -1,0 +1,650 @@
+{
+  "date": "2026-12-21 +08:00",
+  "workspace": "local development trees",
+  "revisions": {
+    "kura": "a533ae7d66ea841e8a043849884598a3550d5411",
+    "kura-management-ui": "1c07e13499d8e1916fc27c067e911eaaa9491f7c",
+    "kura-management-console": "727c21dc53c59f905cc99d88d6dd32c327b22f34"
+  },
+  "packages": {
+    "core/kura_6.0.0+api2~git20261220171154.a533ae7-1_arm64.deb": {
+      "sha256": "7ba0e1744898449cf774b84edd0915e06975757d4c22c12b5ea7f32c7c749d63",
+      "bytes": 205474868
+    },
+    "dual/kura-management-ui_3.0.0+api2~git20261220172432.1c07e13-1+react5_all.deb": {
+      "sha256": "587f87b88dfc86a585855e6dd6bef554d10c0ba3a1fc813edf2466b0e6bc7510",
+      "bytes": 34764352
+    },
+    "embedded/yofc-console-0.1.0-4bf30fa638380e8c.zip": {
+      "sha256": "4bf30fa638380e8cfd2e54bada6bef82b6d3d35ae80d1000cec53345b9a37e15",
+      "bytes": 401875
+    },
+    "react/kura-management-ui_3.0.0+api2~git20261220172427.1c07e13-1+react5.pure_all.deb": {
+      "sha256": "3bfa72dd09856f68928d21baaa610fc97a6825b47f83d9c249a80a0635aea203",
+      "bytes": 763864
+    },
+    "web2/kura-management-ui_3.0.0+api2~git20261220172529.1c07e13-1_all.deb": {
+      "sha256": "9954ded47276f554b476a1f34c57abd7357106e79b0f8710cef3220fa19d22ba",
+      "bytes": 34355166
+    }
+  },
+  "uiPayloads": {
+    "web2": {
+      "org.eclipse.kura.management.local": "16c05d9b7afdfeac3ee962350d5ffcfb892c6d51c75c56298b0a723fc23b7444",
+      "org.eclipse.kura.web2": "074d4303dd53f848e22c062c6cc6d1f53029edaa90885a276ac40baf65ceaa1c",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+    },
+    "dual": {
+      "org.eclipse.kura.management.local": "16c05d9b7afdfeac3ee962350d5ffcfb892c6d51c75c56298b0a723fc23b7444",
+      "org.eclipse.kura.web2": "074d4303dd53f848e22c062c6cc6d1f53029edaa90885a276ac40baf65ceaa1c",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+      "org.eclipse.kura.web.react": "9145d37f0c731f37299a5f30d85983c7c84b949a97a4739c3cf406b1ad6213ba"
+    },
+    "react": {
+      "org.eclipse.kura.management.local": "16c05d9b7afdfeac3ee962350d5ffcfb892c6d51c75c56298b0a723fc23b7444",
+      "org.eclipse.kura.web.react": "9145d37f0c731f37299a5f30d85983c7c84b949a97a4739c3cf406b1ad6213ba"
+    }
+  },
+  "coreConfiguration": {
+    "sha256": "c324948bc82d63daf1cfbf35aa83a95ff448fc2d261d764a340de1c4c4158f60",
+    "locations": [
+      "./opt/eclipse/kura_6.0.0-SNAPSHOT_linux/libexec/key-recovery/lib/org.eclipse.kura.core.configuration-3.0.0-SNAPSHOT.jar",
+      "./opt/eclipse/kura_6.0.0-SNAPSHOT_linux/plugins/4s/org.eclipse.kura.core.configuration-3.0.0-SNAPSHOT.jar"
+    ]
+  },
+  "testsPassed": {
+    "configuration": 344,
+    "offlineRecovery": 84,
+    "localManagement": 44,
+    "webReact": 2,
+    "embedded": 31,
+    "typecheck": "passed"
+  },
+  "retained": {
+    "vm": "yofc-health-parallels",
+    "arch": "arm64",
+    "os": "Ubuntu 26.04",
+    "vCPU": 2,
+    "memoryMiB": 3072,
+    "heapMaxMiB": 656,
+    "origin": "https://10.211.55.55/console/",
+    "mode": "dual",
+    "snapshotBeforeUpgrade": "e4ce918c-2dad-465f-9dab-5a460b1d7c4d",
+    "beforeEqualToColdWarmAndFinalRead": {
+      "pidCount": 1267,
+      "drivers": 250,
+      "assets": 1000,
+      "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+      "nodes": 1000,
+      "edges": 750,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+      "station": "1",
+      "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+      "latest": 1797674858237
+    },
+    "filesUnchanged": {
+      "snapshotAndDelta": 34,
+      "pair": 2,
+      "fixedSiteAndBinaries": 19
+    },
+    "active": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE",
+      "org.eclipse.kura.web2": "ACTIVE"
+    },
+    "smoke": {
+      "mode": "dual",
+      "loginPage": true,
+      "authenticated": true,
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "inventory",
+        "drivers",
+        "wires",
+        "users",
+        "certificates",
+        "keys",
+        "account"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1740,
+        "frames": 2709,
+        "batches": 149,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "readOnlyMigrationSmoke": {
+      "mode": "dual",
+      "loginPage": true,
+      "authenticated": true,
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "inventory",
+        "drivers",
+        "wires",
+        "users",
+        "certificates",
+        "keys",
+        "account"
+      ],
+      "migration": [
+        "catalog",
+        "receipts",
+        "snapshot-import",
+        "drivers",
+        "assets",
+        "nodes",
+        "wires-snapshot"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1740,
+        "frames": 2710,
+        "batches": 148,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "gwtLogin": true,
+    "cacheCascaded": true,
+    "autoRestarts": 0
+  },
+  "scope": {
+    "writes": "Disposable Kura copy on the same VM. RootDirectory, private network, isolated user and data. No writes to retained business configurations.",
+    "browser": "Chrome. Per import pair: HTTP status and Playwright responseStart in ms, single samples including upload. Service readiness is checked separately.",
+    "web2": "Original Web2 CSV download and GWT RPC channel checks on two-asset slice only due to GWT OOM. Snapshot collection used up to 1344 MiB heap. Full data set for React and reverse servlet checks.",
+    "web2CSVChannelCounts": [
+      400,
+      30
+    ],
+    "legacyUploadLimitMiB": 48,
+    "downloadLimitMiB": 24,
+    "csvLimitMiB": 4,
+    "olderCore": "Create and delete passed, exchange absent",
+    "withoutWires": "Configuration and instance catalog available"
+  },
+  "browserChecks": {
+    "final-browse": {
+      "views": 12,
+      "errors": 0,
+      "importStatusAndResponseStartMs": [
+        [
+          200,
+          64
+        ],
+        [
+          200,
+          2071
+        ],
+        [
+          200,
+          925
+        ],
+        [
+          200,
+          577
+        ]
+      ]
+    },
+    "final-life": {
+      "views": 9,
+      "errors": 0,
+      "commits": 11,
+      "receipt": true
+    },
+    "final-files": {
+      "views": 8,
+      "errors": 0,
+      "importStatusAndResponseStartMs": [
+        [
+          200,
+          41
+        ],
+        [
+          200,
+          38
+        ],
+        [
+          200,
+          175
+        ],
+        [
+          200,
+          18
+        ],
+        [
+          200,
+          159
+        ],
+        [
+          200,
+          1162
+        ],
+        [
+          200,
+          1479
+        ],
+        [
+          200,
+          3514
+        ],
+        [
+          200,
+          1877
+        ],
+        [
+          200,
+          10979
+        ]
+      ]
+    },
+    "final-channels": {
+      "views": 4,
+      "errors": 0,
+      "importStatusAndResponseStartMs": [
+        [
+          200,
+          55
+        ],
+        [
+          200,
+          52
+        ],
+        [
+          200,
+          404
+        ]
+      ]
+    },
+    "final-empty": {
+      "views": 8,
+      "errors": 0,
+      "importStatusAndResponseStartMs": [
+        [
+          422,
+          995
+        ],
+        [
+          200,
+          576
+        ],
+        [
+          200,
+          490
+        ],
+        [
+          200,
+          726
+        ],
+        [
+          200,
+          850
+        ],
+        [
+          200,
+          2135
+        ]
+      ]
+    },
+    "finaldual-life": {
+      "views": 9,
+      "errors": 0,
+      "commits": 11,
+      "receipt": true
+    },
+    "finaldual-browse": {
+      "views": 12,
+      "errors": 0,
+      "importStatusAndResponseStartMs": [
+        [
+          200,
+          64
+        ],
+        [
+          200,
+          1424
+        ],
+        [
+          200,
+          906
+        ],
+        [
+          200,
+          799
+        ]
+      ]
+    },
+    "retained-browse": {
+      "views": 12,
+      "errors": 0,
+      "importStatusAndResponseStartMs": [
+        [
+          200,
+          31
+        ],
+        [
+          200,
+          1124
+        ],
+        [
+          200,
+          843
+        ],
+        [
+          200,
+          430
+        ]
+      ]
+    }
+  },
+  "refusals": [
+    {
+      "case": "xsrf",
+      "status": 403,
+      "reason": "FORBIDDEN"
+    },
+    {
+      "case": "existing",
+      "status": 409,
+      "reason": "PID_EXISTS"
+    },
+    {
+      "case": "reserved",
+      "status": 422,
+      "reason": "INVALID_PID"
+    },
+    {
+      "case": "unsupported",
+      "status": 422,
+      "reason": "FACTORY_UNAVAILABLE"
+    },
+    {
+      "case": "dependent-driver",
+      "status": 409,
+      "reason": "IN_USE"
+    },
+    {
+      "case": "missing-driver",
+      "status": 422,
+      "reason": "MISSING_DRIVER"
+    },
+    {
+      "case": "still-placed",
+      "status": 409,
+      "reason": "DETACH_FIRST"
+    },
+    {
+      "case": "duplicate-placement",
+      "status": 422,
+      "reason": "ALREADY_PLACED"
+    },
+    {
+      "case": "graph-version",
+      "status": 409,
+      "reason": "CONFLICT"
+    },
+    {
+      "case": "invalid-ports",
+      "status": 422,
+      "reason": "INVALID_ARGUMENT"
+    },
+    {
+      "case": "empty-selection-export",
+      "status": 422,
+      "reason": "INVALID_SELECTION"
+    },
+    {
+      "case": "wrong-format",
+      "status": 422,
+      "reason": "INVALID_FILE"
+    },
+    {
+      "case": "malformed-xml",
+      "status": 422,
+      "reason": "INVALID_FILE"
+    },
+    {
+      "case": "dtd",
+      "status": 422,
+      "reason": "INVALID_FILE"
+    },
+    {
+      "case": "invalid-selection",
+      "status": 422,
+      "reason": "INVALID_SELECTION"
+    },
+    {
+      "case": "unconfirmed-id",
+      "status": 400,
+      "reason": "INVALID_ARGUMENT"
+    },
+    {
+      "case": "duplicate-property",
+      "status": 422,
+      "reason": "DUPLICATE_PROPERTY"
+    },
+    {
+      "case": "bad-csv",
+      "status": 422,
+      "reason": "CSV_COLUMNS"
+    },
+    {
+      "case": "oversized",
+      "status": 413
+    },
+    {
+      "case": "deleted-member",
+      "status": 422,
+      "reason": "INCOMPLETE_GRAPH"
+    },
+    {
+      "case": "changed-file",
+      "status": 409,
+      "reason": "CONFLICT"
+    },
+    {
+      "case": "changed-selection",
+      "status": 409,
+      "reason": "CONFLICT"
+    },
+    {
+      "case": "change-replace-to-merge",
+      "status": 409,
+      "reason": "CONFLICT"
+    },
+    {
+      "case": "changed-creation",
+      "status": 409,
+      "reason": "CONFLICT"
+    },
+    {
+      "case": "stale-snapshot",
+      "status": 409,
+      "reason": "CONFLICT"
+    },
+    {
+      "case": "stale-recreation",
+      "status": 409,
+      "reason": "CONFLICT"
+    }
+  ],
+  "emptyGraphRecovery": {
+    "newDrivers": 250,
+    "newAssets": 1000,
+    "graphUpdates": 1,
+    "firstDirectorySample": 679,
+    "afterServiceActivation": 1000,
+    "afterRestart": 1000
+  },
+  "bulkUpdate": {
+    "modified": 1000,
+    "afterRestart": 1000,
+    "restoreXMLUpdates": 1000,
+    "previewAfterRestoreUpdates": 0
+  },
+  "csvReplacement": {
+    "before": 400,
+    "added": 1,
+    "modified": 1,
+    "removed": 1,
+    "afterRestart": 400
+  },
+  "commonWiresData": {
+    "configs": 1251,
+    "channels": 30370,
+    "fields": 225842,
+    "nodes": 1000,
+    "edges": 750,
+    "method": "Map by PID, omit runtime service.pid, parse WireGraph JSON, sort keys recursively and compare full values. SHA-256 compact JSON, ASCII escapes.",
+    "digests": {
+      "final-empty-recheck": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "final-empty-restarted": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "final-modes": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "final-roundtrip": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "cold-check": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "retained-check": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7"
+    }
+  },
+  "fromWeb2": {
+    "legacy/Asset-001-01.csv": {
+      "sha256": "02ea97000e0a3e31997a43bc9a18f6026b50a03c516ef609700cb08025e84d50",
+      "bytes": 18778
+    },
+    "legacy/Asset-001-02.csv": {
+      "sha256": "8e50a6f9fc6adb8195ca7f34572b7e256c8840a790c042967affdd19981ff293",
+      "bytes": 1457
+    },
+    "legacy/device.json": {
+      "sha256": "c60ca63c33a9903fe6511640abb79efcd91c43d31c11ea0701f0f23ce193a775",
+      "bytes": 22327541
+    },
+    "legacy/device.xml": {
+      "sha256": "d999dacd7655e0694bb3eb462b4caa89941b557c9aaa5cde8557e1245059cd88",
+      "bytes": 39369432
+    },
+    "legacy/selected.json": {
+      "sha256": "1e86e505c3d342abd5c11359cb704e611d21228b34c760b298c905af772489c3",
+      "bytes": 272364
+    },
+    "legacy/selected.xml": {
+      "sha256": "e2d398e0600ba5e1a454ce4c0a81909c840bf858bc32a9d821789595d8a654dd",
+      "bytes": 483634
+    },
+    "legacy/wires.json": {
+      "sha256": "e0d8a0f9c66d40fe93999ba4cf087a589d3f131dce40e7abdacd1512e86e58f8",
+      "bytes": 22308882
+    },
+    "legacy/wires.xml": {
+      "sha256": "de514055cf91cb7a545131a8125b45e9d9a75e722fa1b26e709b47ed36e8416f",
+      "bytes": 39339682
+    }
+  },
+  "deviceImport": {
+    "source": 1268,
+    "unchanged": 1254,
+    "excluded": 14,
+    "protectedFields": 13
+  },
+  "fromReact": {
+    "react/Asset-001-01.csv": {
+      "sha256": "31b7ab96405cf422e7348a18931964d3d58f1496f210244eaa87e6ccaa88a81b",
+      "bytes": 18778
+    },
+    "react/Asset-001-02.csv": {
+      "sha256": "317f19fd45d4940ca3568585bcc320154d34514796d65d28aa0c401d4e30477f",
+      "bytes": 1457
+    },
+    "react/selected.json": {
+      "sha256": "6e0808460a672dab12979825505044f327603f16d1b346a0b6cb3694251c01fb",
+      "bytes": 151073
+    },
+    "react/selected.xml": {
+      "sha256": "40de07d864f24877b0434ddcd3d2a75ce00243a20371c279ca2a74559ead8adf",
+      "bytes": 272188
+    },
+    "react/device.json": {
+      "sha256": "ded950d15bbc6dd5f8896687c737c042d2b3cbba4c3c81f885bd08d957247adb",
+      "bytes": 12512013
+    },
+    "react/device.xml": {
+      "sha256": "3e3180b8210a73bece845b6fd7a339451ed47e9a45fd71b562bb33aaaa6003c3",
+      "bytes": 22288161
+    },
+    "react/portable.json": {
+      "sha256": "77107ca080950c404b2c58d0987afd3d2d8eeb9764bee1fd0e7f36bd53178f15",
+      "bytes": 12504150
+    },
+    "react/portable.xml": {
+      "sha256": "2c7d97c26a65bab51b234531991a5943a987ffe27b7ff9b21bd24b78c0ff9ff2",
+      "bytes": 22275193
+    },
+    "react/wires.json": {
+      "sha256": "a28dc3ab4c2c913358ae1b819fe3ad3f5d9d315b2340b014105de5b77d337bfa",
+      "bytes": 12502592
+    },
+    "react/wires.xml": {
+      "sha256": "9dfeadc737a60cef77d58ff42e8ef1c8dc4cfc014f695c4e5cdc635fa20159e0",
+      "bytes": 22272714
+    }
+  },
+  "web2UploadResponses": [
+    {
+      "filename": "Asset-001-01.csv",
+      "bytes": 18778,
+      "http": 200,
+      "clientMs": 109
+    },
+    {
+      "filename": "Asset-001-02.csv",
+      "bytes": 1457,
+      "http": 200,
+      "clientMs": 9
+    },
+    {
+      "filename": "selected.xml",
+      "bytes": 272188,
+      "http": 200,
+      "clientMs": 7300
+    },
+    {
+      "filename": "selected.json",
+      "bytes": 151073,
+      "http": 200,
+      "clientMs": 7204
+    },
+    {
+      "filename": "wires.xml",
+      "bytes": 22272714,
+      "http": 200,
+      "clientMs": 8971
+    },
+    {
+      "filename": "wires.json",
+      "bytes": 12502592,
+      "http": 200,
+      "clientMs": 10005
+    },
+    {
+      "filename": "portable.xml",
+      "bytes": 22275193,
+      "http": 200,
+      "clientMs": 11505
+    },
+    {
+      "filename": "portable.json",
+      "bytes": 12504150,
+      "http": 200,
+      "clientMs": 11586
+    }
+  ]
+}

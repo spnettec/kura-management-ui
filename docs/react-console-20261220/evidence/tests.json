@@ -1,0 +1,44 @@
+{
+  "passedBySuite": {
+    "projection-final-core": 338,
+    "rest-cookie": 153,
+    "projection-recovery": 84,
+    "xmlFailureAfter": 14,
+    "bridge": 179,
+    "projection-ui": 31,
+    "bundle-current": 2,
+    "final-legacy": 517,
+    "archive-browser": 19,
+    "admission-browser": 11,
+    "generation-browser": 18,
+    "devTests": 20,
+    "centerBrowser": {
+      "passed": 185,
+      "skipped": 1
+    },
+    "embedded": 26
+  },
+  "runtimeProfiles": {
+    "default": {
+      "rows": 281,
+      "symbolicNames": 280
+    },
+    "web2": {
+      "rows": 281,
+      "symbolicNames": 280
+    },
+    "dual": {
+      "rows": 282,
+      "symbolicNames": 281
+    },
+    "react": {
+      "rows": 281,
+      "symbolicNames": 280
+    }
+  },
+  "buildChecks": [
+    "Two production builds yield the same archive",
+    "Incorrect archive SHA-256 rejected",
+    "Incorrect Java bundle SHA-256 rejected"
+  ]
+}

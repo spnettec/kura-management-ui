@@ -1,0 +1,725 @@
+{
+  "format": 1,
+  "tested": "2026-12-21",
+  "target": "Parallels Ubuntu 26.04 ARM64",
+  "build": "working trees, no release tag",
+  "inventory": {
+    "Console.java": 40,
+    "local": 30,
+    "shared": 5,
+    "GWT routes and assets": 5
+  },
+  "deliverySha256": {
+    "dual/kura-management-ui_3.0.0+api2~git20261221041433.1c07e13-1+react7_all.deb": "fe45b5cbb93431d441e7707605426c6e5aa9368192af11fe488f959615676347",
+    "embedded/yofc-console-0.1.0-40b7e7d09157cd19.zip": "40b7e7d09157cd1949fdc777a6336c5234c8b9eadda47d3ce52b99280feef53f",
+    "react/kura-management-ui_3.0.0+api2~git20261221041427.1c07e13-1+react7.pure_all.deb": "ae6c517993c043ac90486ce3e01791a558274b543c45f2cb6b0e4b4a8afa3854",
+    "web2/kura-management-ui_3.0.0+api2~git20261221041336.1c07e13-1_all.deb": "36d1e3496136a866b7d9cf4ce5ed9b6b7d1abdaeb0ea3a5abd4789cd72b8daf7"
+  },
+  "bundleSha256": {
+    "web2": {
+      "org.eclipse.kura.management.local": "5b3bf8af327540117e5ef0e46064547ea45799a51a66cc3e433361bde161499e",
+      "org.eclipse.kura.web2": "4082fde26911e0109f9af5ab6a1c2754e36b340db127af930489f24a9b2ead7e",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726"
+    },
+    "dual": {
+      "org.eclipse.kura.management.local": "5b3bf8af327540117e5ef0e46064547ea45799a51a66cc3e433361bde161499e",
+      "org.eclipse.kura.web2": "4082fde26911e0109f9af5ab6a1c2754e36b340db127af930489f24a9b2ead7e",
+      "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+      "org.eclipse.kura.web.react": "1a54e711296177f382ed8f86e4aeb288218bd5a8a17f63808304c36afa2f440c"
+    },
+    "react": {
+      "org.eclipse.kura.management.local": "5b3bf8af327540117e5ef0e46064547ea45799a51a66cc3e433361bde161499e",
+      "org.eclipse.kura.web.react": "1a54e711296177f382ed8f86e4aeb288218bd5a8a17f63808304c36afa2f440c"
+    }
+  },
+  "tests": {
+    "managementLocal": {
+      "macOS": {
+        "executed": 82,
+        "skipped": 2
+      },
+      "Parallels": {
+        "passed": 84,
+        "skipped": 0
+      }
+    },
+    "webReact": 2,
+    "embeddedChrome": 51,
+    "web2": 517,
+    "centerFrontendBuild": true,
+    "fullWorkspaceBuild": false,
+    "accessMatrix": {
+      "requests": 222,
+      "statusByPrincipal": {
+        "no session": {
+          "403": 23,
+          "401": 14
+        },
+        "no XSRF": {
+          "403": 23,
+          "401": 14
+        },
+        "rest.system": {
+          "403": 37
+        },
+        "kura.device": {
+          "200": 8,
+          "403": 29
+        },
+        "kura.maintenance": {
+          "403": 36,
+          "200": 1
+        },
+        "kura.network.admin": {
+          "403": 32,
+          "200": 1,
+          "400": 4
+        }
+      }
+    },
+    "centerFormsChrome": {
+      "count": 16,
+      "stubbedAPI": true,
+      "skipped": 0
+    },
+    "concurrencyFixScope": "Only org.eclipse.kura.management.local changed between the two package runs",
+    "gwtCsrSynthetic": {
+      "cases": [
+        "native validation prevents dispatch before any reference",
+        "reference persisted and verified before one original CSR RPC",
+        "lost reply and reload recover only by scoped read, without regeneration",
+        "another runtime is checked without sending the old request context to its request store",
+        "absent server context retains UNKNOWN and never authorizes replacement",
+        "two tabs reserve one original request with Web Locks",
+        "missing locking capability refuses a new write",
+        "storage failure prevents CSR dispatch",
+        "malformed original metadata is retained and blocks replacement",
+        "timeout retains original; readonly observation permits explicit acknowledgment; late callback is ignored",
+        "Chinese labels, native identifier validation and mobile rendering"
+      ],
+      "passed": 11,
+      "pageErrors": []
+    }
+  },
+  "privateVMInstance": {
+    "constraints": "Same VM, private systemd root and network. No changes to original hardware, registration or managed data.",
+    "memory": {
+      "sourceKiB": [
+        {
+          "MemTotal": 2689616,
+          "MemAvailable": 763512
+        },
+        {
+          "MemTotal": 2689616,
+          "MemAvailable": 766688
+        }
+      ],
+      "responseKiB": {
+        "totalKiB": 2689616,
+        "availableKiB": 763000
+      },
+      "heapBytes": {
+        "heapMax": 664993792,
+        "heapCommitted": 664993792,
+        "heapUsed": 505836240
+      },
+      "wifiLimit": "not set"
+    },
+    "store": {
+      "browserCommits": 3,
+      "serviceChanges": {
+        "create": "CORE_COMMITTED",
+        "update": "CORE_COMMITTED",
+        "delete": "CORE_COMMITTED",
+        "stale": 409,
+        "tamper": 409,
+        "library": 422,
+        "protected": 422,
+        "path": 422
+      }
+    },
+    "deployment": {
+      "testSite": "isolated HTTPS",
+      "localUpload": 1,
+      "remoteAndMarketplace": 2,
+      "compatibilityChecks": 2,
+      "removed": 3
+    },
+    "cloud": {
+      "family": "Raw MQTT",
+      "stack": 3,
+      "componentUpdates": 3,
+      "lifecycle": 6,
+      "staleStack": 409,
+      "linkedProperty": 422,
+      "broker": "Moquette, private loopback, authentication accepted",
+      "states": [
+        "CONNECTED",
+        "DISCONNECTED"
+      ],
+      "events": [
+        "LOST",
+        "ESTABLISHED"
+      ]
+    },
+    "points": {
+      "originalDemoReplies": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ],
+      "loopbackReplies": [
+        "SUCCESS",
+        "SUCCESS"
+      ],
+      "readBack": {
+        "Point0001": 4132,
+        "Point0002": 79
+      },
+      "rejected": {
+        "noXsrf": 401,
+        "driver": 409,
+        "type": 400,
+        "badint": 400,
+        "range": 400,
+        "duplicate": 400,
+        "notfound": 400
+      }
+    },
+    "identity": {
+      "realLocalCSR": true,
+      "unmatchedPublicKey": 409,
+      "provider": "OSGi test bridge, temporary issuer",
+      "associateStageBindAndToggle": 5,
+      "renewalActions": 3,
+      "checkedByOriginalId": "APPLIED"
+    },
+    "testAdapters": {
+      "limit": "Typed OSGi test services. Network writes use the configuration REST provider in the isolated instance.",
+      "networkUpdates": 13,
+      "credentialCheck": 1,
+      "renew": 1,
+      "securityOperations": 3,
+      "containerAndImageChanges": 3
+    },
+    "skin": {
+      "custom": true,
+      "fallbackRestored": true,
+      "favicon": true,
+      "serviceIcon": true
+    },
+    "pureBrowser": {
+      "mode": "react",
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "logs",
+        "diagnostics",
+        "events",
+        "inventory",
+        "drivers",
+        "wires",
+        "scripts",
+        "users",
+        "certificates",
+        "ssl",
+        "remote",
+        "protection",
+        "keys",
+        "account"
+      ],
+      "parity": [
+        "diagnostics",
+        "stack",
+        "events",
+        "protection",
+        "remote",
+        "stores",
+        "descriptor"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1752,
+        "frames": 2714,
+        "batches": 150,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "concurrentReads": {
+      "before": {
+        "counts": {
+          "503": 16,
+          "200": 8
+        },
+        "clients": 3,
+        "dispatched": 24,
+        "idsAndRecordsEqualOnSuccess": true
+      },
+      "after": {
+        "counts": {
+          "200": 24
+        },
+        "clients": 3,
+        "dispatched": 24,
+        "idsAndRecordsEqualOnSuccess": true
+      },
+      "extended": {
+        "counts": {
+          "200": 24
+        },
+        "clients": 3,
+        "dispatched": 24,
+        "idsAndRecordsEqualOnSuccess": true
+      }
+    },
+    "sameProfile": {
+      "reactWrites": 1,
+      "gwtWrites": 1,
+      "sameProfile": true,
+      "tabs": 3,
+      "persistedBeforeSubmit": true,
+      "serverPrepareStatus": 200,
+      "lostReplyAtBrowser": true,
+      "readInWeb2WithoutReissuing": true,
+      "secondReadInReact": true,
+      "explicitAcknowledgements": 2,
+      "errors": [],
+      "passes": 2
+    },
+    "clientAuthentication": {
+      "privateInstance": true,
+      "pureReact": true,
+      "noCertificate": "ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED",
+      "pinsVerified": true,
+      "denied": {
+        "handshake": {
+          "protocol": "TLSv1.3",
+          "code": 200
+        },
+        "portLink": true,
+        "login": 401,
+        "authBodyBytes": 0,
+        "denied": true,
+        "pageErrors": [],
+        "blocked": [],
+        "certificateOnly": true
+      },
+      "allowed": {
+        "handshake": {
+          "protocol": "TLSv1.3",
+          "code": 200
+        },
+        "portLink": true,
+        "login": 200,
+        "authBodyBytes": 0,
+        "deviceRole": true,
+        "diagnostics": 200,
+        "adminMenusHidden": true,
+        "logout": 204,
+        "pageErrors": [],
+        "blocked": [],
+        "certificateOnly": true
+      },
+      "port": 4443,
+      "testedAfterRestart": true,
+      "removedIssuerRejected": true,
+      "originalStoreUnchanged": true
+    },
+    "dualBrowser": {
+      "mode": "dual",
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "logs",
+        "diagnostics",
+        "events",
+        "inventory",
+        "drivers",
+        "wires",
+        "scripts",
+        "users",
+        "certificates",
+        "ssl",
+        "remote",
+        "protection",
+        "keys",
+        "account"
+      ],
+      "parity": [
+        "diagnostics",
+        "stack",
+        "events",
+        "protection",
+        "remote",
+        "stores",
+        "descriptor"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1752,
+        "frames": 2713,
+        "batches": 149,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "purePidCount": 1266,
+    "pidsDifference": {
+      "dualOnly": [
+        "org.eclipse.kura.web.Console"
+      ],
+      "reactOnly": []
+    },
+    "activeBundles": {
+      "web2": {
+        "org.eclipse.kura.core.configuration": "ACTIVE",
+        "org.eclipse.kura.management.local": "ACTIVE",
+        "org.eclipse.kura.web2": "ACTIVE"
+      },
+      "react": {
+        "org.eclipse.kura.core.configuration": "ACTIVE",
+        "org.eclipse.kura.management.local": "ACTIVE",
+        "org.eclipse.kura.web.react": "ACTIVE"
+      },
+      "dual": {
+        "org.eclipse.kura.core.configuration": "ACTIVE",
+        "org.eclipse.kura.management.local": "ACTIVE",
+        "org.eclipse.kura.web.react": "ACTIVE",
+        "org.eclipse.kura.web2": "ACTIVE"
+      },
+      "without-wires": {
+        "org.eclipse.kura.core.configuration": "ACTIVE",
+        "org.eclipse.kura.management.local": "ACTIVE",
+        "org.eclipse.kura.web.react": "ACTIVE"
+      }
+    },
+    "withoutWires": "catalog, logs, script languages, status",
+    "withoutAgentMarker": "remote operations unavailable, hidden menu, same asset topology",
+    "crossUI": {
+      "recoveredCSRRequests": 2,
+      "contentAndRequestIdsMatched": true,
+      "legacyAdapter": true,
+      "mockBridge": true
+    },
+    "completedBeforeRemoval": 145
+  },
+  "limits": [
+    "Physical Wi-Fi, cellular, GPS, watchdog, sensors, field I/O and PKCS#11 hardware not validated.",
+    "No changes to real network rules, real container engine, live identity, policy fingerprints or keys.",
+    "No public Marketplace or external cloud connection. No external management center deployment.",
+    "Legacy GWT RPC clients, GWT-only HTML, scripts and styles require Web2."
+  ],
+  "scene": {
+    "pidCount": 1267,
+    "drivers": 250,
+    "assets": 1000,
+    "pidSHA": "3dea2914ad24d41adb0ffe72573c91dac1366e79405aaeb5a6df2ea598468344",
+    "nodes": 1000,
+    "edges": 750,
+    "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+    "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+    "station": "1",
+    "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+    "latest": 1797674858237,
+    "channels": 30370,
+    "canonicalConfigurations": 1251,
+    "properties": 225842,
+    "sha256CanonicalGraph": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+    "reconciled": [
+      "pure (no Web2)",
+      "dual",
+      "cold",
+      "retained",
+      "final"
+    ]
+  },
+  "retainedVM": {
+    "name": "yofc-health-parallels",
+    "ip": "10.211.55.55",
+    "mode": "dual",
+    "installedUi": "3.0.0+api2~git20261221041433.1c07e13-1+react7",
+    "preUpgradeSnapshot": "9835c0ea-659c-4467-bf97-d36bbc30afe6",
+    "activeBundles": {
+      "org.eclipse.kura.core.configuration": "ACTIVE",
+      "org.eclipse.kura.management.local": "ACTIVE",
+      "org.eclipse.kura.web.react": "ACTIVE",
+      "org.eclipse.kura.web2": "ACTIVE"
+    },
+    "unchangedFiles": {
+      "snapshot": 34,
+      "fixed": 19,
+      "pair": 2
+    },
+    "serviceChecks": [
+      "Kura",
+      "Agent",
+      "Agent logs",
+      "bridge observer"
+    ],
+    "cache": "cold boot and warm Equinox restart",
+    "clock": "guest about 26h48 behind host; left unchanged",
+    "memory": {
+      "sourceKiB": [
+        {
+          "MemTotal": 2689616,
+          "MemAvailable": 1537344
+        },
+        {
+          "MemTotal": 2689616,
+          "MemAvailable": 1532392
+        }
+      ],
+      "responseKiB": {
+        "totalKiB": 2689616,
+        "availableKiB": 1537184
+      },
+      "heapBytes": {
+        "heapMax": 664993792,
+        "heapCommitted": 664993792,
+        "heapUsed": 536485344
+      },
+      "wifiLimit": "not set"
+    },
+    "systemPackages": 742,
+    "remote": {
+      "installed": true,
+      "bridge": true,
+      "readStatus": true,
+      "readEnrollment": true,
+      "readRenewal": false,
+      "bound": true,
+      "remoteEnabled": true,
+      "connectionState": "DISCONNECTED",
+      "legacyIdentity": true,
+      "recoveryRequired": false,
+      "requests": 0,
+      "renewals": 0
+    },
+    "labels": [
+      "正常",
+      "未连接",
+      "只读"
+    ],
+    "web2RemoteRead": {
+      "status": true,
+      "enrollment": true,
+      "renewalEligibleRead": false
+    },
+    "smoke": {
+      "mode": "dual",
+      "pages": [
+        "home",
+        "configuration",
+        "snapshots",
+        "logs",
+        "diagnostics",
+        "events",
+        "inventory",
+        "drivers",
+        "wires",
+        "scripts",
+        "users",
+        "certificates",
+        "ssl",
+        "remote",
+        "protection",
+        "keys",
+        "account"
+      ],
+      "parity": [
+        "diagnostics",
+        "stack",
+        "events",
+        "protection",
+        "remote",
+        "stores",
+        "descriptor"
+      ],
+      "graph": "1000-750",
+      "push": {
+        "events": 1752,
+        "frames": 2699,
+        "batches": 149,
+        "dropped": 0,
+        "streams": 2,
+        "resumed": true
+      }
+    },
+    "clockDifferenceSeconds": 96466,
+    "centerCheck": {
+      "hostListener": false,
+      "port": 18444,
+      "fromGateway": "connection refused"
+    },
+    "requestAndRenewalCountsMatchPreviousInstall": true
+  },
+  "operationsBrowser": {
+    "sessions": {
+      "currentcross-original": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 3
+      },
+      "currentcross-prepare": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 9
+      },
+      "releasecheck-diagnostics": {
+        "mode": "pure",
+        "views": 7,
+        "localV1": 11
+      },
+      "releasecheck-links": {
+        "mode": "pure",
+        "views": 3,
+        "localV1": 5
+      },
+      "releasecheck-points": {
+        "mode": "pure",
+        "views": 2,
+        "localV1": 6
+      },
+      "releasecheck-prepare": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 9
+      },
+      "releasecheck-stage": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 5
+      },
+      "releasecheck-stores": {
+        "mode": "pure",
+        "views": 7,
+        "localV1": 15
+      },
+      "releasecheck-targets": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 5
+      },
+      "releasecheck-theme": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 1
+      },
+      "retained-diagnostics": {
+        "mode": "dual",
+        "views": 6,
+        "localV1": 11
+      },
+      "retained-links": {
+        "mode": "dual",
+        "views": 3,
+        "localV1": 5
+      },
+      "retained-points": {
+        "mode": "dual",
+        "views": 2,
+        "localV1": 6
+      },
+      "retained-stores": {
+        "mode": "dual",
+        "views": 3,
+        "localV1": 3
+      },
+      "retained-targets": {
+        "mode": "dual",
+        "views": 1,
+        "localV1": 5
+      },
+      "retained-theme": {
+        "mode": "dual",
+        "views": 1,
+        "localV1": 1
+      },
+      "rseven-cloud": {
+        "mode": "pure",
+        "views": 10,
+        "localV1": 26
+      },
+      "rseven-containers": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 10
+      },
+      "rseven-mqtt": {
+        "mode": "pure",
+        "views": 3,
+        "localV1": 2
+      },
+      "rseven-net": {
+        "mode": "pure",
+        "views": 7,
+        "localV1": 30
+      },
+      "rseven-package": {
+        "mode": "pure",
+        "views": 7,
+        "localV1": 1
+      },
+      "rseven-points": {
+        "mode": "pure",
+        "views": 4,
+        "localV1": 7
+      },
+      "rseven-stores": {
+        "mode": "pure",
+        "views": 7,
+        "localV1": 15
+      },
+      "rseven-targets": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 5
+      },
+      "rsevenagent-bind": {
+        "mode": "pure",
+        "views": 3,
+        "localV1": 14
+      },
+      "rsevenagent-prepare": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 9
+      },
+      "rsevenagent-renew": {
+        "mode": "pure",
+        "views": 2,
+        "localV1": 13
+      },
+      "rsevenagentr-prepare": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 9
+      },
+      "rsevenback-theme": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 1
+      },
+      "rsevencustom-theme": {
+        "mode": "pure",
+        "views": 1,
+        "localV1": 1
+      },
+      "rsevenecho-points": {
+        "mode": "pure",
+        "views": 5,
+        "localV1": 7
+      }
+    },
+    "viewChecks": 95,
+    "web2Requests": 0,
+    "centerRequests": 0,
+    "pageErrors": 0,
+    "externalOrigins": 0,
+    "horizontalOverflows": 0
+  }
+}
