@@ -1,0 +1,2041 @@
+{
+  "format": 2,
+  "tested": "2026-12-21",
+  "target": "Parallels Ubuntu 26.04 ARM64",
+  "default": "react",
+  "compatibility": "dual",
+  "installation": "Local snapshot package on retained gateway. Release-format packages verified locally, no public release.",
+  "rollbackSnapshot": "27cbfdff-8e35-4fd7-8c21-c6a1c5436abf",
+  "packages": {
+    "installedBuildAndCompatibility": {
+      "react": {
+        "file": "kura-management-ui_3.0.0+api2~git20261221054452.1c07e13-1+react9.pure_all.deb",
+        "bytes": 1042982,
+        "sha256": "08dbbbbb0e6f8f10b2d92b6f3dc7f49ccd79383edb7675c04db1a8d6f4bbb8a8",
+        "version": "3.0.0+api2~git20261221054452.1c07e13-1+react9.pure",
+        "bundles": {
+          "org.eclipse.kura.management.local": "12aa4fe6c7717ddb8b359501604d829b1b3beb1080c1952400afe25af8826231",
+          "org.eclipse.kura.web.react": "820a60a804795a7662c1151236135e3c5778da7405bc9541cf863754b3b826dc"
+        }
+      },
+      "dual": {
+        "file": "kura-management-ui_3.0.0+api2~git20261221054401.1c07e13-1+react9.dual_all.deb",
+        "bytes": 35000070,
+        "sha256": "768c70d996ad415b9ad475c2a91d749dc89bb7b3b087d43b25c230ed4be19ff9",
+        "version": "3.0.0+api2~git20261221054401.1c07e13-1+react9.dual",
+        "bundles": {
+          "org.eclipse.kura.management.local": "12aa4fe6c7717ddb8b359501604d829b1b3beb1080c1952400afe25af8826231",
+          "org.eclipse.kura.web2": "08d3beb12c59a4b3856701755806be71cd5440c6ef0cab993321f30ae105c18c",
+          "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+          "org.eclipse.kura.web.react": "820a60a804795a7662c1151236135e3c5778da7405bc9541cf863754b3b826dc"
+        }
+      }
+    },
+    "release": {
+      "react": {
+        "file": "kura-management-ui_3.0.0+api2-1+react9.pure_all.deb",
+        "bytes": 1042962,
+        "sha256": "97db435d6dce41a7708fa06f6a0365226741a67fdd858c89a9cce3248f3d4fa0",
+        "version": "3.0.0+api2-1+react9.pure",
+        "bundles": {
+          "org.eclipse.kura.management.local": "12aa4fe6c7717ddb8b359501604d829b1b3beb1080c1952400afe25af8826231",
+          "org.eclipse.kura.web.react": "820a60a804795a7662c1151236135e3c5778da7405bc9541cf863754b3b826dc"
+        }
+      },
+      "dual": {
+        "file": "kura-management-ui_3.0.0+api2-1+react9.dual_all.deb",
+        "bytes": 35000052,
+        "sha256": "cc435fc4b14f5cf3c8bf4632326a216cbe602cbd68fb94bc2bd8b878036cd461",
+        "version": "3.0.0+api2-1+react9.dual",
+        "bundles": {
+          "org.eclipse.kura.management.local": "12aa4fe6c7717ddb8b359501604d829b1b3beb1080c1952400afe25af8826231",
+          "org.eclipse.kura.web2": "08d3beb12c59a4b3856701755806be71cd5440c6ef0cab993321f30ae105c18c",
+          "org.apache.commons.commons-csv": "2f34d69f89dc94d606e250d5eb26205923e5dbc2c3891d3575f86c849f7f8726",
+          "org.eclipse.kura.web.react": "820a60a804795a7662c1151236135e3c5778da7405bc9541cf863754b3b826dc"
+        }
+      }
+    },
+    "zip": {
+      "file": "yofc-console-0.1.0-8bb57a801bfcc07b.zip",
+      "bytes": 468989,
+      "sha256": "8bb57a801bfcc07b0fc88cc01a663599410a053b98b3e1f779c51fefc4d43559"
+    }
+  },
+  "live": {
+    "before": {
+      "pidCount": 1266,
+      "drivers": 250,
+      "assets": 1000,
+      "pidSHA": "6725332fd3961529da074700ec9cc6f7eff0b1ad28fdd7ddbd0227d54b7a9f26",
+      "nodes": 1000,
+      "edges": 750,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+      "station": "1",
+      "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+      "latest": 1797674858237
+    },
+    "afterReboot": {
+      "pidCount": 1266,
+      "drivers": 250,
+      "assets": 1000,
+      "pidSHA": "6725332fd3961529da074700ec9cc6f7eff0b1ad28fdd7ddbd0227d54b7a9f26",
+      "nodes": 1000,
+      "edges": 750,
+      "nodeSHA": "13b1b85fee82658abc854ad151ca1f3dc4236d45461881cbffcc49f28a43559f",
+      "edgeSHA": "ee7aefba2b621356e191c1924de0dede13528e5ed995aa7197775330c3c7a450",
+      "station": "1",
+      "channelSample": "7f3debf20f8583cb962fe965fef315c3cbfee3ac16812d6acc711b5470f3b2be",
+      "latest": 1797674858237
+    },
+    "siteRelativeToDual": {
+      "routes": {
+        "/": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/auth": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/console": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/auth?src=old": {
+          "status": 302,
+          "location": "/console/#/"
+        },
+        "/admin/login/loginInfo": {
+          "status": 404,
+          "location": null
+        },
+        "/admin/auth.html": {
+          "status": 404,
+          "location": null
+        },
+        "/admin/denali.html": {
+          "status": 404,
+          "location": null
+        },
+        "/console/": {
+          "status": 200,
+          "location": null
+        },
+        "/services/session/v1/authenticationInfo": {
+          "status": 200,
+          "location": null
+        }
+      },
+      "bundlesBefore": 234,
+      "bundlesAfter": 232,
+      "removed": [
+        [
+          "org.apache.commons.commons-csv",
+          "ACTIVE"
+        ],
+        [
+          "org.eclipse.kura.web2",
+          "ACTIVE"
+        ]
+      ],
+      "configurationPids": [
+        1267,
+        1266
+      ],
+      "removedPID": "org.eclipse.kura.web.Console",
+      "modes": {
+        "features": [
+          "certificates",
+          "components",
+          "configuration",
+          "device",
+          "diagnostics",
+          "events",
+          "exchange",
+          "icons",
+          "inventory",
+          "keys",
+          "logs",
+          "points",
+          "protection",
+          "remote",
+          "scripts",
+          "snapshotFiles",
+          "snapshots",
+          "ssl",
+          "stores",
+          "users",
+          "wires"
+        ],
+        "web2": false
+      },
+      "jarChecksumsPassed": true,
+      "coreUntouched": true
+    },
+    "agent": {
+      "installed": true,
+      "bridge": true,
+      "readStatus": true,
+      "readEnrollment": true,
+      "readRenewal": false,
+      "bound": true,
+      "remoteEnabled": true,
+      "connectionState": "DISCONNECTED",
+      "legacyIdentity": true,
+      "recoveryRequired": false,
+      "requests": 0,
+      "renewals": 0
+    },
+    "unchangedFileCounts": {
+      "snapshotFiles": 34,
+      "fixedFiles": 19,
+      "pairingFiles": 2
+    },
+    "rebooted": true,
+    "cacheRebuilt": true,
+    "intentsComplete": 145,
+    "servicesEnabledAndActive": [
+      "kura",
+      "kura-management-agent-v2",
+      "yofc-agent-logs",
+      "yofc-agent-bridge-observer"
+    ],
+    "legacyConffilesRetained": 4,
+    "previousVersion": "3.0.0+api2~git20261221044829.1c07e13-1+react8.pure",
+    "warmCacheVerified": true
+  },
+  "data": {
+    "configurations": 1251,
+    "properties": 225842,
+    "canonicalSHA256": {
+      "before": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "cold": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "retained": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7",
+      "final": "37c72106ee82c1c5c97de8ef30f776fc512f3e79a664dd22af48cb32f76acad7"
+    },
+    "fullPageChecks": {
+      "before": {
+        "drivers": 250,
+        "assets": 1000,
+        "channels": 30370,
+        "assetPages": 2018,
+        "allPages": 2531,
+        "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+        "elapsedSeconds": 4.11,
+        "latencyMs": {
+          "directory": {
+            "p50": 0.5,
+            "p95": 1.32
+          },
+          "detail": {
+            "p50": 1.24,
+            "p95": 2.96
+          }
+        }
+      },
+      "retained": {
+        "drivers": 250,
+        "assets": 1000,
+        "channels": 30370,
+        "assetPages": 2018,
+        "allPages": 2531,
+        "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+        "elapsedSeconds": 5.43,
+        "latencyMs": {
+          "directory": {
+            "p50": 0.72,
+            "p95": 1.58
+          },
+          "detail": {
+            "p50": 1.64,
+            "p95": 3.57
+          }
+        }
+      },
+      "final": {
+        "drivers": 250,
+        "assets": 1000,
+        "channels": 30370,
+        "assetPages": 2018,
+        "allPages": 2531,
+        "sha256": "e33b787cfb4b317d5431487700eee96ee53597ad80e6c506a4f7d3e572c14b15",
+        "elapsedSeconds": 5.34,
+        "latencyMs": {
+          "directory": {
+            "p50": 0.67,
+            "p95": 1.74
+          },
+          "detail": {
+            "p50": 1.62,
+            "p95": 3.42
+          }
+        }
+      }
+    },
+    "channelsPerAsset": {
+      "30": 999,
+      "400": 1
+    }
+  },
+  "chrome": {
+    "smoke": {
+      "retained": {
+        "mode": "react",
+        "loginPage": true,
+        "authenticated": true,
+        "web2": false,
+        "pages": [
+          "home",
+          "services",
+          "configuration",
+          "snapshots",
+          "logs",
+          "diagnostics",
+          "events",
+          "inventory",
+          "drivers",
+          "wires",
+          "scripts",
+          "users",
+          "certificates",
+          "ssl",
+          "remote",
+          "protection",
+          "keys",
+          "account"
+        ],
+        "migration": [
+          "catalog",
+          "receipts",
+          "snapshot-import",
+          "services",
+          "drivers",
+          "assets",
+          "nodes",
+          "wires-snapshot"
+        ],
+        "maintenance": [
+          "ssl",
+          "logs",
+          "scripts"
+        ],
+        "parity": [
+          "diagnostics",
+          "stack",
+          "events",
+          "protection",
+          "remote",
+          "stores",
+          "descriptor"
+        ],
+        "graph": "1000-750",
+        "push": {
+          "events": 1728,
+          "frames": 2708,
+          "batches": 149,
+          "dropped": 0,
+          "streams": 2,
+          "resumed": true
+        }
+      },
+      "final": {
+        "mode": "react",
+        "loginPage": true,
+        "authenticated": true,
+        "web2": false,
+        "pages": [
+          "home",
+          "services",
+          "configuration",
+          "snapshots",
+          "logs",
+          "diagnostics",
+          "events",
+          "inventory",
+          "drivers",
+          "wires",
+          "scripts",
+          "users",
+          "certificates",
+          "ssl",
+          "remote",
+          "protection",
+          "keys",
+          "account"
+        ],
+        "migration": [
+          "catalog",
+          "receipts",
+          "snapshot-import",
+          "services",
+          "drivers",
+          "assets",
+          "nodes",
+          "wires-snapshot"
+        ],
+        "maintenance": [
+          "ssl",
+          "logs",
+          "scripts"
+        ],
+        "parity": [
+          "diagnostics",
+          "stack",
+          "events",
+          "protection",
+          "remote",
+          "stores",
+          "descriptor"
+        ],
+        "graph": "1000-750",
+        "push": {
+          "events": 1728,
+          "frames": 2695,
+          "batches": 149,
+          "dropped": 0,
+          "streams": 2,
+          "resumed": true
+        }
+      },
+      "dual": {
+        "mode": "dual",
+        "loginPage": true,
+        "authenticated": true,
+        "web2": true,
+        "pages": [
+          "home",
+          "services",
+          "configuration",
+          "snapshots",
+          "logs",
+          "diagnostics",
+          "events",
+          "inventory",
+          "drivers",
+          "wires",
+          "scripts",
+          "users",
+          "certificates",
+          "ssl",
+          "remote",
+          "protection",
+          "keys",
+          "account"
+        ],
+        "migration": [
+          "catalog",
+          "receipts",
+          "snapshot-import",
+          "services",
+          "drivers",
+          "assets",
+          "nodes",
+          "wires-snapshot"
+        ],
+        "maintenance": [
+          "ssl",
+          "logs",
+          "scripts"
+        ],
+        "parity": [
+          "diagnostics",
+          "stack",
+          "events",
+          "protection",
+          "remote",
+          "stores",
+          "descriptor"
+        ],
+        "graph": "1000-750"
+      }
+    },
+    "capture": {
+      "cold": {
+        "views": 16,
+        "requests": 89,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "retained": {
+        "views": 16,
+        "requests": 88,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "final": {
+        "views": 16,
+        "requests": 89,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      },
+      "dual": {
+        "views": 16,
+        "requests": 88,
+        "gwtOrCenterRequests": 0,
+        "errors": 0
+      }
+    },
+    "afterClosing": {
+      "dropped": 0,
+      "received": 1836,
+      "subscribers": 0,
+      "listening": false
+    },
+    "serviceTiming": {
+      "method": "Authenticated Chrome, warmed session, 1480x1000, motion reduced, DOM input or click to content plus two animation frames, no writes.",
+      "rounds": [
+        {
+          "directory": {
+            "ms": 98.9,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 26,
+            "requests": []
+          },
+          "settings": {
+            "ms": 65.5,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 64.8,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 96.5,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 27.4,
+            "requests": []
+          },
+          "settings": {
+            "ms": 62.8,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 65.3,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 93.9,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 29.2,
+            "requests": []
+          },
+          "settings": {
+            "ms": 63,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 63.1,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 79.7,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 27.3,
+            "requests": []
+          },
+          "settings": {
+            "ms": 64.6,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 64.6,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 97.2,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 26.5,
+            "requests": []
+          },
+          "settings": {
+            "ms": 64.3,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 65.3,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 96.6,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 26.7,
+            "requests": []
+          },
+          "settings": {
+            "ms": 81.3,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 65.4,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 96.5,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 28.5,
+            "requests": []
+          },
+          "settings": {
+            "ms": 64.5,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 64.8,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 99.3,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 26.9,
+            "requests": []
+          },
+          "settings": {
+            "ms": 66.2,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 65,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 97,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 28.3,
+            "requests": []
+          },
+          "settings": {
+            "ms": 63.3,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 64,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 97.7,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 28.2,
+            "requests": []
+          },
+          "settings": {
+            "ms": 64.7,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 65.5,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 79.8,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 31.4,
+            "requests": []
+          },
+          "settings": {
+            "ms": 65.2,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 66.9,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        },
+        {
+          "directory": {
+            "ms": 96.1,
+            "requests": [
+              "/services/local/v1/components/services",
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "filter": {
+            "ms": 29.1,
+            "requests": []
+          },
+          "settings": {
+            "ms": 65.6,
+            "requests": [
+              "/services/local/v1/configuration",
+              "/services/local/v1/icons"
+            ]
+          },
+          "create": {
+            "ms": 64.9,
+            "requests": [
+              "/services/local/v1/components/catalog"
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "directory": {
+          "medianMs": 96.5,
+          "maxMs": 99.3,
+          "minMs": 79.7
+        },
+        "filter": {
+          "medianMs": 27.8,
+          "maxMs": 31.4,
+          "minMs": 26
+        },
+        "settings": {
+          "medianMs": 64.7,
+          "maxMs": 81.3,
+          "minMs": 62.8
+        },
+        "create": {
+          "medianMs": 65,
+          "maxMs": 66.9,
+          "minMs": 63.1
+        }
+      }
+    }
+  },
+  "isolated": {
+    "editLog": [
+      {
+        "phase": "move",
+        "marker": "baseline",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1405,
+          6994
+        ]
+      },
+      {
+        "phase": "move",
+        "name": "move",
+        "status": 200,
+        "ms": 291,
+        "bytes": 154,
+        "moves": [
+          {
+            "pid": "Asset-250-04",
+            "x": 1437,
+            "y": 7032
+          }
+        ],
+        "added": [],
+        "removed": [],
+        "responseBytes": 18
+      },
+      {
+        "phase": "move",
+        "name": "move",
+        "verifiedMs": 368
+      },
+      {
+        "phase": "move",
+        "marker": "moved",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "move",
+        "name": "stale",
+        "status": 409,
+        "ms": 34,
+        "bytes": 152,
+        "moves": [
+          {
+            "pid": "Asset-002-02",
+            "x": 1029,
+            "y": 70
+          }
+        ],
+        "added": [],
+        "removed": [],
+        "responseBytes": 20
+      },
+      {
+        "phase": "move",
+        "marker": "stale rejected",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "link",
+        "marker": "moved reload",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "link",
+        "name": "link",
+        "status": 200,
+        "ms": 186,
+        "bytes": 284,
+        "moves": [],
+        "added": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-03",
+            "receiverPort": 0
+          }
+        ],
+        "removed": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-02",
+            "receiverPort": 0
+          }
+        ],
+        "responseBytes": 18
+      },
+      {
+        "phase": "link",
+        "name": "link",
+        "verifiedMs": 266
+      },
+      {
+        "phase": "link",
+        "marker": "rewired",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "restart",
+        "marker": "restarted",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "restore",
+        "marker": "restore baseline",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1437,
+          7032
+        ]
+      },
+      {
+        "phase": "restore",
+        "name": "restored",
+        "status": 200,
+        "ms": 317,
+        "bytes": 324,
+        "moves": [
+          {
+            "pid": "Asset-250-04",
+            "x": 1405,
+            "y": 6994
+          }
+        ],
+        "added": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-02",
+            "receiverPort": 0
+          }
+        ],
+        "removed": [
+          {
+            "emitter": "Asset-001-01",
+            "emitterPort": 0,
+            "receiver": "Asset-001-03",
+            "receiverPort": 0
+          }
+        ],
+        "responseBytes": 18
+      },
+      {
+        "phase": "restore",
+        "name": "restored",
+        "verifiedMs": 393
+      },
+      {
+        "phase": "restore",
+        "marker": "restored",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1405,
+          6994
+        ]
+      },
+      {
+        "phase": "final",
+        "marker": "final",
+        "nodes": 1000,
+        "edges": 750,
+        "different": 0,
+        "edgeMismatch": false,
+        "last": [
+          1405,
+          6994
+        ]
+      }
+    ],
+    "afterRestartMatched": true,
+    "originalLayoutRestored": true,
+    "rootRedirects": {
+      "dualDefault": "/console/",
+      "dualWithWeb2Preference": "/admin/console",
+      "pureWithWeb2Preference": "/console/#/"
+    },
+    "dualReactAndGwtLogin": true,
+    "agentBridgeInCopy": false,
+    "temporaryCopyRemoved": true
+  },
+  "tests": {
+    "embeddedNodeAndChrome": 55,
+    "reactJava": 3,
+    "sharedJavaMac": {
+      "discovered": 89,
+      "skipped": 2
+    },
+    "sharedJavaGuest": 89,
+    "web2JavaGroups": [
+      47,
+      517
+    ],
+    "runtime": 21,
+    "ci": 8,
+    "debianQualifier": 2,
+    "negativeChecks": 9,
+    "workspaceMavenInvocations": 17,
+    "devRuntimeBundles": 278,
+    "offlineBuild": true,
+    "nativeSource": {
+      "method": "reuse of verified native cache, guest --build-source and SHA-256 match",
+      "worker": {
+        "source": "6a3b423e59e92a9c8f643cf3c345392b30004c4ff9f28e9383df4ef2910913c5",
+        "revision": "4927ed144a12ec4403fcf126c622bce922408118",
+        "architecture": "arm64",
+        "sourceVerifiedByExecutable": true,
+        "sha256": "497364658bd21e9c4c0994e3ca4f4e03f4331439d5890e9468ec549034d887a7"
+      }
+    }
+  },
+  "localization": {
+    "javaResourceComparison": {
+      "host": "10.211.55.55",
+      "files": {
+        "plugins/4/org.eclipse.kura.db.h2db.provider-1.0.0-SNAPSHOT.jar/OSGI-INF/l10n/H2DbServer_en.properties": {
+          "jar": "d09ed1d0d84ae9d1a5fcdb54b602141cafb254a4891208619ce3ce60ff9d30f3",
+          "resource": "57a390b65b95f88bcd2223b6f32451fa35139986ff98934cfcaa61f3c2c96868"
+        },
+        "plugins/4/org.eclipse.kura.db.h2db.provider-1.0.0-SNAPSHOT.jar/OSGI-INF/l10n/H2DbServer_zh.properties": {
+          "jar": "d09ed1d0d84ae9d1a5fcdb54b602141cafb254a4891208619ce3ce60ff9d30f3",
+          "resource": "d3c18634f30c0f275c4f886a2f0e99d423aeaa1606bad32ccbf149c48cbcddbe"
+        },
+        "plugins/4/org.eclipse.kura.db.h2db.provider-1.0.0-SNAPSHOT.jar/OSGI-INF/l10n/H2DbService_en.properties": {
+          "jar": "d09ed1d0d84ae9d1a5fcdb54b602141cafb254a4891208619ce3ce60ff9d30f3",
+          "resource": "0a7914cfae5ce312622e2298ae3137c839ca4a451b384b7d4450a1b6be561b9d"
+        },
+        "plugins/4/org.eclipse.kura.db.h2db.provider-1.0.0-SNAPSHOT.jar/OSGI-INF/l10n/H2DbService_zh.properties": {
+          "jar": "d09ed1d0d84ae9d1a5fcdb54b602141cafb254a4891208619ce3ce60ff9d30f3",
+          "resource": "3381ab382200950a27da579c922a7fab1caefcfd70ba1fc501248f3d22d652a7"
+        },
+        "plugins/4/org.eclipse.kura.linux.clock-2.0.0-SNAPSHOT.jar/OSGI-INF/l10n/ClockService_en.properties": {
+          "jar": "595761dd3b06cbfbdc0223922f7a12bce6cd8be5c21de82ccb3bbcfe06960604",
+          "resource": "5ddbcd40addf9217a82057d317e9fee7a9f1db66ef9da24717283a3ebb343dbf"
+        },
+        "plugins/4/org.eclipse.kura.linux.clock-2.0.0-SNAPSHOT.jar/OSGI-INF/l10n/ClockService_zh.properties": {
+          "jar": "595761dd3b06cbfbdc0223922f7a12bce6cd8be5c21de82ccb3bbcfe06960604",
+          "resource": "7c498cbaeb50c423d4fc5bd63f65b7ce3b4023f2652e94c6f9f68b57e611a328"
+        },
+        "plugins/4s/org.eclipse.kura.asset.provider-3.0.0-SNAPSHOT.jar/OSGI-INF/l10n/WireAsset_en.properties": {
+          "jar": "99777b6a071ded3defa61c4694c3b07c0066337953df5a04cfd56ff04ef0ede2",
+          "resource": "6bc0d8bd99368acc344cd596d2885891a872825d601890570512a1fa91e57805"
+        },
+        "plugins/4s/org.eclipse.kura.asset.provider-3.0.0-SNAPSHOT.jar/OSGI-INF/l10n/WireAsset_zh.properties": {
+          "jar": "99777b6a071ded3defa61c4694c3b07c0066337953df5a04cfd56ff04ef0ede2",
+          "resource": "f3349d03722bda59ac0890ef82fe993883f40ccf89bf207e77c51bfa2f1383d1"
+        },
+        "plugins/4s/org.eclipse.kura.configuration.change.manager-2.0.0-SNAPSHOT.jar/OSGI-INF/l10n/ConfigurationChangeManager_en.properties": {
+          "jar": "00c7933fba771e16d1594ed49cb05488c7957eb650a5193c4731083a5ca358f8",
+          "resource": "c3a61e83b82732e592d4d4281f82eeacae8a20f15b2c03e0af4f0e0452af2672"
+        },
+        "plugins/4s/org.eclipse.kura.configuration.change.manager-2.0.0-SNAPSHOT.jar/OSGI-INF/l10n/ConfigurationChangeManager_zh.properties": {
+          "jar": "00c7933fba771e16d1594ed49cb05488c7957eb650a5193c4731083a5ca358f8",
+          "resource": "45c9750988266a26a9f799d727174ad0233b5d338285273b31cb46d128160cc4"
+        },
+        "plugins/4s/org.eclipse.kura.log.filesystem.provider-2.0.0-SNAPSHOT.jar/OSGI-INF/l10n/FilesystemLogProvider_en.properties": {
+          "jar": "dbe982d1b7b100a6a76949c55b98977130a7dcc2ceb82a3d400a0b7caaee8ecb",
+          "resource": "7d76f293fe6d6789b7e0e79fbe39fc703a721d063e2d6e277c38f61be1046c11"
+        },
+        "plugins/4s/org.eclipse.kura.log.filesystem.provider-2.0.0-SNAPSHOT.jar/OSGI-INF/l10n/FilesystemLogProvider_zh.properties": {
+          "jar": "dbe982d1b7b100a6a76949c55b98977130a7dcc2ceb82a3d400a0b7caaee8ecb",
+          "resource": "082f5ddece1e5624a54b986b0c2c387449a654f08ca461516ecee12706598f5c"
+        },
+        "siblings/wires/4s/org.eclipse.kura.wire.component.provider-3.0.0-SNAPSHOT.jar/OSGI-INF/l10n/WireAsset_en.properties": {
+          "jar": "e8c3c683a8ee315c042b71013219e5505fdc4698913fc75b74c6f097ec261a67",
+          "resource": "a511ca46835a57b1a6451cc3fb1384b56a7194b20d4c60077336be913929535d"
+        },
+        "siblings/wires/4s/org.eclipse.kura.wire.component.provider-3.0.0-SNAPSHOT.jar/OSGI-INF/l10n/WireAsset_zh.properties": {
+          "jar": "e8c3c683a8ee315c042b71013219e5505fdc4698913fc75b74c6f097ec261a67",
+          "resource": "df64c973705bf3f0515ac4199ccb8e17f2ea2f2021b205ca00c21bdd1cd50b81"
+        }
+      },
+      "results": {
+        "zh": {
+          "clockName": "时间同步服务",
+          "ntp": [
+            "NTP主机",
+            "通过NTP提供系统时间的主机名"
+          ],
+          "services": 8,
+          "instances": [
+            1253,
+            3
+          ],
+          "factories": {
+            "org.eclipse.kura.core.db.H2DbService": "H2 数据库服务",
+            "org.eclipse.kura.core.db.H2DbServer": "H2 数据库服务器",
+            "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider": "文件系统日志提供程序",
+            "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager": "配置更改管理器"
+          },
+          "fields": {
+            "Point0001#+enabled": [
+              "启用",
+              "确定通道是否启用"
+            ],
+            "Point0001#+name": [
+              "名称",
+              "通道的名称"
+            ],
+            "Point0001#+desc": [
+              "通道描述",
+              "通道描述"
+            ],
+            "Point0001#+type": [
+              "类型",
+              "通道的类型"
+            ],
+            "Point0001#+value.type": [
+              "值类型",
+              "通道的值类型"
+            ],
+            "Point0001#+scaleoffset.type": [
+              "通道缩放偏移类型",
+              "通道的缩放/偏移类型"
+            ],
+            "Point0001#+scale": [
+              "修正比例",
+              "应用于通道修正数值的比例"
+            ],
+            "Point0001#+offset": [
+              "修正偏移量",
+              "应用于通道修正数值的偏移量"
+            ],
+            "Point0001#+unit": [
+              "单位",
+              "与通道值关联的单位"
+            ],
+            "Point0001#+listen": [
+              "监听",
+              "指定设备是否应在通道事件上监听"
+            ]
+          },
+          "asset": [
+            "设备描述名称",
+            "设备描述"
+          ]
+        },
+        "en": {
+          "clockName": "ClockService",
+          "ntp": [
+            "Clock ntp host",
+            "The hostname that provides the system time via NTP"
+          ],
+          "services": 8,
+          "instances": [
+            1253,
+            3
+          ],
+          "factories": {
+            "org.eclipse.kura.core.db.H2DbService": "DbService",
+            "org.eclipse.kura.core.db.H2DbServer": "H2DbServer",
+            "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider": "FilesystemLogProvider",
+            "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager": "Configuration Change Manager"
+          },
+          "fields": {
+            "Point0001#+enabled": [
+              "enabled",
+              "Determines if the channel is enabled or not"
+            ],
+            "Point0001#+name": [
+              "name",
+              "Name of the Channel"
+            ],
+            "Point0001#+desc": [
+              "nameDescription",
+              "Name of the Channel Description"
+            ],
+            "Point0001#+type": [
+              "type",
+              "Type of the channel"
+            ],
+            "Point0001#+value.type": [
+              "value.type",
+              "Value type of the channel"
+            ],
+            "Point0001#+scaleoffset.type": [
+              "scale offset type",
+              "Scale/Offset type of the channel"
+            ],
+            "Point0001#+scale": [
+              "scale",
+              "Scale to be applied to the numeric value of the channel."
+            ],
+            "Point0001#+offset": [
+              "offset",
+              "Offset to be applied to the numeric value of the channel"
+            ],
+            "Point0001#+unit": [
+              "unit",
+              "Unit associated to the value of the channel"
+            ],
+            "Point0001#+listen": [
+              "listen",
+              "Specifies if WireAsset should emit envelopes on Channel events"
+            ]
+          },
+          "asset": [
+            "asset desc name",
+            "asset desc"
+          ]
+        }
+      }
+    },
+    "frontend": {
+      "files": 19,
+      "pairs": 1119,
+      "unique": 1118,
+      "categories": {
+        "access.ts": 42,
+        "account.ts": 24,
+        "api.ts": 73,
+        "certificates.ts": 73,
+        "changes.ts": 42,
+        "common.ts": 81,
+        "configuration.ts": 94,
+        "drivers.ts": 64,
+        "firewall.ts": 31,
+        "identity.ts": 120,
+        "inventory.ts": 72,
+        "logs.ts": 57,
+        "network.ts": 104,
+        "overview.ts": 20,
+        "remote.ts": 84,
+        "scripts.ts": 22,
+        "services.ts": 47,
+        "shell.ts": 21,
+        "wires.ts": 48
+      }
+    },
+    "sharedUI": {
+      "keys": 1006,
+      "inlineCalls": 1329,
+      "files": 43,
+      "placeholderMismatch": []
+    },
+    "temporaryDriver": {
+      "zh": {
+        "factory": "仿真控制器",
+        "station": [
+          "仿真站号",
+          "模拟设备的通信站号"
+        ],
+        "newChannel": [
+          "仿真寄存器",
+          "仿真设备的寄存器偏移"
+        ],
+        "driverChannel": [
+          "仿真寄存器",
+          "仿真设备的寄存器偏移"
+        ],
+        "existingChannel": [
+          "仿真寄存器",
+          "仿真设备的寄存器偏移"
+        ],
+        "configuration": [
+          "仿真寄存器",
+          "仿真设备的寄存器偏移"
+        ],
+        "services": 9
+      },
+      "en": {
+        "factory": "Simulated controller",
+        "station": [
+          "Simulation station",
+          "Simulated station number"
+        ],
+        "newChannel": [
+          "Simulation register",
+          "Simulated register offset"
+        ],
+        "driverChannel": [
+          "Simulation register",
+          "Simulated register offset"
+        ],
+        "existingChannel": [
+          "Simulation register",
+          "Simulated register offset"
+        ],
+        "configuration": [
+          "Simulation register",
+          "Simulated register offset"
+        ],
+        "services": 9
+      }
+    },
+    "languagePersistence": {
+      "requests": [
+        "zh",
+        "en"
+      ],
+      "route": [
+        "#/configuration",
+        "#/wires",
+        "#/drivers"
+      ],
+      "errors": [],
+      "initial": [
+        "en-US",
+        "zh-CN",
+        null,
+        null
+      ],
+      "switched": [
+        "en-US",
+        "en-US",
+        "en-US",
+        null
+      ],
+      "reloaded": [
+        "en-US",
+        "en-US",
+        "en-US",
+        null
+      ]
+    },
+    "serviceAndAssetChecks": {
+      "live-final": {
+        "actions": [],
+        "errors": [],
+        "count": 8,
+        "en": [
+          [
+            "",
+            "Select a component factory"
+          ],
+          [
+            "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager",
+            "Configuration Change Manager"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbServer",
+            "H2DbServer"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbService",
+            "DbService"
+          ],
+          [
+            "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider",
+            "FilesystemLogProvider"
+          ]
+        ],
+        "zh": [
+          [
+            "",
+            "请选择组件工厂"
+          ],
+          [
+            "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager",
+            "配置更改管理器"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbServer",
+            "H2 数据库服务器"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbService",
+            "H2 数据库服务"
+          ],
+          [
+            "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider",
+            "文件系统日志提供程序"
+          ]
+        ],
+        "logout": 204,
+        "reads": 24,
+        "screens": 14,
+        "widths": [
+          320,
+          390,
+          768,
+          1024,
+          1140,
+          1480
+        ],
+        "overflow": false
+      },
+      "live-assets": {
+        "actions": [],
+        "errors": [],
+        "zh": {
+          "Point0001#+enabled": "启用",
+          "Point0001#+name": "名称",
+          "Point0001#+desc": "通道描述",
+          "Point0001#+type": "类型",
+          "Point0001#+value.type": "值类型",
+          "Point0001#+scaleoffset.type": "通道缩放偏移类型",
+          "Point0001#+scale": "修正比例",
+          "Point0001#+offset": "修正偏移量",
+          "Point0001#+unit": "单位",
+          "Point0001#+listen": "监听"
+        },
+        "en": {
+          "Point0001#+enabled": "enabled",
+          "Point0001#+name": "name",
+          "Point0001#+desc": "nameDescription",
+          "Point0001#+type": "type",
+          "Point0001#+value.type": "value.type",
+          "Point0001#+scaleoffset.type": "scale offset type",
+          "Point0001#+scale": "scale",
+          "Point0001#+offset": "offset",
+          "Point0001#+unit": "unit",
+          "Point0001#+listen": "listen"
+        },
+        "draftRoundTrip": true,
+        "nodeRoundTrip": true,
+        "logout": 204,
+        "reads": 29,
+        "screens": 4,
+        "widths": [
+          1480
+        ],
+        "overflow": false
+      },
+      "isolated-create": {
+        "actions": [
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ]
+        ],
+        "errors": [],
+        "count": 8,
+        "en": [
+          [
+            "",
+            "Select a component factory"
+          ],
+          [
+            "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager",
+            "Configuration Change Manager"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbServer",
+            "H2DbServer"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbService",
+            "DbService"
+          ],
+          [
+            "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider",
+            "FilesystemLogProvider"
+          ]
+        ],
+        "zh": [
+          [
+            "",
+            "请选择组件工厂"
+          ],
+          [
+            "org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager",
+            "配置更改管理器"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbServer",
+            "H2 数据库服务器"
+          ],
+          [
+            "org.eclipse.kura.core.db.H2DbService",
+            "H2 数据库服务"
+          ],
+          [
+            "org.eclipse.kura.log.filesystem.provider.FilesystemLogProvider",
+            "文件系统日志提供程序"
+          ]
+        ],
+        "logout": 204,
+        "reads": 32,
+        "screens": 19,
+        "widths": [
+          320,
+          390,
+          768,
+          1024,
+          1140,
+          1480
+        ],
+        "overflow": false,
+        "generatedId": true
+      },
+      "isolated-assets": {
+        "actions": [],
+        "errors": [],
+        "zh": {
+          "Point0001#+enabled": "启用",
+          "Point0001#+name": "名称",
+          "Point0001#+desc": "通道描述",
+          "Point0001#+type": "类型",
+          "Point0001#+value.type": "值类型",
+          "Point0001#+scaleoffset.type": "通道缩放偏移类型",
+          "Point0001#+scale": "修正比例",
+          "Point0001#+offset": "修正偏移量",
+          "Point0001#+unit": "单位",
+          "Point0001#+listen": "监听"
+        },
+        "en": {
+          "Point0001#+enabled": "enabled",
+          "Point0001#+name": "name",
+          "Point0001#+desc": "nameDescription",
+          "Point0001#+type": "type",
+          "Point0001#+value.type": "value.type",
+          "Point0001#+scaleoffset.type": "scale offset type",
+          "Point0001#+scale": "scale",
+          "Point0001#+offset": "offset",
+          "Point0001#+unit": "unit",
+          "Point0001#+listen": "listen"
+        },
+        "draftRoundTrip": true,
+        "nodeRoundTrip": true,
+        "logout": 204,
+        "reads": 29,
+        "screens": 4,
+        "widths": [
+          1480
+        ],
+        "overflow": false
+      },
+      "isolated-probe": {
+        "actions": [],
+        "errors": [],
+        "zh": {
+          "Point0001#+enabled": "启用",
+          "Point0001#+name": "名称",
+          "Point0001#+desc": "通道描述",
+          "Point0001#+type": "类型",
+          "Point0001#+value.type": "值类型",
+          "Point0001#+scaleoffset.type": "通道缩放偏移类型",
+          "Point0001#+scale": "修正比例",
+          "Point0001#+offset": "修正偏移量",
+          "Point0001#+unit": "单位",
+          "Point0001#+listen": "监听"
+        },
+        "en": {
+          "Point0001#+enabled": "enabled",
+          "Point0001#+name": "name",
+          "Point0001#+desc": "nameDescription",
+          "Point0001#+type": "type",
+          "Point0001#+value.type": "value.type",
+          "Point0001#+scaleoffset.type": "scale offset type",
+          "Point0001#+scale": "scale",
+          "Point0001#+offset": "offset",
+          "Point0001#+unit": "unit",
+          "Point0001#+listen": "listen"
+        },
+        "draftRoundTrip": true,
+        "nodeRoundTrip": true,
+        "logout": 204,
+        "reads": 30,
+        "screens": 5,
+        "widths": [
+          1480
+        ],
+        "overflow": false
+      },
+      "isolated-hot-deploy": {
+        "actions": [
+          [
+            "/services/deploy/v2/_upload",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/local/v1/components/change",
+            "POST",
+            200
+          ],
+          [
+            "/services/deploy/v2/lab.fixture.dp",
+            "DELETE",
+            200
+          ]
+        ],
+        "errors": [],
+        "checks": [
+          {
+            "expected": false,
+            "locale": "zh",
+            "count": 4,
+            "label": null
+          },
+          {
+            "expected": true,
+            "locale": "en",
+            "count": 5,
+            "label": "Offline temperature simulator"
+          },
+          {
+            "expected": true,
+            "locale": "zh",
+            "count": 5,
+            "label": "离线温度模拟器"
+          },
+          {
+            "expected": false,
+            "locale": "zh",
+            "count": 4,
+            "label": null
+          }
+        ],
+        "logout": 204,
+        "reads": 41,
+        "screens": 10,
+        "widths": [
+          1480
+        ],
+        "overflow": false,
+        "generatedId": true
+      }
+    }
+  },
+  "localizedSweeps": {
+    "8": {
+      "medianSeconds": 4.47,
+      "medianDetailP95ms": 3.175,
+      "medianDetailP50ms": 1.075,
+      "runs": [
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 4.25,
+          "locale": "zh",
+          "labelsSha256": "6a2427f90153b1673abda91065be4390903f25eb6a64af97065ba3648b6c96da",
+          "fields": 350714,
+          "untranslated": 319844,
+          "help": 0,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.42,
+              "p95": 0.67
+            },
+            "detail": {
+              "p50": 1.01,
+              "p95": 2.56
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 4.17,
+          "locale": "en",
+          "labelsSha256": "6a2427f90153b1673abda91065be4390903f25eb6a64af97065ba3648b6c96da",
+          "fields": 350714,
+          "untranslated": 319844,
+          "help": 0,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.39,
+              "p95": 0.74
+            },
+            "detail": {
+              "p50": 0.99,
+              "p95": 2.54
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 3.99,
+          "locale": "zh",
+          "labelsSha256": "6a2427f90153b1673abda91065be4390903f25eb6a64af97065ba3648b6c96da",
+          "fields": 350714,
+          "untranslated": 319844,
+          "help": 0,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.35,
+              "p95": 0.7
+            },
+            "detail": {
+              "p50": 0.96,
+              "p95": 2.65
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 5.73,
+          "locale": "en",
+          "labelsSha256": "6a2427f90153b1673abda91065be4390903f25eb6a64af97065ba3648b6c96da",
+          "fields": 350714,
+          "untranslated": 319844,
+          "help": 0,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.51,
+              "p95": 1.09
+            },
+            "detail": {
+              "p50": 1.41,
+              "p95": 4.1
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 6.46,
+          "locale": "zh",
+          "labelsSha256": "6a2427f90153b1673abda91065be4390903f25eb6a64af97065ba3648b6c96da",
+          "fields": 350714,
+          "untranslated": 319844,
+          "help": 0,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.55,
+              "p95": 1.32
+            },
+            "detail": {
+              "p50": 1.48,
+              "p95": 4.28
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 4.69,
+          "locale": "en",
+          "labelsSha256": "6a2427f90153b1673abda91065be4390903f25eb6a64af97065ba3648b6c96da",
+          "fields": 350714,
+          "untranslated": 319844,
+          "help": 0,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.36,
+              "p95": 1.83
+            },
+            "detail": {
+              "p50": 1.14,
+              "p95": 3.7
+            }
+          }
+        }
+      ]
+    },
+    "9": {
+      "medianSeconds": 6.07,
+      "medianDetailP95ms": 3.965,
+      "medianDetailP50ms": 1.39,
+      "runs": [
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 4.48,
+          "locale": "zh",
+          "labelsSha256": "d825c5db034bc5b1e0fbb9a3b9678b019e3627336998a23453ad4cef65d0119e",
+          "fields": 350714,
+          "untranslated": 0,
+          "help": 319844,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.39,
+              "p95": 1.89
+            },
+            "detail": {
+              "p50": 1.01,
+              "p95": 2.76
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 5.07,
+          "locale": "en",
+          "labelsSha256": "be6f2e2bed08945a2c2b399b5f9eacf5569120f7fac181a001ae940b91cb3e4b",
+          "fields": 350714,
+          "untranslated": 0,
+          "help": 319844,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.39,
+              "p95": 0.82
+            },
+            "detail": {
+              "p50": 1.12,
+              "p95": 2.95
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 6.72,
+          "locale": "zh",
+          "labelsSha256": "d825c5db034bc5b1e0fbb9a3b9678b019e3627336998a23453ad4cef65d0119e",
+          "fields": 350714,
+          "untranslated": 0,
+          "help": 319844,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.47,
+              "p95": 1.28
+            },
+            "detail": {
+              "p50": 1.5,
+              "p95": 4.12
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 6.95,
+          "locale": "en",
+          "labelsSha256": "be6f2e2bed08945a2c2b399b5f9eacf5569120f7fac181a001ae940b91cb3e4b",
+          "fields": 350714,
+          "untranslated": 0,
+          "help": 319844,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.51,
+              "p95": 1.48
+            },
+            "detail": {
+              "p50": 1.54,
+              "p95": 5.4
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 8.1,
+          "locale": "zh",
+          "labelsSha256": "d825c5db034bc5b1e0fbb9a3b9678b019e3627336998a23453ad4cef65d0119e",
+          "fields": 350714,
+          "untranslated": 0,
+          "help": 319844,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.63,
+              "p95": 1.65
+            },
+            "detail": {
+              "p50": 1.91,
+              "p95": 5.88
+            }
+          }
+        },
+        {
+          "drivers": 250,
+          "assets": 1000,
+          "channels": 30370,
+          "assetPages": 2018,
+          "allPages": 2531,
+          "sha256": "4f1780122a93c5497f9ab648010937ebabc99acddef2a6e3466e45e9c2907775",
+          "elapsedSeconds": 5.42,
+          "locale": "en",
+          "labelsSha256": "be6f2e2bed08945a2c2b399b5f9eacf5569120f7fac181a001ae940b91cb3e4b",
+          "fields": 350714,
+          "untranslated": 0,
+          "help": 319844,
+          "optionLabels": 0,
+          "latencyMs": {
+            "directory": {
+              "p50": 0.35,
+              "p95": 1.4
+            },
+            "detail": {
+              "p50": 1.28,
+              "p95": 3.81
+            }
+          }
+        }
+      ]
+    }
+  }
+}
