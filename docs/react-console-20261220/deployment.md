@@ -96,16 +96,29 @@ python3 kura-management-ui/distrib/src/test/verify_console_deb.py \
 
 ### 从 IntelliJ IDEA 调试业务
 
-1. 在 IDEA 的 Maven 面板启用 `workspace`，确认项目 SDK、Maven 和调试 JRE 使用 JDK 21，Maven 使用同一缓存。选择项目共享配置 **Kura macOS**，点击 Debug。
-2. 运行前的 Maven 目标包含 `-Dkura.dev.ui=react -Dkura.ui.reactOnly=true`。完整运行集仍包括 YOFC 运行库和 6 个业务 Bundle。可在业务组件激活方法上设置断点。
-3. 等待 HTTPS 就绪，访问 [本机 React 控制台](https://localhost:8443/console/)。开发目录首次初始化会生成本机自签名证书，核对证书后再登录。若指定过端口，以 `kura-dev-runtime/target/runtime/launch.json` 中的 `KURA_HTTPS_PORT` 为准。
+1. 在 IDEA 的 Maven 面板启用 `workspace`，确认项目 SDK、Maven 和调试 JRE 使用 JDK 21，Maven 使用同一缓存。选择项目共享配置 **Kura macOS** 或 **Kura macOS Dual**，点击 Debug。
+2. 默认配置只加载 React。Dual 的 Maven 任务启用 `web2-compat` 和 `-Dkura.dev.ui=dual`，同时提供 [Web2 登录](https://localhost:8443/admin/auth)。两者均保留 YOFC 运行库和 6 个业务 Bundle，共用数据目录和运行集，切换前先停止当前进程。
+3. 等待 Jetty 和 REST 会话服务就绪，访问 [本机 React 控制台](https://localhost:8443/console/)。开发目录首次初始化会生成本机自签名证书，核对证书后再登录。若指定过端口，以快照和 `kura-dev-runtime/target/runtime/launch.json` 中的端口为准。
 4. 在「OSGi 清单」查看 `org.eclipse.kura.web.react` 和 `org.eclipse.kura.management.local`。打开「服务 → 新建组件」核对已注册的工厂。调试完成先停止运行，再组装下一套运行集。
 
 ![JDK 21 隔离调试时的 React 登录页，图中 38443 是测试端口，默认地址使用 8443](images/site-idea-login.png)
 
 ![完整调试环境中，React 从运行中的客户 Bundle 读取 MQTT 工厂](images/site-idea-factory.png)
 
-若旧开发目录登录请求返回 404，检查 `RestService` 的 `allowed.ports`。缺少该属性或采用设备默认端口时，运行集工具新增一份编号快照，将 REST 端口与 HTTPS 端口对齐。自定义限制和旧快照保留。已有证书但没有对应快照时，请先恢复配套文件或使用新的空开发目录。
+### 登录与端口配置
+
+以本机调试快照为例，`HttpService` 决定 HTTP、HTTPS 及要求客户端证书的 HTTPS 各自监听哪些端口。React 登录还需要 `RestService` 启用 `session.management.enabled` 和对应的认证方法。Web2 可以有自己的登录策略。
+
+| 实际需求 | 入口和检查方法 |
+| --- | --- |
+| 密码登录 | 在 [8443 的 React 页面](https://localhost:8443/console/) 使用网关账号。检查 `https.ports`、`allowed.ports` 和 `auth.password.enabled`。 |
+| 证书登录 | 在登录按钮下点击“前往证书登录端口 · 8444”，让浏览器出示网关信任的客户端证书，再点击“使用客户端证书登录”。证书主题的 CN 须对应已有网关账号。 |
+| 找不到证书入口 | 在普通 HTTPS 端口检查 [authenticationInfo](https://localhost:8443/services/session/v1/authenticationInfo) 中的 `certificateAuthenticationEnabled` 和 `certificateAuthenticationPorts`。核对 `auth.certificate.enabled`、`https.client.auth.ports` 及 REST 允许端口。 |
+| 访问 [8080](http://localhost:8080/console/) | `http.ports` 包含 8080 时页面可打开。若 `allowed.ports` 只有 8443、8444，HTTP 页面会提示“当前端口未开放登录”。HTTP 密码登录要求明确列入 8080，还会明文传输密码和管理请求。主密钥操作仍需 HTTPS。 |
+
+REST 端口列表为空时沿用原 HTTPS 行为，HTTP 会话保持关闭。旧版 Core 未明确确认 HTTP 会话许可时，新页面也不会提交密码。代理转发信息不能代替网关实际使用的 TLS 连接。
+
+若旧开发目录登录请求返回 404，检查 `RestService` 的 `allowed.ports`。当两种 HTTPS 各有一个监听端口，且缺少 REST 允许端口属性或仍用设备默认端口时，开发运行集会新增一份编号快照，将 REST 端口与 HTTPS 端口对齐。自定义限制和旧快照保留。已有证书但没有对应快照时，请先恢复配套文件或使用新的空开发目录。
 
 ## 安装 YOFC 服务的前置模块
 

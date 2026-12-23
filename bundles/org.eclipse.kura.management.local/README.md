@@ -8,7 +8,7 @@
 
 - `META-INF/MANIFEST.MF` 导出 `org.eclipse.kura.management.local` 与 `org.eclipse.kura.management.local.remote` 1.0.0。Web2 通过前一个包的普通 Java 接口调用 `GatewayKeyService` 和 `GatewayKeyHandoffService`，在自身的 RPC 适配层转换 GWT 数据模型。保留原操作编号、互斥和回执。不向浏览器传递本机特权通道。
 - `OSGI-INF/*.xml` 注册 Declarative Services 组件及各自的服务引用。REST 资源通过 Kura 原有的 Jakarta REST Whiteboard 提供。各组件分别解析依赖。缺少 Wires 或部署服务时仍可登录和管理其他有权限的模块。
-- `GET /services/local/v1/features` 根据当前会话、已注册的资源和服务条件生成可用功能。原有的角色检查继续生效。受保护的本机调用还需 HTTPS、当前用户和会话对应的 XSRF 令牌。权限变化或服务注销后操作仍可能被拒绝。
+- `GET /services/local/v1/features` 根据当前会话、已注册的资源和服务条件生成可用功能。受保护的本机调用需要 HTTPS 或经 Core 明确授权的 HTTP 端口，并校验会话用户、角色及 XSRF 令牌。主密钥功能仅在 HTTPS 下可用。权限变化或服务注销后操作仍可能被拒绝。
 - `/services/local/v1/keys` 与 Web2 调用相同的密钥工作流。本机密钥备份、密钥交接、独立恢复和证书库管理是不同的操作。保留独立恢复入口的证书和地址。出现不确定结果时查询原操作，禁止换编号重试。
 - `/services/workspace/v1/` 提供 Wires 画布、驱动与资产、通道以及连线活动 SSE。网络事务与本机直接配置按提供者区分。主机维护、系统软件包升级、Agent 升级及 Kura 停机时的日志查看由独立管理通道提供。
 
@@ -25,11 +25,11 @@
 | `stores`、`cloud` | 密钥库服务配置与证书条目分开。文件库和允许的 PKCS#11 配置使用预览与确认。云连接修订覆盖整个连接栈，连接与断开继续调用业务 REST。 |
 | `interfaces` | 可选网络服务提供状态、无线探测、租约与校验。原生网络写入通过 `/services/networkConfiguration/v1/`，无倒计时回退。Agent 事务保持独立。 |
 
-站点主题通过仅限 HTTPS 的 `/console/skin/theme.json` 提供，无需登录。只读取约定的静态资源，详见[本机运维与选装功能](../../docs/react-console-20261220/operations.md)。
+站点主题通过页面同源的 `/console/skin/theme.json` 提供，无需登录。只读取约定的静态资源，详见[本机运维与选装功能](../../docs/react-console-20261220/operations.md)。
 
 ## SSL、日志和脚本校验
 
-三个资源均使用本网关的 HTTPS 会话和 XSRF 令牌。通过 `local/v1/features` 检查本次会话可用的入口。路径均相对 `/services/local/v1/`。网页不需要访问 `/admin/denali/`。
+三个资源均使用本网关的 REST 会话和 XSRF 令牌。通过 `local/v1/features` 检查本次会话可用的入口。路径均相对 `/services/local/v1/`。网页不需要访问 `/admin/denali/`。
 
 | 能力 | 接口与约定 |
 | --- | --- |

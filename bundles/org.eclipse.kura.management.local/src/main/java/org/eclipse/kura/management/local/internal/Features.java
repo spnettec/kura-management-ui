@@ -121,6 +121,7 @@ public final class Features {
         for (var feature : FEATURES) {
             if (!security.isUserInRole(feature.role) || !resources.contains(feature.service)) { continue; }
             if ("kura.admin".equals(feature.role) && !admin) { continue; }
+            if ("keys".equals(feature.id) && !security.isSecure()) { continue; }
             if ("configuration".equals(feature.role)
                     && !resources.contains(CORE + "configuration.ConfigurationRestService")) { continue; }
             if ("cloudSettings".equals(feature.id) && !resources.contains(CORE + "cloudconnection.provider.CloudConnectionRestService")) continue;

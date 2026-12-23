@@ -18,13 +18,16 @@ import org.slf4j.LoggerFactory;
 public final class LocalRequest {
     private static final Gson JSON = new GsonBuilder().serializeNulls().create();
     private static final Logger AUDIT = LoggerFactory.getLogger("AuditLogger");
+    // Set on this servlet request by Core's IncomingPortCheckFilter, never taken from HTTP headers.
+    private static final String HTTP_SESSION_PORT = "org.eclipse.kura.rest.http.session.port";
 
     private LocalRequest() {}
 
     // Core's session provider has already validated credentials, inactivity and
     // the XSRF token. Require the exact same session and principal here as well.
     public static String principal(HttpServletRequest request, SecurityContext context) {
-        if (request == null || !request.isSecure() || context == null || !context.isSecure()
+        if (request == null || context == null || request.isSecure() != context.isSecure()
+                || (!request.isSecure() && !Integer.valueOf(request.getLocalPort()).equals(request.getAttribute(HTTP_SESSION_PORT)))
                 || context.getUserPrincipal() == null) { throw new SecurityException(); }
         var session = request.getSession(false);
         String name = context.getUserPrincipal().getName();

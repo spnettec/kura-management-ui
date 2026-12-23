@@ -13,6 +13,33 @@ import org.eclipse.kura.identity.IdentityService;
 import org.eclipse.kura.identity.Permission;
 
 class LocalRequestTest {
+    @Test void httpRequiresAnExplicitServerPortAndStillChecksTheSessionAndToken() {
+        var request = mock(HttpServletRequest.class);
+        var session = mock(HttpSession.class);
+        var context = mock(SecurityContext.class);
+        when(request.getLocalPort()).thenReturn(8181);
+        when(request.getHeader("X-Kura-HTTP-Session")).thenReturn("allowed");
+        when(context.getUserPrincipal()).thenReturn(() -> "alice");
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute("org.eclipse.kura.user")).thenReturn("alice");
+        when(session.getAttribute("org.eclipse.kura.xsrf.token")).thenReturn("nonce");
+        when(request.getHeader("X-XSRF-Token")).thenReturn("nonce");
+        assertThrows(SecurityException.class, () -> LocalRequest.principal(request, context));
+        when(request.getAttribute("org.eclipse.kura.rest.http.session.port")).thenReturn(8080);
+        assertThrows(SecurityException.class, () -> LocalRequest.principal(request, context));
+        when(request.getAttribute("org.eclipse.kura.rest.http.session.port")).thenReturn(8181);
+        assertEquals("alice", LocalRequest.principal(request, context));
+        when(context.isSecure()).thenReturn(true);
+        assertThrows(SecurityException.class, () -> LocalRequest.principal(request, context));
+        when(context.isSecure()).thenReturn(false);
+        when(request.getHeader("X-XSRF-Token")).thenReturn("other");
+        assertThrows(SecurityException.class, () -> LocalRequest.principal(request, context));
+        when(request.getHeader("X-XSRF-Token")).thenReturn("nonce");
+        when(session.getAttribute("org.eclipse.kura.locked")).thenReturn(true);
+        assertThrows(SecurityException.class, () -> LocalRequest.principal(request, context));
+        verify(request, never()).getSession(true);
+    }
+
     @Test void requestMustBeSecureUnlockedAndFromTheSameAuthenticatedSession() throws Exception {
         var request = mock(HttpServletRequest.class);
         var session = mock(HttpSession.class);
@@ -52,6 +79,8 @@ class LocalRequestTest {
         when(roles.isUserInRole("configuration")).thenReturn(true);
         when(roles.isUserInRole("wires.admin")).thenReturn(true);
         assertEquals(Set.of("wires"), Features.visible(ui,roles,false));
+        assertEquals(Set.of("firewall","snapshotFiles","wires"), Features.visible(ui,roles,true));
+        when(roles.isSecure()).thenReturn(true);
         assertEquals(Set.of("keys","firewall","snapshotFiles","wires"), Features.visible(ui,roles,true));
         var maintenance = Set.of(local+"configuration.SslResource", local+"maintenance.ScriptResource");
         assertEquals(Set.of("ssl","scripts"),Features.visible(maintenance,roles,true));

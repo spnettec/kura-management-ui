@@ -44,6 +44,8 @@ public final class KeyResource {
     }
 
     private Response invoke(HttpServletRequest request, SecurityContext security, String action, String body) {
+        // Match Web2 GatewayKeyRpc. The gateway master-key workflow always requires TLS.
+        if (request == null || !request.isSecure()) { return error(403, "FORBIDDEN"); }
         String user;
         try { user = principal(request, security); }
         catch (SecurityException e) { return error(403, "FORBIDDEN"); }
