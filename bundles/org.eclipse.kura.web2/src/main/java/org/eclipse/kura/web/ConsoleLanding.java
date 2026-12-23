@@ -10,12 +10,12 @@ final class ConsoleLanding {
     private static final String EMBEDDED = "/console/";
     private ConsoleLanding() {}
 
-    static String location(BundleContext context, String configured, boolean secure) {
+    static String location(BundleContext context, String configured) {
         // An existing custom application, including a site's own landing page, wins.
         if (!CLASSIC.equals(configured) && !EMBEDDED.equals(configured) && !"/console".equals(configured)) {
             return configured;
         }
-        if (!secure || context == null) { return CLASSIC; }
+        if (context == null) { return CLASSIC; }
         try {
             if ("web2".equalsIgnoreCase(context.getProperty("kura.console.entry"))) { return CLASSIC; }
             // Look up registrations on each root request, without obtaining or starting any service.

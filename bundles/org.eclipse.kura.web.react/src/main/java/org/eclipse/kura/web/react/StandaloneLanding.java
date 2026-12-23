@@ -76,7 +76,7 @@ public final class StandaloneLanding implements BundleListener {
         @Override
         protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
             response.setHeader("Cache-Control", "no-store");
-            if (!request.isSecure() || !PATHS.contains(request.getRequestURI())) {
+            if (!PATHS.contains(request.getRequestURI())) {
                 response.sendError(404);
                 return;
             }

@@ -17,7 +17,6 @@ public final class BrandingServlet extends HttpServlet {
     SystemService system;
 
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        if (!request.isSecure()) { response.sendError(403); return; }
         if (!"/theme.json".equals(request.getPathInfo())) { response.sendError(404); return; }
         response.setHeader("Cache-Control","no-store");
         response.setHeader("X-Content-Type-Options","nosniff");

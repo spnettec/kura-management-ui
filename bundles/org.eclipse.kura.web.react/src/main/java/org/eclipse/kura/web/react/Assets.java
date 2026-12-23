@@ -11,7 +11,7 @@ public final class Assets extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        if (!req.isSecure()) { res.sendError(403); return; }
+        // HttpService owns the listeners. This public shell grants no REST session.
         String path = req.getPathInfo();
         boolean index = path == null || "/".equals(path) || "/index.html".equals(path);
         if (index) {

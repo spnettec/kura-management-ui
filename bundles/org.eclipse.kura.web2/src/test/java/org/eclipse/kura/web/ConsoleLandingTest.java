@@ -11,16 +11,16 @@ import org.osgi.framework.ServiceReference;
 class ConsoleLandingTest {
     private static final String LEGACY = "/admin/console";
 
-    @Test void preferEmbeddedOnlyForHttpsAndACompleteDualRegistration() throws Exception {
+    @Test void preferEmbeddedOnEveryConnectorWithACompleteDualRegistration() throws Exception {
         var context = mock(BundleContext.class);
-        assertEquals(LEGACY, ConsoleLanding.location(context, LEGACY, true));
+        assertEquals(LEGACY, ConsoleLanding.location(context, LEGACY));
         when(context.getAllServiceReferences(anyString(), anyString()))
                 .thenReturn(new ServiceReference<?>[] { mock(ServiceReference.class) });
-        assertEquals("/console/", ConsoleLanding.location(context, LEGACY, true));
-        assertEquals("/custom/", ConsoleLanding.location(context, "/custom/", true));
-        assertEquals(LEGACY, ConsoleLanding.location(context, LEGACY, false));
+        assertEquals("/console/", ConsoleLanding.location(context, LEGACY));
+        assertEquals("/custom/", ConsoleLanding.location(context, "/custom/"));
+        assertEquals(LEGACY, ConsoleLanding.location(null, LEGACY));
         when(context.getProperty("kura.console.entry")).thenReturn("web2");
-        assertEquals(LEGACY, ConsoleLanding.location(context, LEGACY, true));
+        assertEquals(LEGACY, ConsoleLanding.location(context, LEGACY));
     }
     @Test void stoppingSharedResourceOrStaticBundleRestoresOldLandingWithoutRestart() throws Exception {
         var context = mock(BundleContext.class);
@@ -28,7 +28,7 @@ class ConsoleLandingTest {
         when(context.getAllServiceReferences(anyString(), anyString())).thenReturn(ready);
         when(context.getAllServiceReferences(eq("org.eclipse.kura.management.local.internal.Features"), anyString()))
                 .thenReturn(null);
-        assertEquals(LEGACY, ConsoleLanding.location(context, "/console/", true));
+        assertEquals(LEGACY, ConsoleLanding.location(context, "/console/"));
         verify(context, never()).getService(any());
     }
 }

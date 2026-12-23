@@ -51,25 +51,22 @@ class StandaloneLandingTest {
     }
 
     @Test
-    void onlySecureBookmarksRedirectToTheFixedEntry() throws Exception {
+    void onlyKnownBookmarksRedirectOnTheCurrentConnector() throws Exception {
         for (String path : List.of("/", "/admin/auth", "/admin/console", "/admin/rpc", "/console/", "/services/")) {
-            var servlet = new StandaloneLanding.Redirect();
-            var request = mock(HttpServletRequest.class);
-            var response = mock(HttpServletResponse.class);
-            when(request.getRequestURI()).thenReturn(path);
-            servlet.doGet(request, response);
-            verify(response).sendError(404);
-            verify(response, never()).setHeader(eq("Location"), any());
-            clearInvocations(response);
-            when(request.isSecure()).thenReturn(true);
-            servlet.doGet(request, response);
-            if (List.of("/", "/admin/auth", "/admin/console").contains(path)) {
-                verify(response).setHeader("Location", "/console/#/");
-                verify(response).setHeader("Cache-Control", "no-store");
-                verify(response).setStatus(302);
-            } else {
-                verify(response).sendError(404);
-                verify(response, never()).setHeader(eq("Location"), any());
+            for (boolean tls : List.of(false, true)) {
+                var request = mock(HttpServletRequest.class);
+                var response = mock(HttpServletResponse.class);
+                when(request.getRequestURI()).thenReturn(path);
+                when(request.isSecure()).thenReturn(tls);
+                new StandaloneLanding.Redirect().doGet(request, response);
+                if (List.of("/", "/admin/auth", "/admin/console").contains(path)) {
+                    verify(response).setHeader("Location", "/console/#/");
+                    verify(response).setHeader("Cache-Control", "no-store");
+                    verify(response).setStatus(302);
+                } else {
+                    verify(response).sendError(404);
+                    verify(response, never()).setHeader(eq("Location"), any());
+                }
             }
         }
     }

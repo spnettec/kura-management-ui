@@ -27,7 +27,9 @@ WITH_REACT_DEB=1 KURA_UI_MODE=dual "$ui"
 
 ## 使用
 
-- 在已启用 HTTPS 和会话认证的网关访问 `/console/`。使用本机账号或按站点要求提供客户端证书。选择驱动、读取通道、拖动 Wires 节点和保存连线需部署对应服务并具备 `wires.admin` 权限。
+- `/console/` 和主题文件使用网关已开启的 HTTP 或 HTTPS 监听。推荐通过 HTTPS 登录。HTTP 登录需要 Core 明确允许该端口、开启 REST 会话和密码认证，密码及管理请求会明文传输。站点未放行 HTTP 时仍可打开页面查看提示。
+- 证书入口在密码登录按钮下方。普通 HTTPS 页面显示“前往证书登录端口”，进入受信的客户端证书端口后显示“使用客户端证书登录”。端口由快照和 REST 允许列表决定，详见[登录与端口配置](../../docs/react-console-20261220/deployment.md#登录与端口配置)。
+- 选择驱动、读取通道、拖动 Wires 节点和保存连线需部署对应服务并具备 `wires.admin` 权限。
 - 双入口模式保留 `/admin/auth` 和 `/admin/console`。原 Web2 负责首页跳转，优先尊重站点自定义首页。设置 `kura.console.entry=web2` 可将默认首页切回 Web2。纯 React 模式提供旧入口书签跳转，不提供 GWT RPC。
 - 普通组件条件写入、网络操作、密钥服务及其他模块的权限彼此独立。详见[功能对照](../../docs/react-console-20261220/compatibility.md)。
 

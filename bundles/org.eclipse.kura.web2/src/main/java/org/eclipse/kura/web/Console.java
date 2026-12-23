@@ -619,7 +619,7 @@ public class Console implements SelfConfiguringComponent {
                 resourceContextName);
 
         registerServlet("redirectServlet", "/", new RedirectServlet("/"::equals,
-                request -> ConsoleLanding.location(this.bundleContext, this.appRoot, request.isSecure())), resourceContextName);
+                request -> ConsoleLanding.location(this.bundleContext, this.appRoot)), resourceContextName);
 
         registerServlet("notFoundAuthResourceServlet", AUTH_RESOURCE_PATH, new SendStatusServlet(404),
                 resourceContextName);
