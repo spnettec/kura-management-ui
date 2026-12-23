@@ -70,7 +70,9 @@ export KURA_EMBEDDED_SHA256="$(cut -d' ' -f1 "$KURA_EMBEDDED_ZIP.sha256")"
 
 `BUILD_DOCKER=0` 关闭最终镜像阶段。跨平台编译其他原生组件仍可能需要容器工具。完整构建默认跳过测试，执行常规测试加 `RUN_TESTS=1`，集成测试再加 `RUN_IT=1`。
 
-单独构建 UI 时，从多仓库根目录执行。脚本会校验输出的包名、版本、Bundle 集合和静态资源清单。
+单独构建 UI 时，从多仓库根目录执行。脚本会校验输出的包名、版本、Bundle 集合和静态资源清单。三种版本都检查成包后的 JAR，要求它们是 `/opt/eclipse/kura/siblings/management-ui/6s/` 下的普通文件，属主和属组为 `root:root`，权限为 `0644`。
+
+只需复核权限校验逻辑时，运行 `python3 -B kura-management-ui/distrib/src/test/test_verify_console_deb.py`。校验实际安装包时，使用下方的构建脚本或 `verify_console_deb.py`。
 
 ```sh
 ui=kura-management-ui/bundles/org.eclipse.kura.web.react/build.sh

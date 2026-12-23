@@ -6,7 +6,7 @@ import hashlib
 import io
 import json
 from email.parser import BytesParser
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
 from zipfile import ZipFile
@@ -38,6 +38,16 @@ def verify_web(jar):
         require(hashlib.sha256(jar.read('www/' + path)).hexdigest() == expected, 'Corrupt asset ' + path)
 
 
+def verify_jar_entry(entry):
+    require(entry.isfile(), f'Expected a regular JAR file: {entry.name}')
+    require(PurePosixPath(entry.name).parent == PurePosixPath('opt/eclipse/kura/siblings/management-ui/6s'),
+            f'Wrong UI start level or directory: {entry.name}')
+    require(entry.uid == entry.gid == 0 and entry.uname in ('', 'root') and entry.gname in ('', 'root')
+            and entry.mode == 0o644,
+            f'Expected root:root 0644 for {entry.name}, got '
+            f'{entry.uname}({entry.uid}):{entry.gname}({entry.gid}) {entry.mode:04o}')
+
+
 def verify(deb, mode):
     with archive(deb, 'control') as control:
         fields = BytesParser().parsebytes(control.extractfile('./control').read())
@@ -48,13 +58,11 @@ def verify(deb, mode):
     bundles = {}
     with archive(deb, 'data') as data:
         for entry in data:
-            if not entry.isfile():
-                continue
-            if mode == 'react':
+            if mode == 'react' and entry.isfile():
                 require('/kura/console/' not in entry.name, 'Unexpected Web2 skin')
             if not entry.name.endswith('.jar'):
                 continue
-            require('/siblings/management-ui/6s/' in entry.name, 'Wrong UI start level')
+            verify_jar_entry(entry)
             raw = data.extractfile(entry).read()
             with ZipFile(io.BytesIO(raw)) as jar:
                 manifest = jar.read('META-INF/MANIFEST.MF').replace(b'\r\n ', b'')
