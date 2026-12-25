@@ -492,6 +492,7 @@
                                     <version>1.0.1</version>
                                     <outputDirectory>${project.build.outputDirectory}</outputDirectory>
                                     <destFileName>gwtbootstrap3.jar</destFileName>
+                                    <overWrite>true</overWrite>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.gwtproject</groupId>
@@ -499,6 +500,7 @@
                                     <version>2.12.2</version>
                                     <outputDirectory>${project.build.outputDirectory}</outputDirectory>
                                     <destFileName>gwt-servlet-jakarta.jar</destFileName>
+                                    <overWrite>true</overWrite>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.gwtproject</groupId>
@@ -506,6 +508,7 @@
                                     <version>2.12.2</version>
                                     <outputDirectory>${project.build.outputDirectory}</outputDirectory>
                                     <destFileName>gwt-user.jar</destFileName>
+                                    <overWrite>true</overWrite>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>

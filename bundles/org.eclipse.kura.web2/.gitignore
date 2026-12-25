@@ -17,3 +17,4 @@ src/main/webapp/login.all*
 src/main/webapp/denali.all*
 /www/
 /lib/
+/*.jar

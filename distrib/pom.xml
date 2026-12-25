@@ -108,6 +108,7 @@
                                     <type>jar</type>
                                     <outputDirectory>${project.build.directory}/input_files</outputDirectory>
                                     <destFileName>org.eclipse.kura.management.local-${web2.version}.jar</destFileName>
+                                    <overWrite>true</overWrite>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>
@@ -254,6 +255,7 @@
                                             <type>jar</type>
                                             <outputDirectory>${project.build.directory}/input_files</outputDirectory>
                                             <destFileName>${web2.jar.name}-${web2.version}.jar</destFileName>
+                                            <overWrite>true</overWrite>
                                         </artifactItem>
                                         <artifactItem>
                                             <groupId>org.apache.commons</groupId>
@@ -261,6 +263,7 @@
                                             <version>${commons-csv.version}</version>
                                             <type>jar</type>
                                             <outputDirectory>${project.build.directory}/input_files</outputDirectory>
+                                            <overWrite>true</overWrite>
                                         </artifactItem>
                                     </artifactItems>
                                 </configuration>
