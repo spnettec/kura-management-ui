@@ -79,14 +79,40 @@ public final class WireWorkspace {
     private ServiceTracker<Object, ServiceReference<Object>> tracker;
     private ServiceRegistration<SynchronousConfigurationListener> changes;
 
+    private ServiceRegistration<?> remote;
+
+    // No REST dispatch or impersonated session. The optional bridge authorizes
+    // the exact PID and supplies typed input. Both transports use the same CAS.
+    String workspaceRequest(String method, String body) {
+        JsonObject p = JsonParser.parseString(body).getAsJsonObject();
+        Response response = switch (method) {
+        case "kura.workspace.directory" -> directory(p.has("driver") ? p.get("driver").getAsString() : null,
+                p.get("q").getAsString(), p.get("page").getAsInt());
+        case "kura.workspace.detail" -> detail(p.get("pid").getAsString(), p.get("page").getAsInt(),
+                p.get("q").getAsString(), true, p.get("locale").getAsString());
+        case "kura.workspace.topology" -> topology();
+        case "kura.workspace.delta" -> saveDelta(body);
+        case "kura.workspace.properties" -> update(body);
+        default -> error(400, "UNSUPPORTED");
+        };
+        try (response) {
+            return (String) response.getEntity();
+        }
+    }
+
     void activate(BundleContext context) throws InvalidSyntaxException {
         activity = new WireActivity(context);
         tracker = new ServiceTracker<>(context, context.createFilter(FILTER), directory);
         changes = context.registerService(SynchronousConfigurationListener.class, event -> indexes.clear(), null);
         tracker.open(true);
+        var attributes = new java.util.Hashtable<String,Object>();
+        attributes.put("kura.management.workspace", "v1");
+        java.util.function.BiFunction<String,String,String> handler = this::workspaceRequest;
+        remote = context.registerService(java.util.function.BiFunction.class, handler, attributes);
     }
 
     void deactivate() {
+        if (remote != null) remote.unregister();
         activity.close();
         tracker.close();
         changes.unregister();
