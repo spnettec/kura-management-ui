@@ -74,6 +74,7 @@ public final class WireWorkspace {
     ConfigurationRevisionService revisions;
     WireGraphService graph;
     private WireActivity activity;
+    volatile org.eclipse.kura.management.local.internal.configuration.PointResource points;
     private final DetailCache indexes = new DetailCache(System::nanoTime);
     private final ServiceDirectory directory = new ServiceDirectory(indexes::clear);
     private ServiceTracker<Object, ServiceReference<Object>> tracker;
@@ -90,6 +91,12 @@ public final class WireWorkspace {
                 p.get("q").getAsString(), p.get("page").getAsInt());
         case "kura.workspace.detail" -> detail(p.get("pid").getAsString(), p.get("page").getAsInt(),
                 p.get("q").getAsString(), true, p.get("locale").getAsString());
+        case "kura.workspace.activity" -> json(200, activity.remote(p.get("cursor").getAsString()));
+        case "kura.workspace.sample", "kura.workspace.write" -> {
+            var service = points;
+            if (service == null) yield error(503, "UNSUPPORTED");
+            yield method.endsWith(".sample") ? service.remoteRead(p) : service.remoteWrite(body);
+        }
         case "kura.workspace.topology" -> topology();
         case "kura.workspace.delta" -> saveDelta(body);
         case "kura.workspace.properties" -> update(body);

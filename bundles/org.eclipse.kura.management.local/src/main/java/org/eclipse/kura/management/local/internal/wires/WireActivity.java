@@ -106,6 +106,17 @@ final class WireActivity implements WireAdminListener {
         return client;
     }
 
+    // A remote reader exchanges a single-use cursor for a bounded batch.
+    // Separate cursor namespaces keep browser SSE renewals isolated.
+    synchronized Map<String,Object> remote(String cursor) {
+        var client = subscribe(cursor.isEmpty() ? null : "remote:" + UUID.fromString(cursor));
+        String next = UUID.randomUUID().toString();
+        String key = "remote:" + next;
+        renewing.put(key, client);
+        CompletableFuture.delayedExecutor(2, TimeUnit.SECONDS).execute(() -> expire(key));
+        return Map.of("cursor", next, "batch", client.drain());
+    }
+
     synchronized String handoff(Subscription client) {
         if (closed) { return null; }
         String id = UUID.randomUUID().toString();
@@ -139,7 +150,7 @@ final class WireActivity implements WireAdminListener {
     }
 
     void stream(OutputStream out, String resumeId) throws IOException {
-        var client = subscribe(resumeId);
+        var client = subscribe(resumeId != null && resumeId.startsWith("remote:") ? null : resumeId);
         String handoffId = null;
         try {
             // Bound the lifetime of a permission decision. The next request rechecks the session.

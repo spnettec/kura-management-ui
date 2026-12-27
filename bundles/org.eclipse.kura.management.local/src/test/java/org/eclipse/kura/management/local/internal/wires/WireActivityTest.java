@@ -77,6 +77,37 @@ class WireActivityTest {
         verify(reg).unregister();
     }
 
+    @Test void remoteCursorRenewsOnlyItsOwnSubscriptionAndDrainsOnce() {
+        var ctx = mock(BundleContext.class);
+        var reg = mock(ServiceRegistration.class);
+        doReturn(reg).when(ctx).registerService(eq(WireAdminListener.class),any(WireAdminListener.class),any(Dictionary.class));
+        var a = new WireActivity(ctx);
+        var first = a.remote("");
+        var local = a.subscribe(null);
+        var wire = mock(Wire.class);
+        var props = new Hashtable<String,Object>();
+        props.put("emitter.kura.service.pid","src");
+        props.put("receiver.kura.service.pid","dst");
+        props.put("emitter.port",0);
+        props.put("receiver.port",0);
+        doReturn(props).when(wire).getProperties();
+        var event = mock(WireAdminEvent.class);
+        when(event.getWire()).thenReturn(wire);
+        when(event.getType()).thenReturn(WireAdminEvent.WIRE_TRACE);
+        a.wireAdminEvent(event);
+        var next = a.remote((String)first.get("cursor"));
+        var batch = local.drain();
+        assertEquals(1,batch.pulses().size());
+        assertEquals(batch,next.get("batch"));
+        var last = a.remote((String)next.get("cursor"));
+        assertEquals(local.drain(), last.get("batch"));
+        assertEquals(2,a.status().get("subscribers"));
+        a.expire("remote:" + last.get("cursor"));
+        assertEquals(1,a.status().get("subscribers"));
+        a.unsubscribe(local);
+        verify(reg).unregister();
+    }
+
     @Test void boundedPerSubscriberAndCountersResetOnDrain() {
         var s = new WireActivity.Subscription();
         for (int i=0;i<4096;i++) { assertTrue(s.offer(new WireActivity.Link("e",0,"r",i))); }

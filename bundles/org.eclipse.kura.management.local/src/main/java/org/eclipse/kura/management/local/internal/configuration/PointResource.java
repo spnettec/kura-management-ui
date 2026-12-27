@@ -176,6 +176,57 @@ public final class PointResource {
         String user;
         try { user = permitted(request,security,identities,"kura.admin"); }
         catch (SecurityException denied) { return error(403,"FORBIDDEN"); }
+        return dispatch(user, raw);
+    }
+
+    public Response remoteWrite(String raw) {
+        return dispatch("management-bridge", raw);
+    }
+
+    public Response remoteRead(JsonObject query) {
+        try {
+            var service = assets;
+            if (service == null) return error(503,"SERVICE_UNAVAILABLE");
+            String pid = string(query, "pid");
+            var asset = service.getAsset(pid);
+            if (asset == null) return error(404,"NOT_FOUND");
+            var channels = asset.getAssetConfiguration().getAssetChannels();
+            var names = new LinkedHashSet<String>();
+            for (var entry : query.getAsJsonArray("channels")) {
+                String name = entry.getAsString();
+                var channel = channels.get(name);
+                require(names.add(name) && names.size() <= 20 && channel != null && channel.isEnabled()
+                        && name.equals(channel.getName()) && (channel.getType() == ChannelType.READ
+                        || channel.getType() == ChannelType.READ_WRITE));
+            }
+            require(!names.isEmpty() && service.getAsset(pid) == asset);
+            var readings = new ArrayList<Map<String,Object>>();
+            for (var record : asset.read(new LinkedHashSet<>(names))) {
+                require(names.remove(record.getChannelName()));
+                var item = new LinkedHashMap<String,Object>();
+                item.put("name",record.getChannelName());
+                item.put("timestamp",record.getTimestamp());
+                if (record.getUnit() != null) item.put("unit",record.getUnit());
+                if (record.getValueType() != null) item.put("valueType",record.getValueType().name());
+                item.put("channelStatus",Map.of("channelFlag",Result.from(record).status()));
+                if (record.getValue() != null) {
+                    Object value = record.getValue().getValue();
+                    if (value instanceof byte[] bytes) value = Base64.getEncoder().encodeToString(bytes);
+                    if (value instanceof Long || value instanceof BigInteger) value = value.toString();
+                    if (value instanceof Long[] || value instanceof BigInteger[])
+                        value = Arrays.stream((Object[])value).map(String::valueOf).toList();
+                    item.put("value",value);
+                }
+                readings.add(item);
+            }
+            require(names.isEmpty());
+            return json(200,Map.of("readings",readings));
+        } catch (Exception | LinkageError e) {
+            return error(503,"READ_FAILED");
+        }
+    }
+
+    private Response dispatch(String user, String raw) {
         if (!writing.tryAcquire()) return error(429,"BUSY");
         boolean sent = false;
         try {
