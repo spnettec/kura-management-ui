@@ -6,7 +6,7 @@
 
 1. 使用独立测试实例，禁止覆盖已配对网关的配置。需要 2 vCPU、3 GiB 内存的 Ubuntu ARM64 环境以及已匹配的 YOFC Core 6、Wires 和[双入口工作台](../../bundles/org.eclipse.kura.web.react/README.md)。JVM 本轮设置为 `-Xms256m -Xmx656m`。在测试副本上配置增强的 Core 配置 Bundle 和两个允许放宽修订容量的 PID。基础兼容组恢复原 Core 配置 Bundle 和原配置。
 2. 本次将网关软件树和 Equinox 配置复制到临时目录。以 kurad 用户用 systemd 的 `PrivateNetwork=yes`、`ProtectSystem=strict`、`PrivateDevices=yes` 和私有临时目录启动第二个 Kura。仅在该进程的挂载空间将副本绑定到应用和框架路径，使用副本的数据、日志、快照和模块清单。SSH 只在宿主回环端口 19443 转发到隔离实例的 443。也可以使用没有业务数据的专用测试 VM。
-3. 在工作空间根目录构建模拟驱动。把输出仅加入测试实例的 OSGi 启动级别 4。双入口 UI 放在 6s，Wires 按包中的级别。确保模块真的加入测试实例启动清单。模拟器没有外部设备连接，也不提供真实写入验证。
+3. 在工作空间根目录构建模拟驱动。把输出仅加入测试实例的 OSGi 启动级别 4。双入口 UI 放在 6s，Wires 按包中的级别。确保模块真的加入测试实例启动清单。模拟器没有外部设备连接。新版驱动可将 INTEGER 试写值保存在内存里，重新创建驱动后恢复动态值。同一驱动下名称和寄存器都相同的点共享读数。试写前给目标点分配独立寄存器，例如在本测试场景中为首个点指定 40001，再将该点设为 READ_WRITE。物理 PLC 需另行验证。
 
 ```sh
 export KURA_MAVEN_REPO="$HOME/.m2/repository"
