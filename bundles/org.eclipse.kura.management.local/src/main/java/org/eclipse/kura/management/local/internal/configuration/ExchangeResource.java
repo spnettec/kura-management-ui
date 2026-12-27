@@ -23,6 +23,11 @@ import org.eclipse.kura.core.configuration.snapshot.SnapshotImportService;
 @RolesAllowed("kura.admin")
 public final class ExchangeResource {
     static final int LIMIT = 48 * 1024 * 1024;
+    private final RemoteExchange remote = new RemoteExchange(this);
+    public Response remote(com.google.gson.JsonObject request, boolean apply) {
+        return remote.handle(request, apply);
+    }
+
     ComponentLifecycle components;
     SnapshotFiles files;
     SnapshotImportService importer;
@@ -50,6 +55,10 @@ public final class ExchangeResource {
             @QueryParam("snapshot") Long snapshot) {
         try { components.admin(request,context); }
         catch (SecurityException denied) { return error(403,"FORBIDDEN"); }
+        return selection(snapshot, null);
+    }
+
+    Response selection(Long snapshot, Set<String> allowed) {
         if (snapshot == null || snapshot < 0) return error(400,"INVALID_ARGUMENT");
         if (!files.transfer.tryAcquire()) return error(429,"BUSY");
         try {
@@ -59,7 +68,7 @@ public final class ExchangeResource {
             var portable = new TreeSet<String>();
             for (var component : components.configuration.getSnapshot(snapshot)) {
                 String pid = component.getPid();
-                if (!ComponentResource.valid(pid)) continue;
+                if (!ComponentResource.valid(pid) || allowed != null && !allowed.contains(pid)) continue;
                 check(pids.add(pid), "DUPLICATE_PID");
                 if (component.getConfigurationProperties() != null && plan.portable(component)) portable.add(pid);
             }
@@ -74,6 +83,10 @@ public final class ExchangeResource {
         String user;
         try { user = components.admin(request,context); }
         catch (SecurityException denied) { return error(403,"FORBIDDEN"); }
+        return download(user, body, null);
+    }
+
+    Response download(String user, String body, Set<String> allowed) {
         if (body == null || body.length() > 512 * 1024) return error(400,"INVALID_ARGUMENT");
         if (!files.transfer.tryAcquire()) return error(429,"BUSY");
         String result = "failed";
@@ -83,6 +96,7 @@ public final class ExchangeResource {
             StreamingOutput data;
             if ("channels".equals(cmd.scope())) {
                 check(ComponentResource.valid(cmd.pid()), "INVALID_PID");
+                if (allowed != null && !allowed.contains(cmd.pid())) return error(403,"FORBIDDEN");
                 var asset = components.revisions.readRevision(cmd.pid()).configuration();
                 var bytes = schema(asset).export(asset.getConfigurationProperties());
                 data = out -> out.write(bytes);
@@ -94,12 +108,17 @@ public final class ExchangeResource {
                     Set<String> pids = cmd.pids() == null ? Set.of() : new LinkedHashSet<>(cmd.pids());
                     check((cmd.pids() == null || !pids.isEmpty()) && pids.size() <= 4096 && pids.stream().allMatch(ComponentResource::valid)
                             && (cmd.pids() == null || pids.size() == cmd.pids().size()), "INVALID_SELECTION");
+                    if (allowed != null && !allowed.containsAll(pids)) return error(403,"FORBIDDEN");
                     var all = components.configuration.getSnapshot(id);
+                    if (allowed != null) all = all.stream().filter(c -> allowed.contains(c.getPid())).toList();
                     if (!pids.isEmpty()) all = all.stream().filter(c -> pids.contains(c.getPid())).toList();
                     selected = SnapshotFiles.projection(all,null);
                     check(!selected.isEmpty() && (pids.isEmpty() || pids.size() == selected.size()), "INVALID_SELECTION");
                 } else selected = wires();
-                var bytes = files.encode(selected,cmd.format());
+                if (allowed != null && selected.stream().anyMatch(c -> !allowed.contains(c.getPid()))) {
+                    return error(403,"FORBIDDEN");
+                }
+                var bytes = files.encode(selected,cmd.format(), allowed == null ? SnapshotFiles.LIMIT : LIMIT);
                 data = bytes::writeTo;
             }
             result = "exported";
@@ -164,12 +183,20 @@ public final class ExchangeResource {
         String user;
         try { user = components.admin(request,context); }
         catch (SecurityException denied) { return error(403,"FORBIDDEN"); }
-        if (!valid(scope,format) || body == null || request.getHeader("Content-Encoding") != null
+        if (request.getHeader("Content-Encoding") != null) return error(400,"INVALID_ARGUMENT");
+        return process(user, scope, format, pid, emptyStrings, replace, inspect, selection, id, fingerprint,
+                body, request.getContentLengthLong(), null);
+    }
+
+    Response process(String user, String scope, String format, String pid, boolean emptyStrings, boolean replace,
+            boolean inspect, String selection, String id, String fingerprint, InputStream body, long length,
+            Set<String> allowed) {
+        if (!valid(scope,format) || body == null
                 || inspect && (id != null || fingerprint != null || selection != null || !"device".equals(scope))
                 || selection != null && !"device".equals(scope)
                 || (replace || emptyStrings) && !"channels".equals(scope)) return error(400,"INVALID_ARGUMENT");
         int limit = "channels".equals(scope) ? LegacyChannels.LIMIT : LIMIT;
-        if (request.getContentLengthLong() > limit) return error(413,"RESOURCE_EXHAUSTED");
+        if (length > limit) return error(413,"RESOURCE_EXHAUSTED");
         if (!files.transfer.tryAcquire()) return error(429,"BUSY");
         try {
             var digest = MessageDigest.getInstance("SHA-256");
@@ -179,6 +206,7 @@ public final class ExchangeResource {
             var plan = new ChangePlan(components.revisions,latest(components.configuration));
             if ("channels".equals(scope)) {
                 check(ComponentResource.valid(pid), "INVALID_PID");
+                if (allowed != null && !allowed.contains(pid)) return error(403,"FORBIDDEN");
                 var asset = plan.read(pid).configuration();
                 var schema = schema(asset);
                 plan.read((String)asset.getConfigurationProperties().get(DRIVER));
@@ -195,7 +223,21 @@ public final class ExchangeResource {
                     audit(user, "exchange.contents", "read");
                     return json(200, planner.contents(archive));
                 }
+                if (allowed != null) {
+                    int index = 0;
+                    if (selection != null) check(selection.length() == archive.entries.size(), "INVALID_SELECTION");
+                    for (String key : archive.entries.keySet()) {
+                        if ((selection == null || selection.charAt(index) == '1') && !allowed.contains(key)) {
+                            return error(403,"FORBIDDEN");
+                        }
+                        index++;
+                    }
+                }
                 planner.prepare(plan,archive,"wires".equals(scope),selection);
+            }
+            if (allowed != null && (!allowed.containsAll(plan.guards.keySet()) || !plan.deleting.isEmpty()
+                    || !plan.creations.isEmpty() || plan.updates.stream().anyMatch(c -> !allowed.contains(c.getPid())))) {
+                return error(403,"FORBIDDEN");
             }
             return plan.finish(user, HexFormat.of().formatHex(digest.digest()), id, fingerprint, importer, components.receipts);
         } catch (SnapshotFiles.TooLarge full) { return error(413,"RESOURCE_EXHAUSTED"); }

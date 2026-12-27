@@ -6,6 +6,7 @@
     <reference name="Configuration" interface="org.eclipse.kura.configuration.ConfigurationService" field="configuration"/>
     <reference name="Revisions" interface="org.eclipse.kura.configuration.ConfigurationRevisionService" field="revisions"/>
     <reference name="WireGraph" interface="org.eclipse.kura.wire.graph.WireGraphService" field="graph"/>
+    <reference name="Exchange" interface="org.eclipse.kura.management.local.internal.configuration.ExchangeResource" field="exchange" cardinality="0..1" policy="dynamic"/>
     <reference name="Points" interface="org.eclipse.kura.management.local.internal.configuration.PointResource" field="points" cardinality="0..1" policy="dynamic"/>
     <property name="osgi.jakartars.resource" type="Boolean" value="true"/>
 </scr:component>

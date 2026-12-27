@@ -89,6 +89,8 @@ public final class SnapshotFiles {
         }
     }
     private static final class BoundedOutput extends ByteArrayOutputStream {
+        private final int maximum;
+        BoundedOutput(int maximum) { this.maximum = maximum; }
         private boolean overflow;
         boolean completeXml() {
             byte[] end = "</esf:configurations>".getBytes(StandardCharsets.UTF_8);
@@ -97,11 +99,11 @@ public final class SnapshotFiles {
             return last >= end.length && java.util.Arrays.equals(buf, last - end.length, last, end, 0, end.length);
         }
         @Override public void write(int value) {
-            if (count >= LIMIT) { overflow = true; throw new TooLarge(); }
+            if (count >= maximum) { overflow = true; throw new TooLarge(); }
             super.write(value);
         }
         @Override public void write(byte[] data, int offset, int length) {
-            if (length > LIMIT - count) { overflow = true; throw new TooLarge(); }
+            if (length > maximum - count) { overflow = true; throw new TooLarge(); }
             super.write(data, offset, length);
         }
     }
@@ -144,7 +146,11 @@ public final class SnapshotFiles {
     }
 
     ByteArrayOutputStream encode(List<ComponentConfiguration> exported, String format) throws Exception {
-        var bytes = new BoundedOutput();
+        return encode(exported, format, LIMIT);
+    }
+
+    ByteArrayOutputStream encode(List<ComponentConfiguration> exported, String format, int maximum) throws Exception {
+        var bytes = new BoundedOutput(maximum);
         if ("xml".equals(format)) {
             var snapshot = new XmlComponentConfigurations();
             snapshot.setConfigurations(exported);
